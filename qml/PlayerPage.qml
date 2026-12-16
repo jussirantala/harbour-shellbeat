@@ -51,18 +51,36 @@ Page {
                 visible: page.isPortrait
                 title: qsTr("Now playing")
             }
-            AlbumCover {
-                id: cover
+            Item {
+                id: artworkArea
                 x: page.isPortrait ? (parent.width - width) / 2 : Theme.horizontalPageMargin
                 y: page.isPortrait ? header.height + Theme.paddingMedium : Theme.paddingLarge
                 width: page.coverSize
-                source: info.cover || ""
-                label: info.albumLabel || info.title || ""
+                height: width
+                AlbumCover {
+                    anchors.fill: parent
+                    visible: !lyrics.visible
+                    source: info.cover || ""
+                    label: info.albumLabel || info.title || ""
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: window.hasTrack
+                        onClicked: window.showNowPlayingLyrics = !window.showNowPlayingLyrics
+                    }
+                }
+                LyricsView {
+                    id: lyrics
+                    anchors.fill: parent
+                    requested: window.showNowPlayingLyrics
+                    visible: requested && !!result.found
+                    tapEnabled: true
+                    onTapped: window.showNowPlayingLyrics = false
+                }
             }
             Column {
                 id: column
-                x: page.isPortrait ? 0 : cover.x + cover.width + Theme.paddingLarge
-                y: page.isPortrait ? cover.y + cover.height + Theme.paddingLarge : Theme.paddingLarge
+                x: page.isPortrait ? 0 : artworkArea.x + artworkArea.width + Theme.paddingLarge
+                y: page.isPortrait ? artworkArea.y + artworkArea.height + Theme.paddingLarge : Theme.paddingLarge
                 width: page.isPortrait ? parent.width : parent.width - x
                 spacing: Theme.paddingSmall
 
@@ -151,26 +169,11 @@ Page {
                         onClicked: window.next()
                     }
                     IconButton {
-                        id: repeatButton
                         anchors.verticalCenter: parent.verticalCenter
                         icon.source: window.repeatMode === 2 ? "image://theme/icon-m-repeat-single" : "image://theme/icon-m-repeat"
                         icon.color: window.repeatMode !== 0 ? Theme.highlightColor : Theme.primaryColor
                         opacity: window.repeatMode !== 0 ? 1.0 : Theme.opacityHigh
                         onClicked: window.cycleRepeat()
-                        // Repeat one is marked with a small "1" in addition to the single-repeat icon.
-                        Label {
-                            visible: window.repeatMode === 2
-                            anchors {
-                                right: parent.right
-                                rightMargin: Theme.paddingMedium
-                                top: parent.top
-                                topMargin: Theme.paddingMedium
-                            }
-                            color: Theme.highlightColor
-                            font.pixelSize: Theme.fontSizeExtraSmall
-                            font.bold: true
-                            text: "1"
-                        }
                     }
                 }
                 Label {

@@ -21,6 +21,7 @@ serve your music files over SSH.
 - **Library:** artists, albums and tracks built from file tags, with search,
   filters and cover art.
 - **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus.
+- In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. Tap the cover or lyrics to switch for the current app session without changing the saved setting.
 - **Lock screen and media key controls** (MPRIS).
 - Built for the **Jolla Store**: sandboxed and following the Harbour rules.
 - Bundled **libssh2** and **TagLib**.

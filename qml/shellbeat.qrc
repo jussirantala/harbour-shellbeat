@@ -6,6 +6,7 @@
         <file>AddToPlaylistPage.qml</file>
         <file>LibraryPage.qml</file>
         <file>LyricsPage.qml</file>
+        <file>LyricsView.qml</file>
         <file>MediaMenu.qml</file>
         <file>NewPlaylistDialog.qml</file>
         <file>PlayingIndicator.qml</file>

@@ -37,6 +37,15 @@ Page {
                 wrapMode: Text.Wrap
                 text: qsTr("Remote transcoding is not available yet. These preferences are saved but never affect local tracks. Data estimates exclude protocol overhead.")
             }
+            ComboBox {
+                width: parent.width
+                label: qsTr("Now playing shows")
+                currentIndex: library.nowPlayingLyrics ? 1 : 0
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Cover art"); onClicked: library.nowPlayingLyrics = false }
+                    MenuItem { text: qsTr("Lyrics"); onClicked: library.nowPlayingLyrics = true }
+                }
+            }
             SectionHeader { text: qsTr("Online features") }
             Label {
                 x: Theme.horizontalPageMargin

@@ -935,6 +935,18 @@ void Library::setQualityPreset(int preset)
     emit qualityChanged();
 }
 
+bool Library::nowPlayingLyrics() const
+{
+    return m_settings.value(QStringLiteral("nowPlayingLyrics"), false).toBool();
+}
+
+void Library::setNowPlayingLyrics(bool show)
+{
+    if (show == nowPlayingLyrics()) return;
+    m_settings.setValue(QStringLiteral("nowPlayingLyrics"), show);
+    emit nowPlayingLyricsChanged();
+}
+
 bool Library::onlineCovers() const { return m_settings.value(QStringLiteral("online/covers"), false).toBool(); }
 bool Library::onlineLyrics() const { return m_settings.value(QStringLiteral("online/lyrics"), false).toBool(); }
 bool Library::onlineTabs() const { return m_settings.value(QStringLiteral("online/tabs"), false).toBool(); }

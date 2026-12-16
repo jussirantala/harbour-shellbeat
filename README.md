@@ -17,6 +17,7 @@ on a machine you can reach over SSH.
 - Play queue that survives restarts, with shuffle (current track keeps playing, turning it off restores the order) and repeat off / all / one
 - Playlists stored on the device, exportable as M3U8 (SFTP entries use `sftp://host/path`, never a user name)
 - Lyrics from file tags or .lrc/.txt next to the file, synced highlighting for LRC
+- In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. Tap the cover or lyrics to switch for the current app session without changing the saved setting.
 - Optional online features, all off by default: cover art (MusicBrainz / Cover Art Archive), lyrics (LRCLIB), guitar and bass tab search (Songsterr, opened in the browser). Settings explain exactly what is sent
 - Lock screen and media key controls (MPRIS)
 - English and Finnish

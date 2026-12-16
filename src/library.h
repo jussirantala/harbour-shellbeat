@@ -90,6 +90,7 @@ class Library : public QObject
     Q_PROPERTY(int qualityMode READ qualityMode WRITE setQualityMode NOTIFY qualityChanged)
     Q_PROPERTY(int qualityPreset READ qualityPreset WRITE setQualityPreset NOTIFY qualityChanged)
     // Opt-in online features, all off by default.
+    Q_PROPERTY(bool nowPlayingLyrics READ nowPlayingLyrics WRITE setNowPlayingLyrics NOTIFY nowPlayingLyricsChanged)
     Q_PROPERTY(bool onlineCovers READ onlineCovers WRITE setOnlineCovers NOTIFY onlineChanged)
     Q_PROPERTY(bool onlineLyrics READ onlineLyrics WRITE setOnlineLyrics NOTIFY onlineChanged)
     Q_PROPERTY(bool onlineTabs READ onlineTabs WRITE setOnlineTabs NOTIFY onlineChanged)
@@ -106,6 +107,8 @@ public:
     void setQualityMode(int mode);
     int qualityPreset() const;
     void setQualityPreset(int preset);
+    bool nowPlayingLyrics() const;
+    void setNowPlayingLyrics(bool show);
     bool onlineCovers() const;
     void setOnlineCovers(bool on);
     bool onlineLyrics() const;
@@ -186,6 +189,7 @@ signals:
     void scanChanged();
     void sourcesChanged();
     void qualityChanged();
+    void nowPlayingLyricsChanged();
     void testChanged();
     void onlineChanged();
     void playlistsChanged();
