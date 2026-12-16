@@ -1,6 +1,7 @@
 #include "library.h"
 
 #include "coverprovider.h"
+#include "ffprobe.h"
 
 #include <QDateTime>
 #include <QSet>
@@ -67,7 +68,7 @@ void ConnectionTestThread::run()
     }
     int status = -1;
     QString execError;
-    const bool shell = client.exec(QByteArray("command -v ffprobe >/dev/null 2>&1"), QByteArray(), [](const QByteArray &) {}, &status, &execError);
+    const bool shell = client.exec(ffprobeCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &execError);
     ok = true;
     message = Library::tr("Connected. Music folder found. Server scan: %1.")
                   .arg(shell && status == 0 ? Library::tr("ffprobe available") : Library::tr("not available, SFTP fallback will be used"));
