@@ -48,6 +48,24 @@ int main(int argc, char **argv)
     CHECK(QFileInfo::exists(expected));
     CHECK(AppSettings().value("qualityMode").toInt() == 1);
 
+    SftpSource source;
+    source.id = SourceStore::newId();
+    source.name = "Test";
+    source.host = "example.invalid";
+    SourceStore::saveSources({source});
+    CHECK(SourceStore::loadSources().size() == 1);
+
+    const QString kept = SourceStore::keyFilePath(source.id);
+    const QString orphan = SourceStore::keyFilePath(SourceStore::newId());
+    const QString foreign = QFileInfo(kept).dir().filePath("not-a-uuid");
+    touch(kept);
+    touch(orphan);
+    touch(foreign);
+    SourceStore::removeOrphanKeys();
+    CHECK(QFile::exists(kept));
+    CHECK(!QFile::exists(orphan));
+    CHECK(QFile::exists(foreign));
+
     if (failures == 0) std::puts("tst_settings: all passed");
     return failures ? 1 : 0;
 }

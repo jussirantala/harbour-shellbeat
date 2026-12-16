@@ -38,6 +38,7 @@ QVector<SftpSource> loadSources();
 void saveSources(const QVector<SftpSource> &sources);
 bool findSource(const QString &id, SftpSource *source);
 void removeSourceData(const QString &id); // secrets, key copy, cache status
+void removeOrphanKeys(); // deletes keys/<uuid> files that no saved source references
 
 QString readSecret(const QString &id, const QString &kind); // kind: "password" or "passphrase"
 bool writeSecret(const QString &id, const QString &kind, const QString &value); // empty value removes

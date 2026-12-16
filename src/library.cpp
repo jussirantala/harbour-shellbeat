@@ -79,6 +79,7 @@ Library::Library(QObject *parent)
       m_folders(m_settings.value(QStringLiteral("localFolders")).toStringList()),
       m_sources(SourceStore::loadSources())
 {
+    SourceStore::removeOrphanKeys();
     m_stream.start();
     loadCachedRemoteTracks();
     mergeScan();

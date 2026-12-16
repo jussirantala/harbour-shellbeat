@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QRegExp>
+#include <QSet>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUuid>
@@ -118,6 +119,16 @@ void removeSourceData(const QString &id)
     QFile::remove(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QStringLiteral(".password")));
     QFile::remove(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QStringLiteral(".passphrase")));
     AppSettings().remove(QStringLiteral("sourceStatus/") + id);
+}
+
+void removeOrphanKeys()
+{
+    QSet<QString> used;
+    for (const SftpSource &s : loadSources()) used.insert(s.id);
+    const QDir keys(privateSubdirectory(QStringLiteral("keys")));
+    for (const QString &name : keys.entryList(QDir::Files)) {
+        if (isValidId(name) && !used.contains(name)) QFile::remove(keys.filePath(name));
+    }
 }
 
 QString readSecret(const QString &id, const QString &kind)
