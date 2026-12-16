@@ -53,11 +53,13 @@ ApplicationWindow {
         for (var i = 0; i < queueData.count; ++i) result.push(queueData.get(i))
         return result
     }
+    // Key of the playing queue item as a plain string, set together with nowPlaying. List delegates compare against it
+    // instead of reading queueData items: a delegate binding that watches a ListModel item crashes Qt 5.6
+    // ("pure virtual method called") when its page is popped.
+    property string currentKey: ""
+    function keyOf(item) { return (item.source || "") + "\n" + item.path }
     function isCurrent(source, path) {
-        var current = nowPlaying // re-evaluate bindings when the current item is replaced
-        if (!hasTrack || !current) return false
-        var item = queueData.get(queueIndex)
-        return item.source === (source || "") && item.path === path
+        return currentKey !== "" && currentKey === (source || "") + "\n" + path
     }
     // Track references of a playlist that are in the library (missing ones are skipped).
     function playlistItems(id, includeMissing) {
@@ -177,6 +179,7 @@ ApplicationWindow {
         queueData.clear()
         queueIndex = -1
         nowPlaying = ({})
+        currentKey = ""
         playingTitle = ""
         restoredPosition = 0
         playbackFailed = false
@@ -199,6 +202,7 @@ ApplicationWindow {
         skipFailedTrack.stop()
         if (!hasTrack) return
         nowPlaying = infoOf(queueData.get(queueIndex))
+        currentKey = keyOf(queueData.get(queueIndex))
         playingTitle = nowPlaying.title
         playbackFailed = false
         sourceLoaded = false
@@ -227,6 +231,7 @@ ApplicationWindow {
         player.stop()
         playbackFailed = false
         nowPlaying = infoOf(item)
+        currentKey = keyOf(item)
         playingTitle = nowPlaying.title
         var plan = library.playbackPlan(item.source)
         pendingSeek = -1
