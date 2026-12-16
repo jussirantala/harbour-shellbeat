@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QMutex>
 #include <QSet>
 #include <QStandardPaths>
@@ -26,12 +27,26 @@ struct Request {
     QString sourceId, path, artist, album;
 };
 
+// Image ids are opaque hashes so that paths and tags never show up in URLs or log messages.
+QMutex requestsMutex;
+QHash<QString, Request> requestsById;
+
 bool decode(const QString &id, Request *request)
 {
-    const QStringList parts = QString::fromUtf8(QByteArray::fromHex(id.toLatin1())).split(QLatin1Char('\n'));
-    if (parts.size() != 4) return false;
-    *request = {parts.at(0), parts.at(1), parts.at(2), parts.at(3)};
-    return !request->path.isEmpty();
+    QMutexLocker lock(&requestsMutex);
+    const auto it = requestsById.constFind(id);
+    if (it == requestsById.constEnd()) return false;
+    *request = it.value();
+    return true;
+}
+
+// Albums without artwork are answered with a 1x1 transparent image so that QML gets no "failed to get image" warning.
+QImage noCover(QSize *size)
+{
+    QImage image(1, 1, QImage::Format_ARGB32);
+    image.fill(Qt::transparent);
+    *size = image.size();
+    return image;
 }
 
 QString cachePath(const QString &key)
@@ -123,13 +138,17 @@ CoverProvider::CoverProvider() : QQuickImageProvider(QQuickImageProvider::Image,
 
 QString CoverProvider::makeId(const QString &sourceId, const QString &path, const QString &artist, const QString &album)
 {
-    return QString::fromLatin1((sourceId + QLatin1Char('\n') + path + QLatin1Char('\n') + artist + QLatin1Char('\n') + album).toUtf8().toHex());
+    const QString text = sourceId + QLatin1Char('\n') + path + QLatin1Char('\n') + artist + QLatin1Char('\n') + album;
+    const QString id = QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha1).toHex());
+    QMutexLocker lock(&requestsMutex);
+    requestsById.insert(id, {sourceId, path, artist, album});
+    return id;
 }
 
 QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
     Request request;
-    if (!decode(id, &request)) return {};
+    if (!decode(id, &request)) return noCover(size);
     // One cover per album: the key is the folder (or source + folder) plus the album name.
     const QString key = request.sourceId + QLatin1Char('\n') + request.path.section(QLatin1Char('/'), 0, -2) + QLatin1Char('\n') + request.artist + QLatin1Char('\n') + request.album;
     QImage image;
@@ -137,10 +156,10 @@ QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &
     if (QFile::exists(file)) image.load(file);
     if (image.isNull()) {
         QMutexLocker lock(&remoteMutex);
-        if (failedKeys.contains(key)) return {};
+        if (failedKeys.contains(key)) return noCover(size);
         if (request.sourceId.isEmpty()) localCover(request.path, &image);
         else image = remoteCover(request.sourceId, request.path);
-        if (image.isNull()) { failedKeys.insert(key); return {}; }
+        if (image.isNull()) { failedKeys.insert(key); return noCover(size); }
         image.save(file, "JPEG", 85);
     }
     if (requestedSize.isValid() && (requestedSize.width() < image.width() || requestedSize.height() < image.height()))

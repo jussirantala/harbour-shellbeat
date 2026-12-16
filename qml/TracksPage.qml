@@ -40,7 +40,6 @@ Page {
             Row {
                 x: Theme.horizontalPageMargin
                 spacing: Theme.paddingLarge
-                bottomPadding: Theme.paddingMedium
                 AlbumCover {
                     id: headerCover
                     width: Theme.itemSizeExtraLarge
@@ -66,6 +65,7 @@ Page {
                     }
                 }
             }
+            Item { width: 1; height: Theme.paddingMedium }
         }
         delegate: BackgroundItem {
             readonly property bool current: window.hasTrack && window.queue.length > window.queueIndex && window.queueIndex >= 0

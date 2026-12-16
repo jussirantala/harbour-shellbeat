@@ -11,12 +11,14 @@ Item {
         if (words.length === 0) return "♪"
         return (words[0].charAt(0) + (words.length > 1 ? words[1].charAt(0) : "")).toUpperCase()
     }
+    // The cover provider answers with a 1x1 transparent image when an album has no artwork.
+    readonly property bool hasArt: art.status === Image.Ready && art.implicitWidth > 1
     width: Theme.itemSizeLarge
     height: width
 
     Rectangle {
         anchors.fill: parent
-        visible: art.status !== Image.Ready
+        visible: !cover.hasArt
         color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityFaint)
         Label {
             anchors.centerIn: parent
@@ -33,6 +35,6 @@ Item {
         sourceSize: Qt.size(cover.width, cover.height)
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
-        visible: status === Image.Ready
+        visible: cover.hasArt
     }
 }
