@@ -1,0 +1,99 @@
+# Release workflow: build Sailfish OS RPM packages and publish a GitHub Release.
+#
+# How to make a release:
+#   1. Bump the "Version:" field in rpm/harbour-shellbeat.spec to X.Y.Z.
+#   2. Tag the commit as vX.Y.Z  (git tag -a v0.1.0 -m "Shellbeat 0.1.0").
+#   3. Push the tag               (git push origin v0.1.0).
+#
+# The tag (without the leading "v") must equal the Version in the spec; the
+# release job fails if they differ. Tags containing "-" (e.g. v0.1.0-beta1)
+# are published as a pre-release.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rpm:
+    # Build one RPM per Sailfish OS architecture.
+    env:
+      SFOS_RELEASE: 5.2.0.15
+    fail-fast: false
+    strategy:
+      matrix:
+        arch: [aarch64, armv7hl, i486]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Check that the RPM spec exists
+        run: |
+          if [ ! -f rpm/harbour-shellbeat.spec ]; then
+            echo "rpm/harbour-shellbeat.spec is missing; the RPM build needs it."
+            echo "Add the spec file before releasing."
+            exit 1
+          fi
+
+      - name: Build the RPM with the Sailfish OS build action
+        uses: CODeRUS/github-sfos-build@sfos5
+        with:
+          release: ${{ env.SFOS_RELEASE }}
+          arch: ${{ matrix.arch }}
+          suffix: -${{ matrix.arch }}
+
+      - name: List the built packages
+        run: ls -l RPMS/*.rpm
+
+      - name: Upload the RPM
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.arch }}
+          path: RPMS/*.rpm
+          if-no-files-found: error
+
+  release:
+    needs: rpm
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Check that the tag matches the spec Version
+        run: |
+          set -e
+          TAG="${GITHUB_REF_NAME#v}"
+          VER="$(awk '/^Version:/ { print $2; exit }' rpm/harbour-shellbeat.spec)"
+          if [ "$TAG" != "$VER" ]; then
+            echo "Tag '$GITHUB_REF_NAME' (Version '$TAG') does not match the spec Version '$VER'."
+            echo "Make the tag and the Version field in rpm/harbour-shellbeat.spec agree."
+            exit 1
+          fi
+
+      - name: Download the built RPMs
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: rpm-*
+          merge-multiple: true
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          PRE=""
+          case "$GITHUB_REF_NAME" in
+            *-*) PRE="--prerelease" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist/*.rpm \
+            --title "Shellbeat $GITHUB_REF_NAME" \
+            --generate-notes $PRE
