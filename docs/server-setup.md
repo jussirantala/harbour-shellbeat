@@ -12,6 +12,14 @@ a stock OpenSSH installation is enough. There is no server-side software to
 install, no web server and no shares to export; Shellbeat only reads music
 files over SFTP.
 
+## Optional: faster scanning with ffprobe
+
+If `ffprobe` (part of FFmpeg) is installed on the server, Shellbeat reads the
+tags there instead of downloading parts of every file. Without it, the app
+falls back to SFTP. If you cannot install packages, put an `ffprobe` binary in
+`~/.local/bin` or `~/bin` of the login user: Shellbeat adds both directories to
+`PATH` before looking for it, because non-interactive SSH sessions often do not.
+
 ## Recommended: a dedicated, read-only user
 
 Create a user that can only read the music, so a mistake in the app or a lost
