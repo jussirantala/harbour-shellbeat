@@ -1,6 +1,10 @@
 #include "library.h"
 
+#include "coverprovider.h"
+
 #include <QDateTime>
+#include <QSet>
+#include <algorithm>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -242,28 +246,110 @@ QUrl Library::trackUrl(int row)
     return m_stream.urlFor(track.sourceId, track.path);
 }
 
-QVariantList Library::artists() const
+QString Library::coverUrl(int row) const
 {
+    if (row < 0 || row >= m_scan.tracks.size()) return QString();
+    const LocalTrack &t = m_scan.tracks.at(row);
+    return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, t.artist, t.album);
+}
+
+QString Library::coverFor(const QString &artist, const QString &album) const
+{
+    const QVector<int> rows = trackRows(m_scan, artist, album);
+    return rows.isEmpty() ? QString() : coverUrl(rows.first());
+}
+
+namespace {
+bool matches(const LocalTrack &t, const QString &needle)
+{
+    return needle.isEmpty() || t.title.contains(needle, Qt::CaseInsensitive) || t.artist.contains(needle, Qt::CaseInsensitive)
+           || t.album.contains(needle, Qt::CaseInsensitive);
+}
+}
+
+QVariantList Library::artists(const QString &filter) const
+{
+    struct Summary { QSet<QString> albums; int tracks = 0; int row = -1; };
+    QHash<QString, Summary> byArtist;
+    const QString needle = filter.trimmed();
+    for (int i = 0; i < m_scan.tracks.size(); ++i) {
+        const LocalTrack &t = m_scan.tracks.at(i);
+        if (!matches(t, needle)) continue;
+        Summary &s = byArtist[t.artist];
+        s.albums.insert(t.album);
+        ++s.tracks;
+        if (s.row < 0) s.row = i;
+    }
+    QStringList names = byArtist.keys();
+    std::sort(names.begin(), names.end(), nameLess);
     QVariantList result;
-    for (const QString &name : artistNames(m_scan))
-        result.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("label"), name.isEmpty() ? tr("Unknown artist") : name}});
+    for (const QString &name : names) {
+        const Summary &s = byArtist[name];
+        result.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("label"), name.isEmpty() ? tr("Unknown artist") : name},
+                                  {QStringLiteral("albums"), s.albums.size()}, {QStringLiteral("tracks"), s.tracks},
+                                  {QStringLiteral("cover"), coverUrl(s.row)}});
+    }
     return result;
+}
+
+QVariantMap Library::albumSummary(const QString &artist, const QString &album, int tracks) const
+{
+    return QVariantMap{{QStringLiteral("artist"), artist}, {QStringLiteral("artistLabel"), artist.isEmpty() ? tr("Unknown artist") : artist},
+                       {QStringLiteral("name"), album}, {QStringLiteral("label"), album.isEmpty() ? tr("Unknown album") : album},
+                       {QStringLiteral("tracks"), tracks}, {QStringLiteral("cover"), coverFor(artist, album)}};
 }
 
 QVariantList Library::albums(const QString &artist) const
 {
     QVariantList result;
-    for (const QString &name : albumNames(m_scan, artist))
-        result.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("label"), name.isEmpty() ? tr("Unknown album") : name}});
+    for (const QString &name : albumNames(m_scan, artist)) result.append(albumSummary(artist, name, trackRows(m_scan, artist, name).size()));
+    return result;
+}
+
+QVariantList Library::allAlbums(const QString &filter) const
+{
+    QHash<QPair<QString, QString>, int> counts;
+    const QString needle = filter.trimmed();
+    for (const LocalTrack &t : m_scan.tracks) {
+        if (matches(t, needle)) ++counts[qMakePair(t.album, t.artist)];
+    }
+    QList<QPair<QString, QString>> keys = counts.keys();
+    std::sort(keys.begin(), keys.end(), [](const QPair<QString, QString> &a, const QPair<QString, QString> &b) {
+        return a.first != b.first ? nameLess(a.first, b.first) : nameLess(a.second, b.second);
+    });
+    QVariantList result;
+    for (const auto &key : keys) result.append(albumSummary(key.second, key.first, counts.value(key)));
     return result;
 }
 
 QVariantList Library::tracks(const QString &artist, const QString &album) const
 {
     QVariantList result;
-    for (int row : trackRows(m_scan, artist, album))
-        result.append(QVariantMap{{QStringLiteral("row"), row}, {QStringLiteral("title"), m_scan.tracks.at(row).title}, {QStringLiteral("number"), m_scan.tracks.at(row).number}});
+    for (int row : trackRows(m_scan, artist, album)) {
+        const LocalTrack &t = m_scan.tracks.at(row);
+        result.append(QVariantMap{{QStringLiteral("row"), row}, {QStringLiteral("title"), t.title}, {QStringLiteral("number"), t.number},
+                                  {QStringLiteral("duration"), t.durationSeconds}});
+    }
     return result;
+}
+
+QVariantMap Library::trackInfo(int row) const
+{
+    if (row < 0 || row >= m_scan.tracks.size()) return {};
+    const LocalTrack &t = m_scan.tracks.at(row);
+    QString source = tr("Local");
+    if (!t.sourceId.isEmpty()) {
+        source = tr("SFTP");
+        for (const SftpSource &s : m_sources) {
+            if (s.id == t.sourceId) source = tr("SFTP") + QStringLiteral(" · ") + s.name;
+        }
+    }
+    return QVariantMap{{QStringLiteral("title"), t.title}, {QStringLiteral("artist"), t.artist}, {QStringLiteral("album"), t.album},
+                       {QStringLiteral("artistLabel"), t.artist.isEmpty() ? tr("Unknown artist") : t.artist},
+                       {QStringLiteral("albumLabel"), t.album.isEmpty() ? tr("Unknown album") : t.album},
+                       {QStringLiteral("number"), t.number}, {QStringLiteral("duration"), t.durationSeconds},
+                       {QStringLiteral("format"), QFileInfo(t.path).suffix().toUpper()}, {QStringLiteral("source"), source},
+                       {QStringLiteral("cover"), coverUrl(row)}};
 }
 
 QVariantMap Library::sourceStatus(const SftpSource &source) const

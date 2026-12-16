@@ -30,6 +30,9 @@ LocalTrack readLocalTrack(const QString &path);
 LocalTrack readTrackFromDevice(QIODevice &device, const QString &path);
 bool isMusicFileName(const QString &name);
 
+// Case-insensitive ordering with the empty ("unknown") name last.
+bool nameLess(const QString &a, const QString &b);
+
 // Grouping over a scan. An empty name stands for "Unknown artist" / "Unknown album".
 // Tracks of an album are sorted by track number (unnumbered last), then title.
 // Names are sorted case-insensitively with the unknown entry last.

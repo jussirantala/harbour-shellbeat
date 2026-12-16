@@ -265,13 +265,6 @@ bool isMusicSuffix(const QString &suffix)
     return suffix == "mp3" || suffix == "flac" || suffix == "m4a" || suffix == "aac" || suffix == "ogg" || suffix == "opus";
 }
 
-bool nameLess(const QString &a, const QString &b)
-{
-    if (a.isEmpty() != b.isEmpty()) return b.isEmpty();
-    const int folded = a.compare(b, Qt::CaseInsensitive);
-    return folded ? folded < 0 : a < b;
-}
-
 QStringList sortedNames(const QSet<QString> &names)
 {
     QStringList list = names.toList();
@@ -307,6 +300,13 @@ LocalTrack readLocalTrack(const QString &path)
 bool isMusicFileName(const QString &name)
 {
     return isMusicSuffix(QFileInfo(name).suffix().toLower());
+}
+
+bool nameLess(const QString &a, const QString &b)
+{
+    if (a.isEmpty() != b.isEmpty()) return b.isEmpty();
+    const int folded = a.compare(b, Qt::CaseInsensitive);
+    return folded ? folded < 0 : a < b;
 }
 
 QStringList artistNames(const LocalScan &scan)

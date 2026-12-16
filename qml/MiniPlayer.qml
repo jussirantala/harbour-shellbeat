@@ -1,57 +1,65 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-Column {
+// Docked at the bottom of every library page; opens the Now playing page.
+BackgroundItem {
     id: miniPlayer
     readonly property var window: __silica_applicationwindow_instance
 
-    function formatTime(milliseconds) {
-        var seconds = Math.max(0, Math.floor(milliseconds / 1000))
-        var minutes = Math.floor(seconds / 60)
-        var rest = seconds % 60
-        return minutes + ":" + (rest < 10 ? "0" : "") + rest
-    }
-
     width: parent.width
+    height: visible ? Theme.itemSizeLarge : 0
     anchors.bottom: parent.bottom
-    visible: window.playingTitle !== ""
-    height: visible ? implicitHeight : 0
-    spacing: Theme.paddingSmall
-    Label {
-        x: Theme.horizontalPageMargin
-        width: parent.width - 2 * x
-        truncationMode: TruncationMode.Fade
-        textFormat: Text.PlainText
-        text: window.playbackFailed ? qsTr("Could not play this track") : window.playingTitle
+    visible: window.hasTrack
+    onClicked: pageStack.push(Qt.resolvedUrl("PlayerPage.qml"))
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.rgba(Theme.highlightDimmerColor, 0.95)
     }
-    Label {
-        x: Theme.horizontalPageMargin
-        color: Theme.secondaryColor
-        font.pixelSize: Theme.fontSizeSmall
-        visible: !window.playbackFailed
-        text: miniPlayer.formatTime(positionSlider.down ? positionSlider.value : window.position)
-              + " / " + miniPlayer.formatTime(window.duration)
-    }
-    Slider {
-        id: positionSlider
+    Rectangle {
         width: parent.width
-        visible: !window.playbackFailed
-        enabled: window.seekable && window.duration > 0
-        minimumValue: 0
-        maximumValue: Math.max(1, window.duration)
-        handleVisible: enabled
-        Binding {
-            target: positionSlider
-            property: "value"
-            value: Math.min(window.position, positionSlider.maximumValue)
-            when: !positionSlider.down
-        }
-        onDownChanged: if (!down) window.seek(value)
+        height: Theme.paddingSmall / 2
+        color: Theme.highlightColor
     }
-    Button {
-        anchors.horizontalCenter: parent.horizontalCenter
+    AlbumCover {
+        id: thumb
+        x: Theme.horizontalPageMargin
+        anchors.verticalCenter: parent.verticalCenter
+        width: Theme.itemSizeMedium
+        source: window.nowPlaying.cover || ""
+        label: window.nowPlaying.album || window.nowPlaying.title || ""
+    }
+    Column {
+        anchors {
+            left: thumb.right
+            leftMargin: Theme.paddingMedium
+            right: playButton.left
+            verticalCenter: parent.verticalCenter
+        }
+        Label {
+            width: parent.width
+            truncationMode: TruncationMode.Fade
+            textFormat: Text.PlainText
+            text: window.playbackFailed ? qsTr("Could not play this track") : window.playingTitle
+        }
+        Label {
+            width: parent.width
+            color: Theme.secondaryColor
+            font.pixelSize: Theme.fontSizeExtraSmall
+            truncationMode: TruncationMode.Fade
+            textFormat: Text.PlainText
+            text: window.nowPlaying.artistLabel || ""
+        }
+    }
+    IconButton {
+        id: playButton
+        anchors {
+            right: parent.right
+            rightMargin: Theme.horizontalPageMargin - Theme.paddingLarge
+            verticalCenter: parent.verticalCenter
+        }
         enabled: !window.playbackFailed
-        text: window.playing ? qsTr("Pause") : qsTr("Play")
+        icon.source: window.playing ? "image://theme/icon-m-pause" : "image://theme/icon-m-play"
         onClicked: window.togglePlayback()
     }
 }

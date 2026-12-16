@@ -4,9 +4,9 @@ CONFIG += sailfishapp sailfishapp_no_deploy_qml c++11
 QT += quick multimedia sql network
 
 SOURCES += src/main.cpp src/library.cpp src/localmusic.cpp src/sources.cpp src/sshclient.cpp src/ffprobe.cpp \
-    src/sftpscanner.cpp src/trackcache.cpp src/httprange.cpp src/streamserver.cpp
+    src/sftpscanner.cpp src/trackcache.cpp src/httprange.cpp src/streamserver.cpp src/coverart.cpp src/coverprovider.cpp
 HEADERS += src/library.h src/localmusic.h src/sources.h src/sshclient.h src/ffprobe.h src/sftpscanner.h \
-    src/trackcache.h src/httprange.h src/streamserver.h
+    src/trackcache.h src/httprange.h src/streamserver.h src/coverart.h src/coverprovider.h
 RESOURCES += qml/shellbeat.qrc
 DISTFILES += qml/*.qml harbour-shellbeat.desktop rpm/harbour-shellbeat.spec
 

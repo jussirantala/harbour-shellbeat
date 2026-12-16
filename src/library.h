@@ -85,11 +85,19 @@ public:
     Q_INVOKABLE bool addFolder(const QString &path);
     Q_INVOKABLE void rescan();
     Q_INVOKABLE QUrl trackUrl(int row);
-    // Lists of {name, label}; an empty name is the unknown artist/album.
-    Q_INVOKABLE QVariantList artists() const;
+    // Browsing. filter is a case-insensitive substring of title, artist or album ("" = everything).
+    // An empty name is the unknown artist/album.
+    // Artists: {name, label, albums, tracks, cover}
+    Q_INVOKABLE QVariantList artists(const QString &filter = QString()) const;
+    // Albums of one artist: {artist, artistLabel, name, label, tracks, cover}
     Q_INVOKABLE QVariantList albums(const QString &artist) const;
-    // List of {row, title, number}
+    // All albums, filtered, same fields as albums()
+    Q_INVOKABLE QVariantList allAlbums(const QString &filter = QString()) const;
+    // Tracks of an album: {row, title, number, duration}
     Q_INVOKABLE QVariantList tracks(const QString &artist, const QString &album) const;
+    // {title, artist, album, artistLabel, albumLabel, number, duration, format, source, cover}
+    Q_INVOKABLE QVariantMap trackInfo(int row) const;
+    Q_INVOKABLE QString coverFor(const QString &artist, const QString &album) const;
 
     // Sources page
     Q_INVOKABLE QVariantList localFolders() const;
@@ -119,6 +127,8 @@ signals:
 private:
     QStringList allowedRoots() const;
     QString allowedFolder(const QString &path) const;
+    QVariantMap albumSummary(const QString &artist, const QString &album, int tracks) const;
+    QString coverUrl(int row) const;
     SftpSource sourceFromFields(const QVariantMap &fields, QString *error) const;
     QVariantMap sourceStatus(const SftpSource &source) const;
     void mergeScan();
