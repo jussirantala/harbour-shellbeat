@@ -25,10 +25,10 @@ void check(bool ok, const char *what, int line)
 void testProbeParsing()
 {
     LocalTrack t;
-    CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/a b/Kwan - Shine.mp3\",\"duration\":\"213.46\","
-                         "\"tags\":{\"TITLE\":\"Shine\",\"artist\":\"Kwan\",\"Album\":\"YLEX TOP200\",\"track\":\"3/12\"}}}\n", &t));
-    CHECK(t.path == "/m/a b/Kwan - Shine.mp3");
-    CHECK(t.title == "Shine" && t.artist == "Kwan" && t.album == "YLEX TOP200");
+    CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/a b/Example Artist - Example Song.mp3\",\"duration\":\"213.46\","
+                         "\"tags\":{\"TITLE\":\"Example Song\",\"artist\":\"Example Artist\",\"Album\":\"Example Album\",\"track\":\"3/12\"}}}\n", &t));
+    CHECK(t.path == "/m/a b/Example Artist - Example Song.mp3");
+    CHECK(t.title == "Example Song" && t.artist == "Example Artist" && t.album == "Example Album");
     CHECK(t.number == 3);
     CHECK(t.durationSeconds == 213);
 
@@ -143,7 +143,7 @@ void testTagsFromGenericDevice()
         f += QByteArray(2, 0) + payload;
         return f;
     };
-    const QByteArray frames = frame("TIT2", "Shine") + frame("TPE1", "Kwan") + frame("TALB", "YLEX") + frame("TRCK", "4/10");
+    const QByteArray frames = frame("TIT2", "Example Song") + frame("TPE1", "Example Artist") + frame("TALB", "Example") + frame("TRCK", "4/10");
     QByteArray tag = "ID3";
     tag += QByteArray("\x03\x00\x00", 3);
     const int n = frames.size();
@@ -151,8 +151,8 @@ void testTagsFromGenericDevice()
     QByteArray file = tag + frames + QByteArray(2000, 'x');
     QBuffer buffer(&file);
     buffer.open(QIODevice::ReadOnly);
-    const LocalTrack t = readTrackFromDevice(buffer, "/remote/Kwan - Shine.mp3");
-    CHECK(t.title == "Shine" && t.artist == "Kwan" && t.album == "YLEX" && t.number == 4);
+    const LocalTrack t = readTrackFromDevice(buffer, "/remote/Example Artist - Example Song.mp3");
+    CHECK(t.title == "Example Song" && t.artist == "Example Artist" && t.album == "Example" && t.number == 4);
     CHECK(isMusicFileName("a/b.FLAC") && !isMusicFileName("cover.jpg"));
 }
 }
