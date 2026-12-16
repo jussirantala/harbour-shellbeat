@@ -1,12 +1,14 @@
 #include "coverprovider.h"
 
 #include "coverart.h"
+#include "onlinemeta.h"
 #include "sources.h"
 #include "sshclient.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QHash>
 #include <QMutex>
@@ -54,6 +56,28 @@ QString cachePath(const QString &key)
     QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
     dir.mkpath(QStringLiteral("covers"));
     return dir.filePath(QStringLiteral("covers/") + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".jpg"));
+}
+
+bool onlineCoversEnabled()
+{
+    AppSettings settings;
+    return settings.value(QStringLiteral("online/covers"), false).toBool();
+}
+
+// Online lookup (opt-in) with a disk cache of misses: an album without a cover is not asked for again for a week.
+QImage onlineCover(const QString &artist, const QString &album, QImage (*decode)(const QByteArray &))
+{
+    const QString miss = cachePath(QStringLiteral("online-miss\n") + artist + QLatin1Char('\n') + album) + QStringLiteral(".miss");
+    const QFileInfo missInfo(miss);
+    if (missInfo.exists() && missInfo.lastModified().secsTo(QDateTime::currentDateTime()) < 7 * 24 * 3600) return {};
+    bool definitive = false;
+    const QByteArray bytes = fetchOnlineCover(artist, album, &definitive);
+    const QImage image = bytes.isEmpty() ? QImage() : decode(bytes);
+    if (image.isNull() && definitive) {
+        QFile f(miss);
+        if (f.open(QIODevice::WriteOnly)) f.write("-");
+    }
+    return image;
 }
 
 QImage scaled(const QByteArray &data)
@@ -155,11 +179,18 @@ QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &
     const QString file = cachePath(key);
     if (QFile::exists(file)) image.load(file);
     if (image.isNull()) {
-        QMutexLocker lock(&remoteMutex);
-        if (failedKeys.contains(key)) return noCover(size);
-        if (request.sourceId.isEmpty()) localCover(request.path, &image);
-        else image = remoteCover(request.sourceId, request.path);
-        if (image.isNull()) { failedKeys.insert(key); return noCover(size); }
+        bool localFailed = false;
+        {
+            QMutexLocker lock(&remoteMutex);
+            localFailed = failedKeys.contains(key);
+            if (!localFailed) {
+                if (request.sourceId.isEmpty()) localCover(request.path, &image);
+                else image = remoteCover(request.sourceId, request.path);
+                if (image.isNull()) failedKeys.insert(key);
+            }
+        }
+        if (image.isNull() && onlineCoversEnabled()) image = onlineCover(request.artist, request.album, scaled);
+        if (image.isNull()) return noCover(size);
         image.save(file, "JPEG", 85);
     }
     if (requestedSize.isValid() && (requestedSize.width() < image.width() || requestedSize.height() < image.height()))
