@@ -7,6 +7,11 @@ Page {
     readonly property var window: __silica_applicationwindow_instance
 
     RemorsePopup { id: clearRemorse }
+    RemorsePopup {
+        id: removeRemorse
+        property int row: -1
+        onTriggered: page.window.removeAt(row)
+    }
 
     SilicaListView {
         id: listView
@@ -15,6 +20,7 @@ Page {
         anchors.fill: parent
         anchors.bottomMargin: miniPlayer.height
         clip: true
+        enabled: !removeRemorse.active
         model: window.queueModel
         header: PageHeader {
             title: qsTr("Queue")
@@ -70,8 +76,8 @@ Page {
                     MenuItem {
                         text: qsTr("Remove")
                         onClicked: {
-                            var row = index
-                            item.remorseAction(qsTr("Removing"), function() { window.removeAt(row) })
+                            removeRemorse.row = index
+                            removeRemorse.execute(qsTr("Removing"))
                         }
                     }
                 }

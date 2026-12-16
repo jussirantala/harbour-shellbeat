@@ -17,7 +17,7 @@ on a machine you can reach over SSH.
 - Play queue that survives restarts, with shuffle (current track keeps playing, turning it off restores the order) and repeat off / all / one
 - Playlists stored on the device, exportable as M3U8 (SFTP entries use `sftp://host/path`, never a user name)
 - **Hide duplicates** is on by default. The library keeps one copy when artist and title match (ignoring case, spaces, punctuation and featured-artist credits) and lengths are within three seconds. Lossless copies win, then higher bitrate, higher sample rate and local storage. Queued and playlist references to hidden copies play the visible copy.
-- Drag the handle on a queue or playlist row to reorder it, or use **Move up** / **Move down** in its context menu.
+- Drag the handle on a queue or playlist row to reorder it, or use **Move up** / **Move down** in its context menu. Queue **Remove** shows an undo countdown before deleting the row and updating the track count.
 - Lyrics from file tags or .lrc/.txt next to the file, synced highlighting for LRC
 - Local and SFTP albums look for folder artwork such as `cover.jpg`, `folder.jpg` or `front.jpg` before embedded art. Rescan to retry missing covers. On portrait screens, Now playing uses the available space for larger art and keeps the playback controls near the bottom.
 - In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. When lyrics are available, use **Show lyrics** / **Show cover**, or tap the artwork or lyrics to switch. This saves the same preference as Settings.
