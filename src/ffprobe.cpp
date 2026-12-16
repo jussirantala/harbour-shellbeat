@@ -1,0 +1,64 @@
+#include "ffprobe.h"
+
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+QByteArray ffprobeCheckCommand(const QByteArray &prefix)
+{
+    return prefix + "command -v ffprobe >/dev/null 2>&1";
+}
+
+QByteArray ffprobeScanCommand(const QByteArray &prefix)
+{
+    // ffprobe pretty-prints its JSON over several lines; real newlines inside values are escaped as \n, so
+    // deleting raw newlines and ending with one newline gives exactly one line per file.
+    return prefix + "command -v ffprobe >/dev/null 2>&1 || exit 127; "
+           "exec xargs -0 -n 1 sh -c '{ ffprobe -v error -show_entries "
+           "format=filename,duration:format_tags=title,artist,album,album_artist,track "
+           "-of json \"$1\" </dev/null 2>/dev/null | tr -d \"\\n\"; echo; }' sh";
+}
+
+QByteArray encodeProbePaths(const QStringList &paths, QStringList *sentPaths)
+{
+    QByteArray data;
+    for (const QString &path : paths) {
+        if (path.isEmpty() || path.contains(QChar(0)) || path.contains(QLatin1Char('\n'))) continue;
+        const QString sent = path.startsWith(QLatin1Char('/')) ? path : QStringLiteral("./") + path;
+        data += sent.toUtf8();
+        data.append('\0');
+        if (sentPaths) sentPaths->append(sent);
+    }
+    return data;
+}
+
+namespace {
+QString tag(const QJsonObject &tags, const char *name)
+{
+    for (auto it = tags.begin(); it != tags.end(); ++it) {
+        if (it.key().compare(QLatin1String(name), Qt::CaseInsensitive) == 0) return it.value().toString().trimmed();
+    }
+    return {};
+}
+}
+
+bool parseProbeLine(const QByteArray &line, LocalTrack *track)
+{
+    const QJsonDocument document = QJsonDocument::fromJson(line.trimmed());
+    const QJsonObject format = document.object().value(QStringLiteral("format")).toObject();
+    const QString filename = format.value(QStringLiteral("filename")).toString();
+    if (filename.isEmpty()) return false;
+    const QJsonObject tags = format.value(QStringLiteral("tags")).toObject();
+    track->path = filename;
+    track->title = tag(tags, "title");
+    track->artist = tag(tags, "artist");
+    if (track->artist.isEmpty()) track->artist = tag(tags, "album_artist");
+    track->album = tag(tags, "album");
+    bool ok = false;
+    const int number = tag(tags, "track").section(QLatin1Char('/'), 0, 0).trimmed().toInt(&ok);
+    track->number = ok && number > 0 && number < 10000 ? number : 0;
+    const double duration = format.value(QStringLiteral("duration")).toString().toDouble();
+    track->durationSeconds = duration > 0 && duration < 1e6 ? int(duration + 0.5) : 0;
+    if (track->title.isEmpty()) track->title = QFileInfo(filename).completeBaseName();
+    return true;
+}

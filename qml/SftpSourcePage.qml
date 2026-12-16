@@ -1,0 +1,238 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import Sailfish.Pickers 1.0
+
+Page {
+    id: page
+    property string sourceId // empty when adding
+    property var draft: library.sourceDraft(sourceId)
+    property string testMessage
+    property bool testOk: false
+    property string pendingFingerprint
+    property bool changedKey: false
+    property string keyMessage
+    property string saveError
+
+    function fields() {
+        return {
+            id: draft.id,
+            name: nameField.text,
+            host: hostField.text,
+            port: parseInt(portField.text),
+            user: userField.text,
+            root: rootField.text,
+            useKey: authBox.currentIndex === 1,
+            scanMode: scanBox.currentIndex,
+            password: passwordField.text,
+            passphrase: passphraseField.text
+        }
+    }
+
+    Connections {
+        target: library
+        onTestFinished: {
+            page.testOk = ok
+            page.testMessage = message
+            page.changedKey = changedKey
+            page.pendingFingerprint = needsTrust ? fingerprint : ""
+        }
+    }
+
+    SilicaFlickable {
+        anchors.fill: parent
+        contentHeight: column.height + Theme.paddingLarge
+        PullDownMenu {
+            MenuItem {
+                visible: draft.existing
+                text: qsTr("Remove server")
+                onClicked: {
+                    var id = draft.id
+                    remorse.execute(qsTr("Removing server"), function() { library.removeSftpSource(id); pageStack.pop() })
+                }
+            }
+            MenuItem {
+                text: qsTr("Save")
+                onClicked: {
+                    page.saveError = library.saveSftpSource(page.fields())
+                    if (page.saveError === "") pageStack.pop()
+                }
+            }
+        }
+        RemorsePopup { id: remorse }
+        Column {
+            id: column
+            width: parent.width
+            PageHeader { title: draft.existing ? qsTr("Edit SFTP server") : qsTr("Add SFTP server") }
+            TextField {
+                id: nameField
+                width: parent.width
+                label: qsTr("Name")
+                placeholderText: label
+                text: draft.name
+                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.onClicked: hostField.focus = true
+            }
+            TextField {
+                id: hostField
+                width: parent.width
+                label: qsTr("Host")
+                placeholderText: label
+                text: draft.host
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhUrlCharactersOnly
+                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.onClicked: portField.focus = true
+            }
+            TextField {
+                id: portField
+                width: parent.width
+                label: qsTr("Port")
+                placeholderText: label
+                text: draft.port
+                inputMethodHints: Qt.ImhDigitsOnly
+                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.onClicked: userField.focus = true
+            }
+            TextField {
+                id: userField
+                width: parent.width
+                label: qsTr("User name")
+                placeholderText: label
+                text: draft.user
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.onClicked: rootField.focus = true
+            }
+            TextField {
+                id: rootField
+                width: parent.width
+                label: qsTr("Remote music folder")
+                placeholderText: label
+                text: draft.root
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                EnterKey.onClicked: focus = false
+            }
+            ComboBox {
+                id: authBox
+                width: parent.width
+                label: qsTr("Sign in with")
+                currentIndex: draft.useKey ? 1 : 0
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Password") }
+                    MenuItem { text: qsTr("Private key") }
+                }
+            }
+            PasswordField {
+                id: passwordField
+                visible: authBox.currentIndex === 0
+                width: parent.width
+                label: qsTr("Password")
+                placeholderText: library.hasSecret(draft.id, "password") ? qsTr("Saved (leave empty to keep)") : qsTr("Password")
+                EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                EnterKey.onClicked: focus = false
+            }
+            Button {
+                visible: authBox.currentIndex === 1
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: library.hasKey(draft.id) || page.keyMessage !== "" ? qsTr("Replace private key…") : qsTr("Import private key…")
+                onClicked: pageStack.push(keyPicker)
+            }
+            Label {
+                visible: authBox.currentIndex === 1
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: page.keyMessage !== "" ? page.keyMessage
+                      : library.hasKey(draft.id) ? qsTr("A key is stored privately in the app.")
+                      : qsTr("Pick a key file from Documents or Downloads. It is copied into the app's private storage.")
+            }
+            PasswordField {
+                id: passphraseField
+                visible: authBox.currentIndex === 1
+                width: parent.width
+                label: qsTr("Key passphrase (optional)")
+                placeholderText: library.hasSecret(draft.id, "passphrase") ? qsTr("Saved (leave empty to keep)") : label
+                EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                EnterKey.onClicked: focus = false
+            }
+            ComboBox {
+                id: scanBox
+                width: parent.width
+                label: qsTr("Scan mode")
+                description: currentIndex === 0 ? qsTr("Use ffprobe on the server when available, otherwise read tags over SFTP.")
+                                                : qsTr("Never run commands on the server; read tags over SFTP.")
+                currentIndex: draft.scanMode
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Automatic") }
+                    MenuItem { text: qsTr("SFTP only") }
+                }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: library.testing ? qsTr("Testing…") : qsTr("Test connection")
+                enabled: !library.testing
+                onClicked: {
+                    page.testMessage = ""
+                    page.pendingFingerprint = ""
+                    page.changedKey = false
+                    library.testConnection(page.fields())
+                }
+            }
+            Label {
+                visible: text !== ""
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: page.changedKey ? Theme.highlightColor : page.testOk ? Theme.highlightColor : Theme.secondaryHighlightColor
+                font.bold: page.changedKey
+                textFormat: Text.PlainText
+                text: page.testMessage
+            }
+            Column {
+                visible: page.pendingFingerprint !== ""
+                width: parent.width
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.WrapAnywhere
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    textFormat: Text.PlainText
+                    text: qsTr("Host key fingerprint:") + "\n" + page.pendingFingerprint
+                }
+                Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Trust this host key")
+                    onClicked: {
+                        library.trustHost(hostField.text, parseInt(portField.text), page.pendingFingerprint)
+                        page.pendingFingerprint = ""
+                        page.testMessage = ""
+                        library.testConnection(page.fields())
+                    }
+                }
+            }
+            Label {
+                visible: page.saveError !== ""
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryHighlightColor
+                textFormat: Text.PlainText
+                text: page.saveError
+            }
+        }
+        VerticalScrollDecorator {}
+    }
+
+    Component {
+        id: keyPicker
+        FilePickerPage {
+            title: qsTr("Choose private key")
+            onSelectedContentPropertiesChanged: {
+                page.keyMessage = library.importKey(draft.id, selectedContentProperties.filePath)
+                if (page.keyMessage === "") page.keyMessage = qsTr("Key imported into private storage.")
+            }
+        }
+    }
+}

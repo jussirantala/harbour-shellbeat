@@ -1,0 +1,338 @@
+// Plain Qt Core test of the local tag readers and library grouping.
+// Fixtures are generated at run time in a temporary directory; no audio is committed.
+// Usage: tst_localmusic            run the tests
+//        tst_localmusic scan DIR   print what the scanner finds below DIR (read-only)
+
+#include "localmusic.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QTextStream>
+#include <cstdio>
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const char *what, int line)
+{
+    if (!ok) {
+        ++failures;
+        std::fprintf(stderr, "FAIL line %d: %s\n", line, what);
+    }
+}
+#define CHECK(cond) check((cond), #cond, __LINE__)
+
+QByteArray syncsafe(int n)
+{
+    QByteArray b(4, 0);
+    for (int i = 3; i >= 0; --i) { b[i] = n & 0x7f; n >>= 7; }
+    return b;
+}
+
+QByteArray be32(quint32 n)
+{
+    QByteArray b(4, 0);
+    for (int i = 3; i >= 0; --i) { b[i] = char(n & 0xff); n >>= 8; }
+    return b;
+}
+
+QByteArray le32(quint32 n)
+{
+    QByteArray b(4, 0);
+    for (int i = 0; i < 4; ++i) { b[i] = char(n & 0xff); n >>= 8; }
+    return b;
+}
+
+QByteArray frame(const char *id, const QByteArray &text, bool v24, char encoding = 3)
+{
+    const QByteArray body = QByteArray(1, encoding) + text;
+    return QByteArray(id, 4) + (v24 ? syncsafe(body.size()) : be32(body.size())) + QByteArray(2, 0) + body;
+}
+
+QByteArray id3(int version, const QList<QByteArray> &frames)
+{
+    QByteArray all;
+    for (const QByteArray &f : frames) all += f;
+    QByteArray tag = QByteArray("ID3") + char(version) + char(0) + char(0) + syncsafe(all.size()) + all;
+    return tag + QByteArray(64, 0x55); // stand-in audio payload
+}
+
+QByteArray vorbisBlock(const QList<QByteArray> &comments)
+{
+    const QByteArray vendor = "test";
+    QByteArray b = le32(vendor.size()) + vendor + le32(comments.size());
+    for (const QByteArray &c : comments) b += le32(c.size()) + c;
+    return b;
+}
+
+QByteArray flac(const QByteArray &vorbis, bool streamInfoFirst = true)
+{
+    QByteArray out("fLaC");
+    const QByteArray info(34, 0);
+    if (streamInfoFirst) out += be32(34) + info; // STREAMINFO block, type 0, not last
+    out += char(0x80 | 4) + be32(vorbis.size()).mid(1) + vorbis;
+    return out + QByteArray(32, 0x11);
+}
+
+
+QByteArray mp4Box(const QByteArray &type, const QByteArray &payload)
+{
+    return be32(8 + payload.size()) + type + payload;
+}
+
+QByteArray mp4Text(const QByteArray &type, const QByteArray &text)
+{
+    return mp4Box(type, mp4Box("data", be32(1) + be32(0) + text));
+}
+
+QByteArray mp4(const QByteArray &items, bool moovFirst)
+{
+    const QByteArray ilst = mp4Box("ilst", items);
+    const QByteArray meta = mp4Box("meta", be32(0) + mp4Box("hdlr", QByteArray(24, 0)) + ilst);
+    const QByteArray moov = mp4Box("moov", mp4Box("mvhd", QByteArray(100, 0)) + mp4Box("udta", meta));
+    const QByteArray ftyp = mp4Box("ftyp", "M4A \0\0\0\0M4A isom");
+    const QByteArray mdat = mp4Box("mdat", QByteArray(4096, 0x33));
+    return moovFirst ? ftyp + moov + mdat : ftyp + mdat + moov;
+}
+
+QByteArray oggPage(const QByteArray &packet, quint8 flags, quint32 sequence, bool continued = false)
+{
+    // One page holding the given bytes; the last lacing value < 255 ends the packet unless the packet continues.
+    QByteArray table;
+    int left = packet.size();
+    while (left >= 255) { table += char(255); left -= 255; }
+    if (!continued) table += char(left);
+    else if (left) table += char(left);
+    return QByteArray("OggS") + char(0) + char(flags) + QByteArray(8, 0) + le32(1) + le32(sequence) + le32(0)
+           + char(table.size()) + table + packet;
+}
+
+QByteArray opus(const QByteArray &comments)
+{
+    return oggPage("OpusHead\1\2\0\0\x80\xbb\0\0\0\0\0", 2, 0) + oggPage("OpusTags" + comments, 0, 1) + oggPage(QByteArray(20, 0x22), 4, 2);
+}
+
+QByteArray vorbisOgg(const QByteArray &comments)
+{
+    return oggPage(QByteArray("\x01vorbis") + QByteArray(23, 0), 2, 0) + oggPage(QByteArray("\x03vorbis") + comments + char(1), 0, 1);
+}
+
+QString write(const QDir &dir, const QString &name, const QByteArray &data)
+{
+    dir.mkpath(QStringLiteral("."));
+    const QString path = dir.filePath(name);
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size()) std::fprintf(stderr, "cannot write %s\n", qPrintable(path));
+    return path;
+}
+
+void testId3v23Latin1AndUtf16(const QDir &d)
+{
+    const QString path = write(d, "a.mp3", id3(3, {frame("TIT2", "Caf\xe9", false, 0), frame("TPE1", QByteArray("\xff\xfeZ\0e\0", 6), false, 1), frame("TALB", "Alb", false, 0)}));
+    const LocalTrack t = readLocalTrack(path);
+    CHECK(t.title == QString::fromUtf8("Caf\xc3\xa9"));
+    CHECK(t.artist == "Ze");
+    CHECK(t.album == "Alb");
+}
+
+void testId3v24Utf8(const QDir &d)
+{
+    const QString path = write(d, "b.mp3", id3(4, {frame("TIT2", QString::fromUtf8("\xc3\xa4iti").toUtf8(), true), frame("TPE1", "Band", true), frame("TALB", "Rec", true)}));
+    const LocalTrack t = readLocalTrack(path);
+    CHECK(t.title == QString::fromUtf8("\xc3\xa4iti"));
+    CHECK(t.artist == "Band");
+    CHECK(t.album == "Rec");
+}
+
+void testId3v1Fallback(const QDir &d)
+{
+    QByteArray v1("TAG");
+    auto field = [](const char *s) { return QByteArray(s).leftJustified(30, 0, true); };
+    v1 += field("Old Title") + field("Old Artist") + field("Old Album") + QByteArray(4 + 30 + 1, 0);
+    const QString path = write(d, "c.mp3", QByteArray(500, 0x42) + v1);
+    const LocalTrack t = readLocalTrack(path);
+    CHECK(t.title == "Old Title" && t.artist == "Old Artist" && t.album == "Old Album");
+}
+
+void testTitleOnlyAndGarbage(const QDir &d)
+{
+    LocalTrack t = readLocalTrack(write(d, "titleonly.mp3", id3(3, {frame("TIT2", "Only", false, 0)})));
+    CHECK(t.title == "Only" && t.artist.isEmpty() && t.album.isEmpty());
+    t = readLocalTrack(write(d, "No Tags.mp3", QByteArray(300, 0x42)));
+    CHECK(t.title == "No Tags" && t.artist.isEmpty());
+    // Truncated/oversized frame length must not crash or read past the tag.
+    QByteArray bad = id3(3, {frame("TIT2", "Zed", false, 0)});
+    bad.replace(14, 4, be32(0x7fffffff));
+    t = readLocalTrack(write(d, "bad.mp3", bad));
+    CHECK(t.title == "bad");
+    t = readLocalTrack(write(d, "short.mp3", QByteArray("ID3\x03")));
+    CHECK(t.title == "short");
+}
+
+void testFlac(const QDir &d)
+{
+    LocalTrack t = readLocalTrack(write(d, "f.flac", flac(vorbisBlock({"title=Song", "ARTIST=Singer", "Album=Disc", "date=2001"}))));
+    CHECK(t.title == "Song" && t.artist == "Singer" && t.album == "Disc");
+    t = readLocalTrack(write(d, "g.flac", flac(vorbisBlock({"GENRE=x"}))));
+    CHECK(t.title == "g" && t.artist.isEmpty());
+    // Vorbis comment count larger than data must be rejected safely.
+    QByteArray block = vorbisBlock({"TITLE=X"});
+    block.replace(8, 4, le32(0x7fffffff));
+    t = readLocalTrack(write(d, "h.flac", flac(block)));
+    CHECK(t.title == "h");
+}
+
+// Real encoder output; skipped when gst-launch-1.0 or flacenc is missing.
+void testGstreamerFlac(const QDir &d)
+{
+    const QString path = d.filePath("gst.flac");
+    QProcess gst;
+    gst.start("gst-launch-1.0", {"-q", "audiotestsrc", "num-buffers=20", "!", "taginject", "tags=title=GstSong,artist=GstArtist,album=GstAlbum",
+                                 "!", "audioconvert", "!", "flacenc", "!", "filesink", "location=" + path});
+    if (!gst.waitForFinished(20000) || gst.exitCode() != 0 || !QFileInfo::exists(path)) {
+        std::puts("skipped gstreamer fixture");
+        return;
+    }
+    const LocalTrack t = readLocalTrack(path);
+    CHECK(t.title == "GstSong" && t.artist == "GstArtist" && t.album == "GstAlbum");
+}
+
+void testGrouping(const QDir &d)
+{
+    const QDir lib(d.filePath("lib"));
+    write(lib, "1.mp3", id3(3, {frame("TIT2", "Beta", false, 0), frame("TPE1", "zed", false, 0), frame("TALB", "Two", false, 0)}));
+    write(lib, "sub/2.mp3", id3(3, {frame("TIT2", "alpha", false, 0), frame("TPE1", "zed", false, 0), frame("TALB", "Two", false, 0)}));
+    write(lib, "sub/3.flac", flac(vorbisBlock({"TITLE=One", "ARTIST=Abba", "ALBUM=Gold"})));
+    write(lib, "sub/4.flac", flac(vorbisBlock({"TITLE=NoAlbum", "ARTIST=Abba"})));
+    write(lib, "untagged.mp3", QByteArray(200, 0x42));
+    write(lib, "notes.txt", "ignored");
+    const LocalScan scan = scanLocalMusic({lib.path(), d.filePath("missing")});
+    CHECK(scan.tracks.size() == 5);
+    CHECK(scan.unavailableFolders == 1);
+    CHECK((artistNames(scan) == QStringList{"Abba", "zed", ""}));
+    CHECK((albumNames(scan, "Abba") == QStringList{"Gold", ""}));
+    CHECK((albumNames(scan, "") == QStringList{""}));
+    const QVector<int> rows = trackRows(scan, "zed", "Two");
+    CHECK(rows.size() == 2);
+    if (rows.size() == 2) CHECK(scan.tracks.at(rows[0]).title == "alpha" && scan.tracks.at(rows[1]).title == "Beta");
+    const QVector<int> unknown = trackRows(scan, "", "");
+    CHECK(unknown.size() == 1 && scan.tracks.at(unknown[0]).title == "untagged");
+    // A second scan of the same folder twice does not duplicate tracks.
+    CHECK(scanLocalMusic({lib.path(), lib.path()}).tracks.size() == 5);
+}
+
+
+void testTrackNumbers(const QDir &d)
+{
+    LocalTrack t = readLocalTrack(write(d, "n1.mp3", id3(3, {frame("TIT2", "T", false, 0), frame("TRCK", "7/12", false, 0)})));
+    CHECK(t.number == 7);
+    t = readLocalTrack(write(d, "n2.mp3", id3(4, {frame("TRCK", "03", true)})));
+    CHECK(t.number == 3);
+    t = readLocalTrack(write(d, "n3.mp3", id3(3, {frame("TRCK", "x", false, 0)})));
+    CHECK(t.number == 0);
+    QByteArray v1("TAG");
+    auto field = [](const char *s) { return QByteArray(s).leftJustified(30, 0, true); };
+    v1 += field("A") + field("B") + field("C") + QByteArray(4, 0) + field("") .left(28) + QByteArray(1, 0) + char(9) + char(0);
+    t = readLocalTrack(write(d, "n4.mp3", QByteArray(300, 0x42) + v1));
+    CHECK(t.title == "A" && t.number == 9);
+    t = readLocalTrack(write(d, "n5.flac", flac(vorbisBlock({"TITLE=V", "TRACKNUMBER=4/10"}))));
+    CHECK(t.number == 4);
+}
+
+void testMp4(const QDir &d)
+{
+    const QByteArray trkn = mp4Box("trkn", mp4Box("data", be32(0) + be32(0) + QByteArray("\0\0\0\5\0\x0c\0\0", 8)));
+    const QByteArray items = mp4Text("\xa9" "nam", "M4A Song") + mp4Text("\xa9" "ART", "M4A Artist") + mp4Text("\xa9" "alb", QString::fromUtf8("\xc3\xa4lbum").toUtf8()) + trkn;
+    for (bool moovFirst : {true, false}) {
+        const LocalTrack t = readLocalTrack(write(d, moovFirst ? "first.m4a" : "last.m4a", mp4(items, moovFirst)));
+        CHECK(t.title == "M4A Song" && t.artist == "M4A Artist" && t.album == QString::fromUtf8("\xc3\xa4lbum") && t.number == 5);
+    }
+    // album-artist is used when there is no (c)ART
+    LocalTrack t = readLocalTrack(write(d, "aa.m4a", mp4(mp4Text("aART", "Album Artist"), true)));
+    CHECK(t.artist == "Album Artist" && t.title == "aa");
+    // No tags and corrupt boxes: file name title, no crash.
+    t = readLocalTrack(write(d, "plain.m4a", QByteArray(300, 0x42)));
+    CHECK(t.title == "plain" && t.artist.isEmpty());
+    QByteArray bad = mp4(items, true);
+    bad.replace(bad.indexOf("moov") - 4, 4, be32(0x7fffffff));
+    t = readLocalTrack(write(d, "bad.m4a", bad));
+    CHECK(t.title == "bad");
+    bad = mp4(items, true);
+    bad.replace(bad.indexOf("ilst") - 4, 4, be32(3));
+    t = readLocalTrack(write(d, "bad2.m4a", bad));
+    CHECK(t.title == "bad2");
+}
+
+void testOgg(const QDir &d)
+{
+    const QByteArray comments = vorbisBlock({"TITLE=Opus Song", "artist=Opus Artist", "ALBUM=Opus Album", "TRACKNUMBER=2"});
+    LocalTrack t = readLocalTrack(write(d, "o.opus", opus(comments)));
+    CHECK(t.title == "Opus Song" && t.artist == "Opus Artist" && t.album == "Opus Album" && t.number == 2);
+    t = readLocalTrack(write(d, "v.ogg", vorbisOgg(comments)));
+    CHECK(t.title == "Opus Song" && t.number == 2);
+    // A comment packet longer than 255 bytes spans several lacing values.
+    const QByteArray big = vorbisBlock({"TITLE=Long", "COMMENT=" + QByteArray(700, 'x'), "ALBUM=Big"});
+    t = readLocalTrack(write(d, "big.opus", opus(big)));
+    CHECK(t.title == "Long" && t.album == "Big");
+    t = readLocalTrack(write(d, "junk.ogg", QByteArray(100, 0x42)));
+    CHECK(t.title == "junk");
+    t = readLocalTrack(write(d, "trunc.opus", opus(comments).left(60)));
+    CHECK(t.title == "trunc");
+}
+
+void testAlbumOrderAndExtensions(const QDir &d)
+{
+    const QDir lib(d.filePath("album"));
+    write(lib, "a.mp3", id3(3, {frame("TIT2", "Zulu", false, 0), frame("TALB", "LP", false, 0), frame("TRCK", "1", false, 0)}));
+    write(lib, "b.m4a", mp4(mp4Text("\xa9" "nam", "Mike") + mp4Text("\xa9" "alb", "LP"), true));
+    write(lib, "c.opus", opus(vorbisBlock({"TITLE=Yankee", "ALBUM=LP", "TRACKNUMBER=2"})));
+    write(lib, "d.ogg", vorbisOgg(vorbisBlock({"TITLE=Alpha", "ALBUM=LP"})));
+    write(lib, "e.aac", QByteArray(200, 0x42));
+    write(lib, "f.wav", QByteArray(200, 0x42));
+    const LocalScan scan = scanLocalMusic({lib.path()});
+    CHECK(scan.tracks.size() == 5);
+    const QVector<int> rows = trackRows(scan, "", "LP");
+    QStringList titles;
+    for (int row : rows) titles << scan.tracks.at(row).title;
+    CHECK((titles == QStringList{"Zulu", "Yankee", "Alpha", "Mike"}));
+    CHECK(trackRows(scan, "", "").size() == 1);
+}
+
+int scanReport(const QString &dir)
+{
+    QTextStream out(stdout);
+    const LocalScan scan = scanLocalMusic({dir});
+    out << "unavailable folders: " << scan.unavailableFolders << "\ntracks: " << scan.tracks.size() << "\n";
+    for (const LocalTrack &t : scan.tracks)
+        out << "  [" << (t.artist.isEmpty() ? "Unknown artist" : t.artist) << "] ["
+            << (t.album.isEmpty() ? "Unknown album" : t.album) << "] " << t.title << "\n";
+    return 0;
+}
+}
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    if (args.size() == 3 && args.at(1) == "scan") return scanReport(args.at(2));
+    QTemporaryDir dir;
+    if (!dir.isValid()) return 2;
+    const QDir d(dir.path());
+    testId3v23Latin1AndUtf16(d);
+    testId3v24Utf8(d);
+    testId3v1Fallback(d);
+    testTitleOnlyAndGarbage(d);
+    testFlac(d);
+    testGstreamerFlac(d);
+    testGrouping(d);
+    testTrackNumbers(d);
+    testMp4(d);
+    testOgg(d);
+    testAlbumOrderAndExtensions(d);
+    std::puts(failures ? "FAILED" : "all tests passed");
+    return failures ? 1 : 0;
+}

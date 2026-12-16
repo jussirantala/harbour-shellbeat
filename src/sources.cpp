@@ -1,0 +1,177 @@
+#include "sources.h"
+
+#include <QDir>
+#include <QFile>
+#include <QRegExp>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QUuid>
+
+namespace SourceStore {
+namespace {
+const QFile::Permissions ownerOnly = QFile::ReadOwner | QFile::WriteOwner;
+
+QString privateSubdirectory(const QString &name)
+{
+    QDir dir(dataDirectory());
+    dir.mkpath(name);
+    const QString path = dir.filePath(name);
+    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return path;
+}
+
+QString hostKey(const QString &host, int port)
+{
+    return QString::fromLatin1(QString(host.toLower() + QLatin1Char(':') + QString::number(port)).toUtf8().toHex());
+}
+
+bool writePrivateFile(const QString &path, const QByteArray &data)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    file.setPermissions(ownerOnly); // before any secret is written
+    return file.write(data) == data.size();
+}
+}
+
+QString dataDirectory()
+{
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(path);
+    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return path;
+}
+
+bool isValidId(const QString &id)
+{
+    static const QRegExp pattern(QStringLiteral("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"));
+    return pattern.exactMatch(id);
+}
+
+QString newId() { return QUuid::createUuid().toString().mid(1, 36); }
+
+QVector<SftpSource> loadSources()
+{
+    QSettings settings;
+    QVector<SftpSource> result;
+    const int count = settings.beginReadArray(QStringLiteral("sftpSources"));
+    for (int i = 0; i < count; ++i) {
+        settings.setArrayIndex(i);
+        SftpSource s;
+        s.id = settings.value(QStringLiteral("id")).toString();
+        if (!isValidId(s.id)) continue;
+        s.name = settings.value(QStringLiteral("name")).toString();
+        s.host = settings.value(QStringLiteral("host")).toString();
+        s.port = settings.value(QStringLiteral("port"), 22).toInt();
+        s.user = settings.value(QStringLiteral("user")).toString();
+        s.root = settings.value(QStringLiteral("root")).toString();
+        s.useKey = settings.value(QStringLiteral("useKey")).toBool();
+        s.scanMode = settings.value(QStringLiteral("scanMode")).toInt() == 1 ? 1 : 0;
+        result.append(s);
+    }
+    settings.endArray();
+    return result;
+}
+
+void saveSources(const QVector<SftpSource> &sources)
+{
+    QSettings settings;
+    settings.remove(QStringLiteral("sftpSources"));
+    settings.beginWriteArray(QStringLiteral("sftpSources"), sources.size());
+    for (int i = 0; i < sources.size(); ++i) {
+        settings.setArrayIndex(i);
+        const SftpSource &s = sources.at(i);
+        settings.setValue(QStringLiteral("id"), s.id);
+        settings.setValue(QStringLiteral("name"), s.name);
+        settings.setValue(QStringLiteral("host"), s.host);
+        settings.setValue(QStringLiteral("port"), s.port);
+        settings.setValue(QStringLiteral("user"), s.user);
+        settings.setValue(QStringLiteral("root"), s.root);
+        settings.setValue(QStringLiteral("useKey"), s.useKey);
+        settings.setValue(QStringLiteral("scanMode"), s.scanMode);
+    }
+    settings.endArray();
+    settings.sync();
+}
+
+bool findSource(const QString &id, SftpSource *source)
+{
+    for (const SftpSource &s : loadSources()) {
+        if (s.id == id) { *source = s; return true; }
+    }
+    return false;
+}
+
+void removeSourceData(const QString &id)
+{
+    if (!isValidId(id)) return;
+    QFile::remove(keyFilePath(id));
+    QFile::remove(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QStringLiteral(".password")));
+    QFile::remove(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QStringLiteral(".passphrase")));
+    QSettings().remove(QStringLiteral("sourceStatus/") + id);
+}
+
+QString readSecret(const QString &id, const QString &kind)
+{
+    if (!isValidId(id) || (kind != QLatin1String("password") && kind != QLatin1String("passphrase"))) return {};
+    QFile file(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QLatin1Char('.') + kind));
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+}
+
+bool writeSecret(const QString &id, const QString &kind, const QString &value)
+{
+    if (!isValidId(id) || (kind != QLatin1String("password") && kind != QLatin1String("passphrase"))) return false;
+    const QString path = QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QLatin1Char('.') + kind);
+    if (value.isEmpty()) { QFile::remove(path); return true; }
+    return writePrivateFile(path, value.toUtf8());
+}
+
+QString keyFilePath(const QString &id)
+{
+    return isValidId(id) ? QDir(privateSubdirectory(QStringLiteral("keys"))).filePath(id) : QString();
+}
+
+bool hasKey(const QString &id) { return !keyFilePath(id).isEmpty() && QFile::exists(keyFilePath(id)); }
+
+QString importKey(const QString &id, const QString &sourcePath)
+{
+    if (!isValidId(id)) return QStringLiteral("Invalid source");
+    QFile source(sourcePath);
+    if (!source.open(QIODevice::ReadOnly)) return QStringLiteral("The file cannot be read");
+    const QByteArray data = source.read(65537);
+    if (data.size() > 65536) return QStringLiteral("The file is too large to be a private key");
+    if (!data.contains("-----BEGIN") || !data.contains("PRIVATE KEY-----")) // check:allow-secret (format test, no key)
+        return QStringLiteral("The file is not a PEM or OpenSSH private key");
+    if (!writePrivateFile(keyFilePath(id), data)) return QStringLiteral("Cannot store the key");
+    return {};
+}
+
+SshTarget targetFor(const SftpSource &source)
+{
+    SshTarget target;
+    target.host = source.host;
+    target.port = source.port;
+    target.user = source.user;
+    target.useKey = source.useKey;
+    if (source.useKey) {
+        target.keyPath = keyFilePath(source.id);
+        target.passphrase = readSecret(source.id, QStringLiteral("passphrase"));
+    } else {
+        target.password = readSecret(source.id, QStringLiteral("password"));
+    }
+    return target;
+}
+
+QString trustedFingerprint(const QString &host, int port)
+{
+    return QSettings().value(QStringLiteral("knownHosts/") + hostKey(host, port)).toString();
+}
+
+void trustFingerprint(const QString &host, int port, const QString &fingerprint)
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("knownHosts/") + hostKey(host, port), fingerprint);
+    settings.sync();
+}
+}

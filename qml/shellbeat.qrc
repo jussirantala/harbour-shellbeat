@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/qml">
+        <file>harbour-shellbeat.qml</file>
+        <file>AlbumsPage.qml</file>
+        <file>LocalFolderPage.qml</file>
+        <file>MiniPlayer.qml</file>
+        <file>PlaybackPreferences.qml</file>
+        <file>SftpSourcePage.qml</file>
+        <file>SourcesPage.qml</file>
+        <file>TracksPage.qml</file>
+    </qresource>
+</RCC>

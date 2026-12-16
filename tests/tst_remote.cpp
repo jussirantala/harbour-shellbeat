@@ -1,0 +1,171 @@
+// Plain Qt test of the remote-source helpers that need no network: ffprobe output parsing, safe path
+// passing, HTTP Range parsing, stream URL paths, the SQLite track cache and tag reading from a generic device.
+
+#include "ffprobe.h"
+#include "httprange.h"
+#include "localmusic.h"
+#include "trackcache.h"
+
+#include <QBuffer>
+#include <QCoreApplication>
+#include <cstdio>
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const char *what, int line)
+{
+    if (!ok) {
+        ++failures;
+        std::fprintf(stderr, "FAIL line %d: %s\n", line, what);
+    }
+}
+#define CHECK(cond) check((cond), #cond, __LINE__)
+
+void testProbeParsing()
+{
+    LocalTrack t;
+    CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/a b/Kwan - Shine.mp3\",\"duration\":\"213.46\","
+                         "\"tags\":{\"TITLE\":\"Shine\",\"artist\":\"Kwan\",\"Album\":\"YLEX TOP200\",\"track\":\"3/12\"}}}\n", &t));
+    CHECK(t.path == "/m/a b/Kwan - Shine.mp3");
+    CHECK(t.title == "Shine" && t.artist == "Kwan" && t.album == "YLEX TOP200");
+    CHECK(t.number == 3);
+    CHECK(t.durationSeconds == 213);
+
+    LocalTrack u;
+    CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/no tags.flac\"}}", &u));
+    CHECK(u.title == "no tags" && u.artist.isEmpty() && u.number == 0);
+
+    LocalTrack v;
+    CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/x.ogg\",\"tags\":{\"album_artist\":\"Band\",\"track\":\"x\"}}}", &v));
+    CHECK(v.artist == "Band" && v.number == 0);
+
+    LocalTrack w;
+    CHECK(!parseProbeLine("", &w));
+    CHECK(!parseProbeLine("ffprobe: some noise", &w));
+    CHECK(!parseProbeLine("{\"format\":{}}", &w));
+    CHECK(!parseProbeLine("{\"streams\":[]}", &w));
+    // Names with quotes, newlines and unicode survive JSON escaping.
+    LocalTrack x;
+    CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/it's \\\"q\\\" \\u00e4.mp3\",\"tags\":{\"title\":\"a\\nb\"}}}", &x));
+    CHECK(x.path == QString::fromUtf8("/m/it's \"q\" \xc3\xa4.mp3"));
+    CHECK(x.title == "a\nb");
+}
+
+void testSafePathArguments()
+{
+    // The command is a constant: no file name can ever become part of it.
+    CHECK(ffprobeScanCommand() == ffprobeScanCommand());
+    CHECK(!ffprobeScanCommand().contains("$(") || ffprobeScanCommand().contains("\"$1\""));
+    QStringList sent;
+    const QStringList paths = {"/m/a.mp3", "-rf.mp3", "/m/$(reboot);`id`'\"x.mp3", "/m/new\nline.mp3", QString("/m/nul") + QChar(0) + ".mp3", "rel/b.mp3"};
+    const QByteArray data = encodeProbePaths(paths, &sent);
+    CHECK(sent.size() == 4);
+    CHECK(sent.at(0) == "/m/a.mp3" && sent.at(1) == "./-rf.mp3" && sent.at(3) == "./rel/b.mp3");
+    const QList<QByteArray> parts = data.split('\0');
+    CHECK(parts.size() == 5 && parts.last().isEmpty()); // 4 paths, each NUL-terminated
+    CHECK(parts.at(2) == QByteArray("/m/$(reboot);`id`'\"x.mp3"));
+    for (const QString &s : sent) CHECK(!ffprobeScanCommand().contains(s.toUtf8()));
+}
+
+void testRanges()
+{
+    ByteRange r = parseRangeHeader("", 1000);
+    CHECK(r.kind == ByteRange::Whole);
+    r = parseRangeHeader("bytes=0-99", 1000);
+    CHECK(r.kind == ByteRange::Partial && r.start == 0 && r.end == 99 && r.length() == 100);
+    r = parseRangeHeader("bytes=500-", 1000);
+    CHECK(r.kind == ByteRange::Partial && r.start == 500 && r.end == 999);
+    r = parseRangeHeader("bytes=900-5000", 1000);
+    CHECK(r.kind == ByteRange::Partial && r.start == 900 && r.end == 999);
+    r = parseRangeHeader("bytes=-128", 1000);
+    CHECK(r.kind == ByteRange::Partial && r.start == 872 && r.end == 999);
+    r = parseRangeHeader("bytes=-5000", 1000);
+    CHECK(r.kind == ByteRange::Partial && r.start == 0 && r.end == 999);
+    r = parseRangeHeader(" Bytes=1-2 ", 1000);
+    CHECK(r.kind == ByteRange::Partial && r.start == 1 && r.end == 2);
+    CHECK(parseRangeHeader("bytes=1000-", 1000).kind == ByteRange::Unsatisfiable);
+    CHECK(parseRangeHeader("bytes=-0", 1000).kind == ByteRange::Unsatisfiable);
+    CHECK(parseRangeHeader("bytes=0-0", 0).kind == ByteRange::Unsatisfiable);
+    CHECK(parseRangeHeader("bytes=5-2", 1000).kind == ByteRange::Invalid);
+    CHECK(parseRangeHeader("bytes=0-1,5-6", 1000).kind == ByteRange::Invalid);
+    CHECK(parseRangeHeader("items=0-1", 1000).kind == ByteRange::Invalid);
+    CHECK(parseRangeHeader("bytes=abc-", 1000).kind == ByteRange::Invalid);
+    CHECK(parseRangeHeader("bytes=-", 1000).kind == ByteRange::Invalid);
+    CHECK(parseRangeHeader("bytes=99999999999999999999-", 1000).kind == ByteRange::Invalid);
+}
+
+void testStreamPath()
+{
+    QByteArray token;
+    int entry = -1;
+    const QByteArray good = "/0123456789abcdef0123456789abcdef/12.mp3";
+    CHECK(parseStreamPath(good, &token, &entry) && token == "0123456789abcdef0123456789abcdef" && entry == 12);
+    CHECK(parseStreamPath("/0123456789abcdef0123456789abcdef/7", &token, &entry) && entry == 7);
+    CHECK(!parseStreamPath("/short/1.mp3", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/../etc", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/1.mp3?x=1", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789ABCDEF0123456789abcdef/1.mp3", &token, &entry));
+    CHECK(tokensEqual("abc", "abc") && !tokensEqual("abc", "abd") && !tokensEqual("abc", "abcd"));
+}
+
+void testCache()
+{
+    TrackCache cache(":memory:");
+    CHECK(cache.isOpen());
+    LocalTrack a;
+    a.path = "/m/a.mp3"; a.title = "A"; a.artist = "X"; a.album = "Y"; a.number = 2; a.size = 10; a.mtime = 20; a.durationSeconds = 33;
+    LocalTrack b = a;
+    b.path = "/m/b.mp3"; b.title = "B";
+    CHECK(cache.store("s1", {a, b}));
+    CHECK(cache.store("s2", {a}));
+    QHash<QString, LocalTrack> loaded = cache.load("s1");
+    CHECK(loaded.size() == 2);
+    CHECK(loaded.value("/m/a.mp3").title == "A" && loaded.value("/m/a.mp3").size == 10 && loaded.value("/m/a.mp3").mtime == 20);
+    CHECK(loaded.value("/m/a.mp3").number == 2 && loaded.value("/m/a.mp3").durationSeconds == 33);
+    a.title = "A2";
+    CHECK(cache.store("s1", {a}));
+    CHECK(cache.load("s1").value("/m/a.mp3").title == "A2" && cache.load("s1").size() == 2);
+    CHECK(cache.remove("s1", {"/m/b.mp3"}));
+    CHECK(cache.load("s1").size() == 1);
+    CHECK(cache.removeSource("s1"));
+    CHECK(cache.load("s1").isEmpty() && cache.load("s2").size() == 1);
+}
+
+void testTagsFromGenericDevice()
+{
+    // ID3v2.3 with title/artist/album/track in a QBuffer: the parsers must work on any seekable device.
+    auto frame = [](const char *id, const QByteArray &text) {
+        QByteArray payload = QByteArray(1, 3) + text;
+        QByteArray f(id, 4);
+        const quint32 n = payload.size();
+        f += QByteArray(1, char(n >> 24)) + QByteArray(1, char(n >> 16)) + QByteArray(1, char(n >> 8)) + QByteArray(1, char(n));
+        f += QByteArray(2, 0) + payload;
+        return f;
+    };
+    const QByteArray frames = frame("TIT2", "Shine") + frame("TPE1", "Kwan") + frame("TALB", "YLEX") + frame("TRCK", "4/10");
+    QByteArray tag = "ID3";
+    tag += QByteArray("\x03\x00\x00", 3);
+    const int n = frames.size();
+    tag += QByteArray(1, char((n >> 21) & 0x7f)) + QByteArray(1, char((n >> 14) & 0x7f)) + QByteArray(1, char((n >> 7) & 0x7f)) + QByteArray(1, char(n & 0x7f));
+    QByteArray file = tag + frames + QByteArray(2000, 'x');
+    QBuffer buffer(&file);
+    buffer.open(QIODevice::ReadOnly);
+    const LocalTrack t = readTrackFromDevice(buffer, "/remote/Kwan - Shine.mp3");
+    CHECK(t.title == "Shine" && t.artist == "Kwan" && t.album == "YLEX" && t.number == 4);
+    CHECK(isMusicFileName("a/b.FLAC") && !isMusicFileName("cover.jpg"));
+}
+}
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    testProbeParsing();
+    testSafePathArguments();
+    testRanges();
+    testStreamPath();
+    testCache();
+    testTagsFromGenericDevice();
+    std::puts(failures ? "FAILED" : "all tests passed");
+    return failures ? 1 : 0;
+}

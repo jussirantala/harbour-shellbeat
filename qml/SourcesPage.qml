@@ -1,0 +1,145 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+
+Page {
+    id: page
+    // Re-read the lists whenever sources or scan progress change.
+    property var folders: { library.sourceCount; return library.localFolders() }
+    property var servers: { library.sourceCount; library.scanning; return library.sftpSources() }
+
+    Connections {
+        target: library
+        onSourcesChanged: {
+            page.folders = library.localFolders()
+            page.servers = library.sftpSources()
+        }
+    }
+
+    SilicaFlickable {
+        anchors.fill: parent
+        contentHeight: content.height + Theme.paddingLarge
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Scan all sources")
+                enabled: !library.scanning && library.sourceCount > 0
+                onClicked: library.rescan()
+            }
+            MenuItem {
+                text: qsTr("Add local folder")
+                enabled: !library.scanning
+                onClicked: pageStack.push(Qt.resolvedUrl("LocalFolderPage.qml"), { returnPage: page })
+            }
+            MenuItem {
+                text: qsTr("Add SFTP server")
+                enabled: !library.scanning
+                onClicked: pageStack.push(Qt.resolvedUrl("SftpSourcePage.qml"))
+            }
+        }
+        Column {
+            id: content
+            width: parent.width
+            PageHeader { title: qsTr("Sources") }
+            SectionHeader { text: qsTr("SFTP servers") }
+            Label {
+                visible: page.servers.length === 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryColor
+                text: qsTr("No servers yet. Pull down to add one.")
+            }
+            Repeater {
+                model: page.servers
+                delegate: BackgroundItem {
+                    id: serverItem
+                    width: content.width
+                    height: serverColumn.height + 2 * Theme.paddingMedium
+                    onClicked: pageStack.push(Qt.resolvedUrl("SftpSourcePage.qml"), { sourceId: modelData.id })
+                    Column {
+                        id: serverColumn
+                        x: Theme.horizontalPageMargin
+                        y: Theme.paddingMedium
+                        width: parent.width - 2 * x
+                        Label {
+                            width: parent.width
+                            truncationMode: TruncationMode.Fade
+                            textFormat: Text.PlainText
+                            text: modelData.name
+                        }
+                        Label {
+                            width: parent.width
+                            color: Theme.secondaryColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            truncationMode: TruncationMode.Fade
+                            textFormat: Text.PlainText
+                            text: modelData.user + "@" + modelData.host + ":" + modelData.port + " · " + modelData.root
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            color: Theme.highlightColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            textFormat: Text.PlainText
+                            visible: text !== ""
+                            text: modelData.progress !== "" ? modelData.progress
+                                  : modelData.scanning ? qsTr("Waiting to scan…")
+                                  : modelData.modeLabel !== "" ? modelData.modeLabel + " · " + qsTr("%n track(s)", "", modelData.tracks)
+                                                                 + (modelData.lastScan !== "" ? " · " + modelData.lastScan : "")
+                                  : qsTr("Not scanned yet")
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            color: Theme.secondaryHighlightColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            textFormat: Text.PlainText
+                            visible: modelData.error !== "" && modelData.progress === ""
+                            text: qsTr("Error: %1").arg(modelData.error)
+                        }
+                    }
+                }
+            }
+            SectionHeader { text: qsTr("Local folders") }
+            Label {
+                visible: page.folders.length === 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryColor
+                text: qsTr("No local folders yet.")
+            }
+            Repeater {
+                model: page.folders
+                delegate: ListItem {
+                    id: folderItem
+                    width: content.width
+                    contentHeight: Theme.itemSizeMedium
+                    menu: ContextMenu {
+                        MenuItem {
+                            text: qsTr("Remove")
+                            onClicked: folderItem.remorseAction(qsTr("Removing"), function() { library.removeFolder(modelData.path) })
+                        }
+                    }
+                    Column {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        anchors.verticalCenter: parent.verticalCenter
+                        Label {
+                            width: parent.width
+                            truncationMode: TruncationMode.Fade
+                            textFormat: Text.PlainText
+                            text: modelData.path
+                        }
+                        Label {
+                            width: parent.width
+                            color: Theme.secondaryColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            text: modelData.available ? qsTr("Local") : qsTr("Unavailable")
+                        }
+                    }
+                }
+            }
+        }
+        VerticalScrollDecorator {}
+    }
+}

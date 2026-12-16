@@ -1,0 +1,38 @@
+#pragma once
+
+#include <QIODevice>
+#include <QStringList>
+#include <QVector>
+
+struct LocalTrack {
+    QString path;
+    QString title;
+    QString artist;
+    QString album;
+    int number = 0; // track number within the album; 0 when unknown
+    int durationSeconds = 0; // 0 when unknown
+    QString sourceId; // empty for local files, otherwise the id of the SFTP source
+    qint64 size = 0;  // remote files only
+    qint64 mtime = 0; // remote files only (seconds since epoch)
+};
+
+struct LocalScan {
+    QVector<LocalTrack> tracks;
+    int unavailableFolders = 0;
+};
+
+LocalScan scanLocalMusic(const QStringList &folders);
+
+// Tag reading for a single file (mp3, flac, m4a/aac, ogg/opus). Missing fields stay empty; title falls back to the file name.
+LocalTrack readLocalTrack(const QString &path);
+
+// Same as readLocalTrack for any seekable device (e.g. a remote file reader); path only selects the format by suffix.
+LocalTrack readTrackFromDevice(QIODevice &device, const QString &path);
+bool isMusicFileName(const QString &name);
+
+// Grouping over a scan. An empty name stands for "Unknown artist" / "Unknown album".
+// Tracks of an album are sorted by track number (unnumbered last), then title.
+// Names are sorted case-insensitively with the unknown entry last.
+QStringList artistNames(const LocalScan &scan);
+QStringList albumNames(const LocalScan &scan, const QString &artist);
+QVector<int> trackRows(const LocalScan &scan, const QString &artist, const QString &album);

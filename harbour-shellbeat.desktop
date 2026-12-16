@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Shellbeat
+Icon=harbour-shellbeat
+Exec=harbour-shellbeat
+X-Nemo-Application-Type=silica-qt5
+
+[X-Sailjail]
+OrganizationName=io.github.jussirantala
+ApplicationName=harbour-shellbeat
+Permissions=Audio;Music;RemovableMedia;Internet;Documents;Downloads

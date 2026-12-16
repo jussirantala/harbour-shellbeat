@@ -1,0 +1,44 @@
+#pragma once
+
+#include "sshclient.h"
+
+#include <QString>
+#include <QVector>
+
+struct SftpSource {
+    QString id; // UUID, also used for private file names
+    QString name;
+    QString host;
+    int port = 22;
+    QString user;
+    QString root; // remote music folder
+    bool useKey = false;
+    int scanMode = 0; // 0 automatic (server ffprobe, SFTP fallback), 1 SFTP only
+};
+
+// Persistent source configuration, trusted host keys and credentials.
+// Credentials: TODO move to Sailfish Secrets (libsailfishsecrets). Until then the password, passphrase and key
+// copy live in the app's private data directory with mode 0600 (directory 0700); they are never logged.
+// All functions create their own QSettings/QFile objects and may be called from any thread.
+namespace SourceStore {
+QString dataDirectory();
+bool isValidId(const QString &id);
+QString newId();
+
+QVector<SftpSource> loadSources();
+void saveSources(const QVector<SftpSource> &sources);
+bool findSource(const QString &id, SftpSource *source);
+void removeSourceData(const QString &id); // secrets, key copy, cache status
+
+QString readSecret(const QString &id, const QString &kind); // kind: "password" or "passphrase"
+bool writeSecret(const QString &id, const QString &kind, const QString &value); // empty value removes
+QString keyFilePath(const QString &id);
+bool hasKey(const QString &id);
+// Copies a private key chosen by the user into the private directory (0600). Returns an error text or an empty string.
+QString importKey(const QString &id, const QString &sourcePath);
+
+SshTarget targetFor(const SftpSource &source);
+
+QString trustedFingerprint(const QString &host, int port);
+void trustFingerprint(const QString &host, int port, const QString &fingerprint);
+}
