@@ -4,9 +4,17 @@
 #include <QFile>
 #include <QRegExp>
 #include <QSaveFile>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QUuid>
+
+QString AppSettings::filePath()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    QDir().mkpath(dir);
+    return dir + QStringLiteral("/harbour-shellbeat.conf");
+}
+
+AppSettings::AppSettings() : QSettings(filePath(), QSettings::IniFormat) {}
 
 namespace SourceStore {
 namespace {
@@ -53,7 +61,7 @@ QString newId() { return QUuid::createUuid().toString().mid(1, 36); }
 
 QVector<SftpSource> loadSources()
 {
-    QSettings settings;
+    AppSettings settings;
     QVector<SftpSource> result;
     const int count = settings.beginReadArray(QStringLiteral("sftpSources"));
     for (int i = 0; i < count; ++i) {
@@ -76,7 +84,7 @@ QVector<SftpSource> loadSources()
 
 void saveSources(const QVector<SftpSource> &sources)
 {
-    QSettings settings;
+    AppSettings settings;
     settings.remove(QStringLiteral("sftpSources"));
     settings.beginWriteArray(QStringLiteral("sftpSources"), sources.size());
     for (int i = 0; i < sources.size(); ++i) {
@@ -109,7 +117,7 @@ void removeSourceData(const QString &id)
     QFile::remove(keyFilePath(id));
     QFile::remove(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QStringLiteral(".password")));
     QFile::remove(QDir(privateSubdirectory(QStringLiteral("secrets"))).filePath(id + QStringLiteral(".passphrase")));
-    QSettings().remove(QStringLiteral("sourceStatus/") + id);
+    AppSettings().remove(QStringLiteral("sourceStatus/") + id);
 }
 
 QString readSecret(const QString &id, const QString &kind)
@@ -165,12 +173,12 @@ SshTarget targetFor(const SftpSource &source)
 
 QString trustedFingerprint(const QString &host, int port)
 {
-    return QSettings().value(QStringLiteral("knownHosts/") + hostKey(host, port)).toString();
+    return AppSettings().value(QStringLiteral("knownHosts/") + hostKey(host, port)).toString();
 }
 
 void trustFingerprint(const QString &host, int port, const QString &fingerprint)
 {
-    QSettings settings;
+    AppSettings settings;
     settings.setValue(QStringLiteral("knownHosts/") + hostKey(host, port), fingerprint);
     settings.sync();
 }

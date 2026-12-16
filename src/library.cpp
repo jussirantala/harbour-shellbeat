@@ -215,7 +215,7 @@ void Library::rescan()
         m_localScan = std::move(worker->local);
         m_localScan.unavailableFolders += unavailable;
         for (const SourceScanResult &result : worker->remote) {
-            QSettings status;
+            AppSettings status;
             status.beginGroup(QStringLiteral("sourceStatus/") + result.sourceId);
             status.setValue(QStringLiteral("error"), result.error);
             if (result.complete || result.mode != SourceScanResult::ModeNone || result.error.isEmpty()) {
@@ -355,7 +355,7 @@ QVariantMap Library::trackInfo(int row) const
 
 QVariantMap Library::sourceStatus(const SftpSource &source) const
 {
-    QSettings status;
+    AppSettings status;
     status.beginGroup(QStringLiteral("sourceStatus/") + source.id);
     QVariantMap map;
     map.insert(QStringLiteral("tracks"), status.value(QStringLiteral("tracks"), 0).toInt());

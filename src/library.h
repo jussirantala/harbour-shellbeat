@@ -6,7 +6,6 @@
 #include "streamserver.h"
 
 #include <QObject>
-#include <QSettings>
 #include <QThread>
 #include <QUrl>
 #include <QVariantList>
@@ -133,7 +132,7 @@ private:
     QVariantMap sourceStatus(const SftpSource &source) const;
     void mergeScan();
     void loadCachedRemoteTracks();
-    QSettings m_settings;
+    AppSettings m_settings;
     QStringList m_folders;
     QVector<SftpSource> m_sources;
     LocalScan m_localScan;

@@ -2,6 +2,7 @@
 
 #include "sshclient.h"
 
+#include <QSettings>
 #include <QString>
 #include <QVector>
 
@@ -20,6 +21,14 @@ struct SftpSource {
 // Credentials: TODO move to Sailfish Secrets (libsailfishsecrets). Until then the password, passphrase and key
 // copy live in the app's private data directory with mode 0600 (directory 0700); they are never logged.
 // All functions create their own QSettings/QFile objects and may be called from any thread.
+// QSettings stored in <AppConfigLocation>/harbour-shellbeat.conf, the only config location the Sailjail sandbox
+// permits (the default ~/.config/<org>/<app>.conf is outside it and is silently not persisted).
+class AppSettings : public QSettings {
+public:
+    AppSettings();
+    static QString filePath();
+};
+
 namespace SourceStore {
 QString dataDirectory();
 bool isValidId(const QString &id);
