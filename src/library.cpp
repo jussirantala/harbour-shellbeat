@@ -11,6 +11,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <algorithm>
+#include <random>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -515,7 +516,8 @@ TrackRef refFromVariant(const QVariant &value)
 {
     const QVariantMap m = value.toMap();
     return {m.value(QStringLiteral("source")).toString(), m.value(QStringLiteral("path")).toString(),
-            m.value(QStringLiteral("title")).toString(), m.value(QStringLiteral("artist")).toString()};
+            m.value(QStringLiteral("title")).toString(), m.value(QStringLiteral("artist")).toString(),
+            qMax(0, m.value(QStringLiteral("orig")).toInt())};
 }
 }
 
@@ -545,14 +547,15 @@ QVariantMap Library::loadQueue() const
     QVariantList items;
     for (const TrackRef &ref : state.items) {
         items.append(QVariantMap{{QStringLiteral("source"), ref.sourceId}, {QStringLiteral("path"), ref.path},
-                                 {QStringLiteral("title"), ref.title}, {QStringLiteral("artist"), ref.artist}});
+                                 {QStringLiteral("title"), ref.title}, {QStringLiteral("artist"), ref.artist},
+                                 {QStringLiteral("orig"), ref.origin}});
     }
     return QVariantMap{{QStringLiteral("items"), items}, {QStringLiteral("index"), state.index},
                        {QStringLiteral("position"), state.positionMs}, {QStringLiteral("shuffle"), state.shuffle},
                        {QStringLiteral("repeat"), state.repeat}};
 }
 
-int Library::nextPlayable(const QVariantList &items, int from, int step, bool wrap) const
+int Library::advance(const QVariantList &items, int current, int step, int repeat, bool userInitiated) const
 {
     QVector<bool> available;
     available.reserve(items.size());
@@ -560,7 +563,24 @@ int Library::nextPlayable(const QVariantList &items, int from, int step, bool wr
         const TrackRef ref = refFromVariant(item);
         available.append(isAvailable(ref.sourceId, ref.path));
     }
-    return nextPlayableIndex(available, from, step, wrap);
+    return advanceIndex(available, current, step, repeat, userInitiated);
+}
+
+QVariantList Library::shufflePermutation(int count, int keep) const
+{
+    QVariantList result;
+    std::random_device device;
+    for (int i : shuffleOrder(count, keep, device())) result.append(i);
+    return result;
+}
+
+QVariantList Library::unshufflePermutation(const QVariantList &originalPositions) const
+{
+    QVector<int> positions;
+    for (const QVariant &p : originalPositions) positions.append(p.toInt());
+    QVariantList result;
+    for (int i : unshuffleOrder(positions)) result.append(i);
+    return result;
 }
 
 PlaylistStore *Library::playlistStore() const

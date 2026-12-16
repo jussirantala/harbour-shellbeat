@@ -6,6 +6,7 @@
 #include "queuestate.h"
 
 #include <QCoreApplication>
+#include <algorithm>
 #include <QSqlQuery>
 #include <QVariant>
 #include <QTemporaryDir>
@@ -130,13 +131,14 @@ void testMigration(const QString &dbPath)
 void testQueueState()
 {
     QueueState state;
-    state.items = {{QString(), "/m/a.mp3", "A", "X"}, {"src", "/srv/b \"q\".flac", "B\nline", "Y"}, {QString(), "/m/c.mp3", "C", ""}};
+    state.items = {{QString(), "/m/a.mp3", "A", "X", 2}, {"src", "/srv/b \"q\".flac", "B\nline", "Y", 1}, {QString(), "/m/c.mp3", "C", "", 0}};
     state.index = 1;
     state.positionMs = 123456;
     state.shuffle = true;
     state.repeat = 2;
     const QueueState back = parseQueue(serializeQueue(state));
     CHECK(back.items.size() == 3 && back.index == 1 && back.positionMs == 123456 && back.shuffle && back.repeat == 2);
+    CHECK(back.items.at(0).origin == 2 && back.items.at(2).origin == 0);
     CHECK(back.items.at(1).sourceId == "src" && back.items.at(1).path == "/srv/b \"q\".flac" && back.items.at(1).title == "B\nline");
 
     // Garbage and out-of-range values are repaired, never trusted
@@ -158,6 +160,83 @@ void testQueueState()
     CHECK(nextPlayableIndex(QVector<bool>{false, false}, 0, 1, true) == -1);
     CHECK(nextPlayableIndex(QVector<bool>{}, 0, 1, true) == -1);
     CHECK(nextPlayableIndex(available, 1, 1, false) == 3); // starting from a missing current track
+}
+
+void testRepeat()
+{
+    const QVector<bool> all{true, true, true};
+    // repeat off: the queue ends after the last track, buttons stop at the ends
+    CHECK(advanceIndex(all, 0, 1, 0, false) == 1);
+    CHECK(advanceIndex(all, 2, 1, 0, false) == -1);
+    CHECK(advanceIndex(all, 2, 1, 0, true) == -1);
+    CHECK(advanceIndex(all, 0, -1, 0, true) == -1);
+    // repeat all: wraps both ways, ended tracks and buttons alike
+    CHECK(advanceIndex(all, 2, 1, 1, false) == 0);
+    CHECK(advanceIndex(all, 2, 1, 1, true) == 0);
+    CHECK(advanceIndex(all, 0, -1, 1, true) == 2);
+    // repeat one: a track that ends repeats; the next/previous buttons still move on
+    CHECK(advanceIndex(all, 1, 1, 2, false) == 1);
+    CHECK(advanceIndex(all, 2, 1, 2, false) == 2);
+    CHECK(advanceIndex(all, 1, 1, 2, true) == 2);
+    CHECK(advanceIndex(all, 2, 1, 2, true) == 0);
+    CHECK(advanceIndex(all, 0, -1, 2, true) == 2);
+    // a single track
+    const QVector<bool> one{true};
+    CHECK(advanceIndex(one, 0, 1, 0, false) == -1);
+    CHECK(advanceIndex(one, 0, 1, 1, false) == 0);
+    CHECK(advanceIndex(one, 0, 1, 2, false) == 0);
+    CHECK(advanceIndex(one, 0, 1, 1, true) == 0);
+    // missing tracks are skipped; a missing current track does not repeat
+    const QVector<bool> gaps{true, false, true};
+    CHECK(advanceIndex(gaps, 0, 1, 0, false) == 2);
+    CHECK(advanceIndex(gaps, 2, 1, 1, false) == 0);
+    CHECK(advanceIndex(gaps, 1, 1, 2, false) == 2);
+    CHECK(advanceIndex(QVector<bool>{false, false}, 0, 1, 1, false) == -1);
+    CHECK(advanceIndex(QVector<bool>{false, true}, 1, 1, 1, false) == 1);
+    CHECK(advanceIndex(QVector<bool>{}, 0, 1, 1, false) == -1);
+    CHECK(advanceIndex(all, -1, 1, 1, false) == -1 && advanceIndex(all, 3, 1, 1, false) == -1);
+}
+
+void testShuffle()
+{
+    const QVector<int> order = shuffleOrder(10, 4, 42);
+    CHECK(order.size() == 10 && order.first() == 4); // the playing track stays first
+    QVector<int> sorted = order;
+    std::sort(sorted.begin(), sorted.end());
+    bool permutation = true;
+    for (int i = 0; i < 10; ++i) permutation = permutation && sorted.at(i) == i;
+    CHECK(permutation);
+    CHECK(shuffleOrder(10, 4, 42) == order);                // deterministic for a seed
+    bool different = false;
+    for (quint32 seed = 1; seed < 20; ++seed) different = different || shuffleOrder(10, 4, seed) != order;
+    CHECK(different);
+    CHECK(shuffleOrder(0, 0, 1).isEmpty());
+    CHECK(shuffleOrder(1, 0, 1) == QVector<int>{0});
+    CHECK(shuffleOrder(3, 7, 1).size() == 3);                // keep out of range: plain shuffle
+
+    // Turning shuffle on stores each item's original position + 1; turning it off restores the order.
+    QVector<int> origin(10);
+    for (int k = 0; k < 10; ++k) origin[k] = order.at(k) + 1; // item now at k came from position order[k]
+    const QVector<int> restore = unshuffleOrder(origin);
+    bool restored = true;
+    for (int k = 0; k < 10; ++k) restored = restored && order.at(restore.at(k)) == k;
+    CHECK(restored);
+    // an item removed while shuffled, one added: the added one goes last, the others keep their original order
+    QVector<int> edited = origin;
+    edited.remove(3);
+    edited.append(0);
+    const QVector<int> after = unshuffleOrder(edited);
+    CHECK(after.size() == 10 && after.last() == 9);
+    int previous = 0;
+    bool ascending = true;
+    for (int k = 0; k + 1 < after.size(); ++k) {
+        ascending = ascending && edited.at(after.at(k)) > previous;
+        previous = edited.at(after.at(k));
+    }
+    CHECK(ascending);
+    // several items without a position keep their relative order
+    CHECK(unshuffleOrder(QVector<int>{0, 2, 0, 1}) == (QVector<int>{3, 1, 0, 2}));
+    CHECK(unshuffleOrder(QVector<int>{}).isEmpty());
 }
 
 void testM3u()
@@ -203,6 +282,8 @@ int main(int argc, char **argv)
     testPersistence(db);
     testMigration(dir.path() + "/legacy.sqlite");
     testQueueState();
+    testRepeat();
+    testShuffle();
     testM3u();
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);

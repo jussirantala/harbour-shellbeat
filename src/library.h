@@ -140,8 +140,11 @@ public:
     Q_INVOKABLE void saveQueue(const QVariantList &items, int index, qint64 positionMs, bool shuffle, int repeat);
     // {items, index, position, shuffle, repeat}
     Q_INVOKABLE QVariantMap loadQueue() const;
-    // Next/previous entry of `items` that is in the library; -1 when none.
-    Q_INVOKABLE int nextPlayable(const QVariantList &items, int from, int step, bool wrap) const;
+    // Index to play after `current` (see advanceIndex): step +1/-1, repeat 0 off / 1 all / 2 one; -1 = stop.
+    Q_INVOKABLE int advance(const QVariantList &items, int current, int step, int repeat, bool userInitiated) const;
+    // Permutations for shuffling the queue and for restoring the original order (see shuffleOrder / unshuffleOrder).
+    Q_INVOKABLE QVariantList shufflePermutation(int count, int keep) const;
+    Q_INVOKABLE QVariantList unshufflePermutation(const QVariantList &originalPositions) const;
 
     // Playlists. Entries are {position, source, path, title, artist, duration, available}.
     Q_INVOKABLE QVariantList playlists() const; // {id, name, count}
