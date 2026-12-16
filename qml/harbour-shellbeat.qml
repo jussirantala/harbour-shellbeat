@@ -27,7 +27,7 @@ ApplicationWindow {
     readonly property bool hasNext: queueCount > 0 && (repeatMode !== 0 || queueIndex + 1 < queueCount)
     readonly property bool hasPrevious: queueCount > 0
 
-    cover: Component { CoverPage {} }
+    cover: Component { CoverPage { window: app } }
     initialPage: Component { LibraryPage {} }
 
     ListModel { id: queueData }

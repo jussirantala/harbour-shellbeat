@@ -4,7 +4,7 @@ import Sailfish.Silica 1.0
 // App cover: album art with title and artist, previous / play-pause / next actions.
 CoverBackground {
     id: cover
-    readonly property var window: __silica_applicationwindow_instance
+    property var window
 
     AlbumCover {
         anchors { top: parent.top; left: parent.left; right: parent.right }
@@ -46,7 +46,7 @@ CoverBackground {
         font.pixelSize: Theme.fontSizeLarge
     }
     CoverActionList {
-        enabled: window.hasTrack
+        enabled: !!window.hasTrack
         CoverAction {
             iconSource: "image://theme/icon-cover-previous-song"
             onTriggered: window.previous()
