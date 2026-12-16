@@ -3,20 +3,42 @@ import Sailfish.Silica 1.0
 
 // Albums of one artist.
 Page {
+    id: page
     property string artist
     property string artistLabel
+    readonly property var window: __silica_applicationwindow_instance
+    property var albumList: { library.trackCount; return library.albums(artist) }
 
     SilicaListView {
+        id: list
         anchors.fill: parent
         anchors.bottomMargin: miniPlayer.height
         clip: true
-        model: { library.trackCount; return library.albums(artist) }
-        header: PageHeader { title: artistLabel }
-        delegate: BackgroundItem {
-            height: Theme.itemSizeLarge
+        model: page.albumList
+        header: PageHeader {
+            title: page.artistLabel
+            description: qsTr("%n album(s)", "", page.albumList.length)
+        }
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Shuffle all")
+                onClicked: window.playShuffled(library.artistItems(page.artist))
+            }
+            MenuItem {
+                text: qsTr("Play all")
+                onClicked: window.playQueue(library.artistItems(page.artist), 0)
+            }
+        }
+        delegate: ListItem {
+            id: item
+            width: list.width
+            contentHeight: Theme.itemSizeLarge
             onClicked: pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                artist: artist, album: modelData.name, albumLabel: modelData.label, artistLabel: artistLabel
+                artist: page.artist, album: modelData.name, albumLabel: modelData.label, artistLabel: page.artistLabel
             })
+            menu: Component {
+                MediaMenu { provider: function() { return library.albumItems(page.artist, modelData.name) } }
+            }
             AlbumCover {
                 id: thumb
                 x: Theme.horizontalPageMargin
@@ -37,6 +59,7 @@ Page {
                     width: parent.width
                     textFormat: Text.PlainText
                     truncationMode: TruncationMode.Fade
+                    color: item.highlighted ? Theme.highlightColor : Theme.primaryColor
                     text: modelData.label
                 }
                 Label {
@@ -46,6 +69,10 @@ Page {
                     text: qsTr("%n track(s)", "", modelData.tracks)
                 }
             }
+        }
+        ViewPlaceholder {
+            enabled: list.count === 0
+            text: qsTr("No albums")
         }
         VerticalScrollDecorator {}
     }

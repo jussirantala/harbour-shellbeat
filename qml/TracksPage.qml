@@ -1,7 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-// One album: cover header, numbered tracks with durations.
+// One album: cover header with artist, track count and total length, numbered tracks with durations.
 Page {
     id: page
     property string artist
@@ -16,18 +16,30 @@ Page {
         return total
     }
 
-    function playFrom(index) {
-        var items = []
-        for (var i = 0; i < trackList.length; ++i) items.push({ row: trackList[i].row, title: trackList[i].title })
-        window.playQueue(items, index)
-    }
+    function playFrom(index) { window.playQueue(trackList, index) }
 
     SilicaListView {
+        id: list
         anchors.fill: parent
         anchors.bottomMargin: miniPlayer.height
         clip: true
         model: page.trackList
         PullDownMenu {
+            MenuItem {
+                text: qsTr("Add to playlist…")
+                enabled: page.trackList.length > 0
+                onClicked: pageStack.push(Qt.resolvedUrl("AddToPlaylistPage.qml"), { items: page.trackList })
+            }
+            MenuItem {
+                text: qsTr("Add to queue")
+                enabled: page.trackList.length > 0
+                onClicked: window.addToQueue(page.trackList)
+            }
+            MenuItem {
+                text: qsTr("Shuffle album")
+                enabled: page.trackList.length > 0
+                onClicked: window.playShuffled(page.trackList)
+            }
             MenuItem {
                 text: qsTr("Play album")
                 enabled: page.trackList.length > 0
@@ -35,26 +47,34 @@ Page {
             }
         }
         header: Column {
-            width: parent.width
-            PageHeader { title: albumLabel; description: artistLabel }
+            width: list.width
+            PageHeader { title: qsTr("Album") }
             Row {
                 x: Theme.horizontalPageMargin
                 spacing: Theme.paddingLarge
                 AlbumCover {
                     id: headerCover
-                    width: Theme.itemSizeExtraLarge
+                    width: Theme.itemSizeHuge
                     source: library.coverFor(page.artist, page.album)
                     label: page.albumLabel
                 }
                 Column {
-                    width: page.width - headerCover.width - 2 * Theme.horizontalPageMargin - Theme.paddingLarge
+                    width: list.width - headerCover.width - 2 * Theme.horizontalPageMargin - Theme.paddingLarge
                     anchors.verticalCenter: headerCover.verticalCenter
                     Label {
                         width: parent.width
-                        color: Theme.secondaryColor
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Theme.fontSizeLarge
+                        color: Theme.highlightColor
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        text: page.albumLabel
+                    }
+                    Label {
+                        width: parent.width
+                        color: Theme.primaryColor
+                        textFormat: Text.PlainText
+                        truncationMode: TruncationMode.Fade
                         text: page.artistLabel
                     }
                     Label {
@@ -65,19 +85,31 @@ Page {
                     }
                 }
             }
-            Item { width: 1; height: Theme.paddingMedium }
+            Item { width: 1; height: Theme.paddingLarge }
         }
-        delegate: BackgroundItem {
-            readonly property bool current: window.hasTrack && window.queue.length > window.queueIndex && window.queueIndex >= 0
-                                            && window.queue[window.queueIndex].row === modelData.row
+        delegate: ListItem {
+            id: item
+            readonly property bool current: window.isCurrent(modelData.source, modelData.path)
+            width: list.width
+            contentHeight: Theme.itemSizeMedium
             onClicked: page.playFrom(index)
+            menu: Component {
+                MediaMenu { provider: function() { return [modelData] } }
+            }
             Label {
                 id: numberLabel
                 x: Theme.horizontalPageMargin
                 width: Theme.itemSizeExtraSmall
                 anchors.verticalCenter: parent.verticalCenter
-                color: current ? Theme.highlightColor : Theme.secondaryColor
-                text: modelData.number > 0 ? modelData.number : "–"
+                color: item.current ? Theme.highlightColor : Theme.secondaryColor
+                visible: !item.current
+                text: modelData.number > 0 ? (modelData.number < 10 ? "0" : "") + modelData.number : "–"
+            }
+            PlayingIndicator {
+                x: Theme.horizontalPageMargin
+                anchors.verticalCenter: parent.verticalCenter
+                visible: item.current
+                running: window.playing
             }
             Label {
                 anchors {
@@ -86,7 +118,7 @@ Page {
                     rightMargin: Theme.paddingMedium
                     verticalCenter: parent.verticalCenter
                 }
-                color: current ? Theme.highlightColor : Theme.primaryColor
+                color: item.current || item.highlighted ? Theme.highlightColor : Theme.primaryColor
                 textFormat: Text.PlainText
                 truncationMode: TruncationMode.Fade
                 text: modelData.title
@@ -98,7 +130,7 @@ Page {
                     rightMargin: Theme.horizontalPageMargin
                     verticalCenter: parent.verticalCenter
                 }
-                color: Theme.secondaryColor
+                color: item.current ? Theme.highlightColor : Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall
                 text: modelData.duration > 0 ? window.formatTime(modelData.duration * 1000) : ""
             }
