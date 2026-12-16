@@ -2,6 +2,15 @@
     <qresource prefix="/qml">
         <file>harbour-shellbeat.qml</file>
         <file>AlbumCover.qml</file>
+        <file>CoverPage.qml</file>
+        <file>AddToPlaylistPage.qml</file>
+        <file>LibraryPage.qml</file>
+        <file>LyricsPage.qml</file>
+        <file>MediaMenu.qml</file>
+        <file>NewPlaylistDialog.qml</file>
+        <file>PlayingIndicator.qml</file>
+        <file>PlaylistPage.qml</file>
+        <file>WebSearchDialog.qml</file>
         <file>AlbumsPage.qml</file>
         <file>LocalFolderPage.qml</file>
         <file>MiniPlayer.qml</file>

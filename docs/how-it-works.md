@@ -74,6 +74,19 @@ with a large remote collection.
   because it can seek with Range requests, seeking works for **FLAC, MP3,
   AAC/M4A, Ogg Vorbis and Opus**.
 
+## Queue, playlists and lyrics
+
+- The queue stores track references (source and path), the current index,
+  position, shuffle and repeat, and is restored paused after a restart.
+- Shuffle keeps the playing track first and shuffles the rest; each item
+  remembers its original position so turning shuffle off restores the order.
+  Repeat cycles off, all, one.
+- Playlists live in the library SQLite cache database; they can be exported to
+  `~/Documents/Shellbeat/*.m3u8`.
+- Lyrics are read from embedded tags, then `.lrc`/`.txt` beside the file, and
+  only if you enable it from LRCLIB. Online cover, lyrics and tab features are
+  off by default; no music files or credentials are ever sent.
+
 ## UI
 
 The interface is built with Silica QML pages: artist, album and track browsing,
