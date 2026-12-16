@@ -1,27 +1,118 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+// The play queue: current track highlighted, tap to jump, move up/down, remove, clear, save as playlist.
 Page {
+    id: page
     readonly property var window: __silica_applicationwindow_instance
 
+    RemorsePopup { id: clearRemorse }
+
     SilicaListView {
+        id: list
         anchors.fill: parent
-        model: window.queue
-        header: PageHeader { title: qsTr("Queue") }
-        ViewPlaceholder { enabled: window.queue.length === 0; text: qsTr("The queue is empty") }
-        delegate: BackgroundItem {
+        anchors.bottomMargin: miniPlayer.height
+        clip: true
+        model: window.queueModel
+        header: PageHeader {
+            title: qsTr("Queue")
+            description: qsTr("%n track(s)", "", window.queueCount)
+        }
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Clear queue")
+                enabled: window.queueCount > 0
+                onClicked: clearRemorse.execute(qsTr("Clearing queue"), function() { window.clearQueue(); pageStack.pop() })
+            }
+            MenuItem {
+                text: qsTr("Save as playlist…")
+                enabled: window.queueCount > 0
+                onClicked: {
+                    var dialog = pageStack.push(Qt.resolvedUrl("NewPlaylistDialog.qml"))
+                    dialog.accepted.connect(function() {
+                        var id = library.createPlaylist(dialog.name)
+                        if (id >= 0) library.addToPlaylist(id, window.queueArray())
+                    })
+                }
+            }
+        }
+        ViewPlaceholder {
+            enabled: window.queueCount === 0
+            text: qsTr("The queue is empty")
+            hintText: qsTr("Use Play next or Add to queue from a track, album or artist")
+        }
+        delegate: ListItem {
+            id: item
             readonly property bool current: index === window.queueIndex
-            onClicked: { window.queueIndex = index; window.startCurrent(); pageStack.pop() }
+            readonly property bool available: library.isAvailable(model.source, model.path)
+            width: list.width
+            contentHeight: Theme.itemSizeMedium
+            onClicked: { window.jumpTo(index); pageStack.pop() }
+            menu: Component {
+                ContextMenu {
+                    MenuItem {
+                        text: qsTr("Play next")
+                        visible: index !== window.queueIndex && index !== window.queueIndex + 1
+                        onClicked: window.moveItem(index, index < window.queueIndex ? window.queueIndex : window.queueIndex + 1)
+                    }
+                    MenuItem {
+                        text: qsTr("Move up")
+                        visible: index > 0
+                        onClicked: window.moveItem(index, index - 1)
+                    }
+                    MenuItem {
+                        text: qsTr("Move down")
+                        visible: index < window.queueCount - 1
+                        onClicked: window.moveItem(index, index + 1)
+                    }
+                    MenuItem {
+                        text: qsTr("Remove")
+                        onClicked: item.remorseAction(qsTr("Removing"), function() { window.removeAt(index) })
+                    }
+                }
+            }
             Label {
-                anchors.verticalCenter: parent.verticalCenter
+                id: numberLabel
                 x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                color: current ? Theme.highlightColor : Theme.primaryColor
-                textFormat: Text.PlainText
-                truncationMode: TruncationMode.Fade
-                text: modelData.title
+                width: Theme.itemSizeExtraSmall
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.secondaryColor
+                visible: !item.current
+                opacity: item.available ? 1.0 : Theme.opacityLow
+                text: index + 1
+            }
+            PlayingIndicator {
+                x: Theme.horizontalPageMargin
+                anchors.verticalCenter: parent.verticalCenter
+                visible: item.current
+                running: window.playing
+            }
+            Column {
+                anchors {
+                    left: numberLabel.right
+                    right: parent.right
+                    rightMargin: Theme.horizontalPageMargin
+                    verticalCenter: parent.verticalCenter
+                }
+                opacity: item.available ? 1.0 : Theme.opacityLow
+                Label {
+                    width: parent.width
+                    color: item.current || item.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    textFormat: Text.PlainText
+                    truncationMode: TruncationMode.Fade
+                    text: model.title || model.path
+                }
+                Label {
+                    width: parent.width
+                    color: item.current ? Theme.secondaryHighlightColor : Theme.secondaryColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    textFormat: Text.PlainText
+                    truncationMode: TruncationMode.Fade
+                    text: item.available ? model.artist : qsTr("Not in the library")
+                }
             }
         }
         VerticalScrollDecorator {}
     }
+    MiniPlayer { id: miniPlayer }
 }

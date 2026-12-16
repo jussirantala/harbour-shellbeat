@@ -1,99 +1,190 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+// Now playing: large cover, title, artist · album, seek slider with elapsed and total time, transport with shuffle and repeat.
 Page {
     id: page
     readonly property var window: __silica_applicationwindow_instance
     readonly property var info: window.nowPlaying
+    readonly property real coverSize: isPortrait ? Math.min(width - 2 * Theme.horizontalPageMargin * 1.5, height * 0.4)
+                                                 : Math.min(height - 2 * Theme.paddingLarge, width * 0.4)
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: column.height + Theme.paddingLarge
+        contentHeight: content.height + Theme.paddingLarge
         PullDownMenu {
             MenuItem {
-                text: qsTr("Show queue")
-                onClicked: pageStack.push(Qt.resolvedUrl("QueuePage.qml"))
+                visible: library.onlineTabs
+                text: qsTr("Find guitar or bass tabs…")
+                onClicked: pageStack.push(Qt.resolvedUrl("WebSearchDialog.qml"), {
+                    heading: qsTr("Find tabs"),
+                    provider: "Songsterr",
+                    baseUrl: "https://www.songsterr.com/?pattern=",
+                    baseQuery: ((info.artist || "") + " " + (info.title || "")).trim(),
+                    instrumentChoice: true
+                })
+            }
+            MenuItem {
+                text: qsTr("Lyrics")
+                onClicked: pageStack.push(Qt.resolvedUrl("LyricsPage.qml"))
             }
             MenuItem {
                 text: qsTr("Go to album")
+                enabled: !!info.album || !!info.albumLabel
                 onClicked: pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
                     artist: info.artist, album: info.album, albumLabel: info.albumLabel, artistLabel: info.artistLabel
                 })
             }
+            MenuItem {
+                text: qsTr("Show queue")
+                onClicked: pageStack.push(Qt.resolvedUrl("QueuePage.qml"))
+            }
         }
-        Column {
-            id: column
+
+        Item {
+            id: content
             width: parent.width
-            spacing: Theme.paddingMedium
-            PageHeader { title: qsTr("Now playing") }
+            height: page.isPortrait ? column.height : Math.max(column.height, page.coverSize + 2 * Theme.paddingLarge)
+
+            PageHeader {
+                id: header
+                visible: page.isPortrait
+                title: qsTr("Now playing")
+            }
             AlbumCover {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(page.width, page.height) - 4 * Theme.horizontalPageMargin
+                id: cover
+                x: page.isPortrait ? (parent.width - width) / 2 : Theme.horizontalPageMargin
+                y: page.isPortrait ? header.height + Theme.paddingMedium : Theme.paddingLarge
+                width: page.coverSize
                 source: info.cover || ""
-                label: info.album || info.title || ""
+                label: info.albumLabel || info.title || ""
             }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: Theme.fontSizeLarge
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                textFormat: Text.PlainText
-                text: window.playbackFailed ? qsTr("Could not play this track") : (info.title || "")
-            }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                horizontalAlignment: Text.AlignHCenter
-                color: Theme.secondaryColor
-                truncationMode: TruncationMode.Fade
-                textFormat: Text.PlainText
-                text: (info.artistLabel || "") + (info.albumLabel ? " · " + info.albumLabel : "")
-            }
-            Slider {
-                id: positionSlider
-                width: parent.width
-                enabled: window.seekable && window.duration > 0
-                minimumValue: 0
-                maximumValue: Math.max(1, window.duration)
-                handleVisible: enabled
-                valueText: window.formatTime(down ? value : window.position) + " / " + window.formatTime(window.duration)
-                Binding {
-                    target: positionSlider
-                    property: "value"
-                    value: Math.min(window.position, positionSlider.maximumValue)
-                    when: !positionSlider.down
+            Column {
+                id: column
+                x: page.isPortrait ? 0 : cover.x + cover.width + Theme.paddingLarge
+                y: page.isPortrait ? cover.y + cover.height + Theme.paddingLarge : Theme.paddingLarge
+                width: page.isPortrait ? parent.width : parent.width - x
+                spacing: Theme.paddingSmall
+
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: Theme.highlightColor
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    textFormat: Text.PlainText
+                    text: window.playbackFailed ? qsTr("Could not play this track") : (info.title || "")
                 }
-                onDownChanged: if (!down) window.seek(value)
-            }
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.paddingLarge
-                IconButton {
-                    icon.source: "image://theme/icon-m-previous"
-                    onClicked: window.previous()
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.secondaryColor
+                    truncationMode: TruncationMode.Fade
+                    textFormat: Text.PlainText
+                    text: (info.artistLabel || "") + (info.albumLabel ? " · " + info.albumLabel : "")
                 }
-                IconButton {
-                    enabled: !window.playbackFailed
-                    icon.source: window.playing ? "image://theme/icon-l-pause" : "image://theme/icon-l-play"
-                    onClicked: window.togglePlayback()
+                Slider {
+                    id: positionSlider
+                    width: parent.width
+                    enabled: window.seekable && window.duration > 0
+                    minimumValue: 0
+                    maximumValue: Math.max(1, window.duration)
+                    handleVisible: enabled
+                    valueText: ""
+                    Binding {
+                        target: positionSlider
+                        property: "value"
+                        value: Math.min(window.position, positionSlider.maximumValue)
+                        when: !positionSlider.down
+                    }
+                    onDownChanged: if (!down) window.seek(value)
                 }
-                IconButton {
-                    enabled: window.hasNext
-                    icon.source: "image://theme/icon-m-next"
-                    onClicked: window.next()
+                Item {
+                    width: parent.width
+                    height: elapsed.height
+                    Label {
+                        id: elapsed
+                        x: Theme.horizontalPageMargin
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: window.formatTime(positionSlider.down ? positionSlider.value : window.position)
+                    }
+                    Label {
+                        anchors {
+                            right: parent.right
+                            rightMargin: Theme.horizontalPageMargin
+                        }
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: window.formatTime(window.duration)
+                    }
                 }
-            }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                horizontalAlignment: Text.AlignHCenter
-                color: Theme.secondaryColor
-                font.pixelSize: Theme.fontSizeExtraSmall
-                truncationMode: TruncationMode.Fade
-                textFormat: Text.PlainText
-                text: (info.format ? info.format + " · " : "") + (info.source || "")
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Theme.paddingSmall
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon.source: "image://theme/icon-m-shuffle"
+                        icon.color: window.shuffle ? Theme.highlightColor : Theme.primaryColor
+                        opacity: window.shuffle ? 1.0 : Theme.opacityHigh
+                        onClicked: window.setShuffle(!window.shuffle)
+                    }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon.source: "image://theme/icon-m-previous"
+                        enabled: window.hasPrevious
+                        onClicked: window.previous()
+                    }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: !window.playbackFailed
+                        icon.source: window.playing ? "image://theme/icon-l-pause" : "image://theme/icon-l-play"
+                        onClicked: window.togglePlayback()
+                    }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon.source: "image://theme/icon-m-next"
+                        enabled: window.hasNext
+                        onClicked: window.next()
+                    }
+                    IconButton {
+                        id: repeatButton
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon.source: window.repeatMode === 2 ? "image://theme/icon-m-repeat-single" : "image://theme/icon-m-repeat"
+                        icon.color: window.repeatMode !== 0 ? Theme.highlightColor : Theme.primaryColor
+                        opacity: window.repeatMode !== 0 ? 1.0 : Theme.opacityHigh
+                        onClicked: window.cycleRepeat()
+                        // Repeat one is marked with a small "1" in addition to the single-repeat icon.
+                        Label {
+                            visible: window.repeatMode === 2
+                            anchors {
+                                right: parent.right
+                                rightMargin: Theme.paddingMedium
+                                top: parent.top
+                                topMargin: Theme.paddingMedium
+                            }
+                            color: Theme.highlightColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            font.bold: true
+                            text: "1"
+                        }
+                    }
+                }
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.secondaryColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    truncationMode: TruncationMode.Fade
+                    textFormat: Text.PlainText
+                    text: (info.format ? info.format + " · " : "") + (info.source || "")
+                          + (window.shuffle ? " · " + qsTr("Shuffle") : "")
+                          + (window.repeatMode === 1 ? " · " + qsTr("Repeat all") : window.repeatMode === 2 ? " · " + qsTr("Repeat one") : "")
+                }
             }
         }
         VerticalScrollDecorator {}

@@ -1,7 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-// Docked at the bottom of every library page; opens the Now playing page.
+// Docked at the bottom of the library pages: cover, title, artist, progress line and play/pause. Tap opens Now playing.
 BackgroundItem {
     id: miniPlayer
     readonly property var window: __silica_applicationwindow_instance
@@ -16,8 +16,14 @@ BackgroundItem {
         anchors.fill: parent
         color: Theme.rgba(Theme.highlightDimmerColor, 0.95)
     }
+    // Progress line: faint track with the elapsed part in the highlight colour
     Rectangle {
         width: parent.width
+        height: Theme.paddingSmall / 2
+        color: Theme.rgba(Theme.highlightColor, Theme.opacityFaint)
+    }
+    Rectangle {
+        width: window.duration > 0 ? parent.width * Math.min(1, window.position / window.duration) : 0
         height: Theme.paddingSmall / 2
         color: Theme.highlightColor
     }
