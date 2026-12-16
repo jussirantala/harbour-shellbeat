@@ -1,6 +1,9 @@
 #pragma once
 
 #include "localmusic.h"
+#include "lyrics.h"
+#include "playlists.h"
+#include "queuestate.h"
 #include "sftpscanner.h"
 #include "sources.h"
 #include "streamserver.h"
@@ -11,6 +14,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <atomic>
+#include <memory>
 
 // Scans local folders and SFTP sources off the UI thread.
 class ScanThread : public QThread
@@ -34,6 +38,25 @@ private:
     const QVector<SftpSource> m_sources;
     const QString m_cachePath;
     std::atomic_bool m_cancel{false};
+};
+
+// Looks up lyrics for one track off the UI thread: embedded tags, sidecar files, then (opt-in) LRCLIB.
+class LyricsThread : public QThread
+{
+    Q_OBJECT
+public:
+    LyricsThread(const TrackRef &ref, const QString &album, int durationSeconds, bool online)
+        : ref(ref), album(album), durationSeconds(durationSeconds), online(online) {}
+    const TrackRef ref;
+    const QString album;
+    const int durationSeconds;
+    const bool online;
+    Lyrics result;
+    QString origin; // "embedded", "sidecar" or "online" when found
+    bool askedOnline = false;
+
+protected:
+    void run() override;
 };
 
 // Connection test for the Add/Edit server page.
@@ -66,6 +89,10 @@ class Library : public QObject
     Q_PROPERTY(int unavailableFolders READ unavailableFolders NOTIFY scanChanged)
     Q_PROPERTY(int qualityMode READ qualityMode WRITE setQualityMode NOTIFY qualityChanged)
     Q_PROPERTY(int qualityPreset READ qualityPreset WRITE setQualityPreset NOTIFY qualityChanged)
+    // Opt-in online features, all off by default.
+    Q_PROPERTY(bool onlineCovers READ onlineCovers WRITE setOnlineCovers NOTIFY onlineChanged)
+    Q_PROPERTY(bool onlineLyrics READ onlineLyrics WRITE setOnlineLyrics NOTIFY onlineChanged)
+    Q_PROPERTY(bool onlineTabs READ onlineTabs WRITE setOnlineTabs NOTIFY onlineChanged)
 
 public:
     explicit Library(QObject *parent = nullptr);
@@ -79,6 +106,12 @@ public:
     void setQualityMode(int mode);
     int qualityPreset() const;
     void setQualityPreset(int preset);
+    bool onlineCovers() const;
+    void setOnlineCovers(bool on);
+    bool onlineLyrics() const;
+    void setOnlineLyrics(bool on);
+    bool onlineTabs() const;
+    void setOnlineTabs(bool on);
 
     Q_INVOKABLE QVariantList subfolders(const QString &path) const;
     Q_INVOKABLE bool addFolder(const QString &path);
@@ -92,8 +125,39 @@ public:
     Q_INVOKABLE QVariantList albums(const QString &artist) const;
     // All albums, filtered, same fields as albums()
     Q_INVOKABLE QVariantList allAlbums(const QString &filter = QString()) const;
-    // Tracks of an album: {row, title, number, duration}
+    // Tracks of an album: {row, source, path, title, artist, number, duration}. Tracks are identified by source + path
+    // ("track reference"); rows change when the library is rescanned.
     Q_INVOKABLE QVariantList tracks(const QString &artist, const QString &album) const;
+    // Track references {source, path, title, artist, duration} of an album / of all albums of an artist, in play order.
+    Q_INVOKABLE QVariantList albumItems(const QString &artist, const QString &album) const;
+    Q_INVOKABLE QVariantList artistItems(const QString &artist) const;
+    Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
+    Q_INVOKABLE QUrl urlFor(const QString &source, const QString &path);
+    // Like trackInfo for a reference; empty map when the track is not in the library.
+    Q_INVOKABLE QVariantMap infoFor(const QString &source, const QString &path) const;
+
+    // Queue persistence (private data directory). items: track references.
+    Q_INVOKABLE void saveQueue(const QVariantList &items, int index, qint64 positionMs, bool shuffle, int repeat);
+    // {items, index, position, shuffle, repeat}
+    Q_INVOKABLE QVariantMap loadQueue() const;
+    // Next/previous entry of `items` that is in the library; -1 when none.
+    Q_INVOKABLE int nextPlayable(const QVariantList &items, int from, int step, bool wrap) const;
+
+    // Playlists. Entries are {position, source, path, title, artist, duration, available}.
+    Q_INVOKABLE QVariantList playlists() const; // {id, name, count}
+    Q_INVOKABLE double createPlaylist(const QString &name); // id or -1
+    Q_INVOKABLE bool renamePlaylist(double id, const QString &name);
+    Q_INVOKABLE bool deletePlaylist(double id);
+    Q_INVOKABLE QString playlistName(double id) const;
+    Q_INVOKABLE QVariantList playlistEntries(double id) const;
+    Q_INVOKABLE bool addToPlaylist(double id, const QVariantList &items);
+    Q_INVOKABLE bool removeFromPlaylist(double id, int position);
+    Q_INVOKABLE bool movePlaylistEntry(double id, int from, int to);
+    // Writes ~/Documents/Shellbeat/<name>.m3u8; returns {ok, path} or {ok:false, error}.
+    Q_INVOKABLE QVariantMap exportPlaylist(double id);
+
+    // Lyrics of a track; the answer arrives with lyricsReady: {found, synced, origin, lines:[{t, text}], plain, askedOnline}
+    Q_INVOKABLE void requestLyrics(const QString &source, const QString &path);
     // {title, artist, album, artistLabel, albumLabel, number, duration, format, source, cover}
     Q_INVOKABLE QVariantMap trackInfo(int row) const;
     Q_INVOKABLE QString coverFor(const QString &artist, const QString &album) const;
@@ -120,6 +184,9 @@ signals:
     void sourcesChanged();
     void qualityChanged();
     void testChanged();
+    void onlineChanged();
+    void playlistsChanged();
+    void lyricsReady(const QString &source, const QString &path, const QVariantMap &result);
     // ok: connection and folder worked; needsTrust: show fingerprint and ask; changedKey: refuse with a warning
     void testFinished(bool ok, const QString &message, const QString &fingerprint, bool needsTrust, bool changedKey);
 
@@ -128,6 +195,10 @@ private:
     QString allowedFolder(const QString &path) const;
     QVariantMap albumSummary(const QString &artist, const QString &album, int tracks) const;
     QString coverUrl(int row) const;
+    QVariantMap itemFor(int row) const;
+    int rowFor(const QString &source, const QString &path) const;
+    PlaylistStore *playlistStore() const;
+    QString exportDirectory() const;
     SftpSource sourceFromFields(const QVariantMap &fields, QString *error) const;
     QVariantMap sourceStatus(const SftpSource &source) const;
     void mergeScan();
@@ -142,4 +213,7 @@ private:
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning
     StreamServer m_stream;
+    QHash<QString, int> m_rowByRef; // source + '\x1f' + path -> row in m_scan
+    mutable std::unique_ptr<PlaylistStore> m_playlists;
+    QList<LyricsThread *> m_lyricsThreads;
 };

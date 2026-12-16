@@ -2,8 +2,13 @@
 
 #include "coverprovider.h"
 #include "ffprobe.h"
+#include "m3u.h"
+#include "onlinemeta.h"
 
+#include <QCryptographicHash>
 #include <QDateTime>
+#include <QFile>
+#include <QSaveFile>
 #include <QSet>
 #include <algorithm>
 #include <QDir>
@@ -38,6 +43,115 @@ void ScanThread::run()
                                      SourceStore::trustedFingerprint(source.host, source.port), cache,
                                      [this, id](const QString &text) { emit sourceProgress(id, text); }, &m_cancel));
     }
+}
+
+namespace {
+constexpr qint64 maxSidecarBytes = 1024 * 1024;
+
+QString lyricsCacheKey(const TrackRef &ref, const QString &album, int duration)
+{
+    const QString text = ref.artist + QLatin1Char('\n') + ref.title + QLatin1Char('\n') + album + QLatin1Char('\n') + QString::number(duration);
+    return QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha1).toHex());
+}
+}
+
+void LyricsThread::run()
+{
+    QString text;
+    if (ref.sourceId.isEmpty()) {
+        QFile file(ref.path);
+        if (file.open(QIODevice::ReadOnly)) text = embeddedLyricsText(file, ref.path);
+        if (!text.trimmed().isEmpty()) {
+            origin = QStringLiteral("embedded");
+        } else {
+            for (const QString &sidecar : lyricsSidecarPaths(ref.path)) {
+                QFile f(sidecar);
+                if (f.open(QIODevice::ReadOnly) && f.size() <= maxSidecarBytes) text = QString::fromUtf8(f.readAll());
+                if (!text.trimmed().isEmpty()) { origin = QStringLiteral("sidecar"); break; }
+            }
+        }
+    } else {
+        SftpSource source;
+        SshClient client;
+        QString error;
+        if (SourceStore::findSource(ref.sourceId, &source)
+            && client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) == SshClient::Ok
+            && client.openSftp(&error)) {
+            SshClient::File file;
+            if (client.openFile(ref.path, &file, &error)) {
+                RemoteFileDevice device(&file);
+                text = embeddedLyricsText(device, ref.path);
+            }
+            if (!text.trimmed().isEmpty()) {
+                origin = QStringLiteral("embedded");
+            } else {
+                for (const QString &sidecar : lyricsSidecarPaths(ref.path)) {
+                    SshClient::File f;
+                    if (!client.openFile(sidecar, &f, &error) || f.size() > maxSidecarBytes) continue;
+                    QByteArray data(int(f.size()), Qt::Uninitialized);
+                    qint64 got = 0;
+                    while (got < data.size()) {
+                        const qint64 n = f.readAt(got, data.data() + got, data.size() - got);
+                        if (n <= 0) break;
+                        got += n;
+                    }
+                    if (got == data.size()) text = QString::fromUtf8(data);
+                    if (!text.trimmed().isEmpty()) { origin = QStringLiteral("sidecar"); break; }
+                }
+            }
+        }
+    }
+    if (!text.trimmed().isEmpty()) {
+        result = parseLyricsText(text);
+        if (!result.isEmpty()) return;
+        origin.clear();
+    }
+    if (!online) return;
+    // LRCLIB, cached on disk: hits forever, misses for three days.
+    QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
+    dir.mkpath(QStringLiteral("lyrics"));
+    const QString base = dir.filePath(QStringLiteral("lyrics/") + lyricsCacheKey(ref, album, durationSeconds));
+    QByteArray json;
+    QFile cached(base + QStringLiteral(".json"));
+    if (cached.open(QIODevice::ReadOnly)) {
+        json = cached.readAll();
+    } else {
+        const QFileInfo miss(base + QStringLiteral(".miss"));
+        if (miss.exists() && miss.lastModified().secsTo(QDateTime::currentDateTime()) < 3 * 24 * 3600) return;
+        askedOnline = true;
+        int status = 0;
+        json = httpsGet(lrclibGetUrl(ref.artist, ref.title, album, durationSeconds), &status, 15000, 2 * 1024 * 1024);
+        Lyrics parsed;
+        if (!json.isEmpty() && parseLrclibResponse(json, &parsed)) {
+            QFile out(base + QStringLiteral(".json"));
+            if (out.open(QIODevice::WriteOnly)) out.write(json);
+        } else if (status == 404 || (status == 200 && !json.isEmpty())) {
+            QFile out(base + QStringLiteral(".miss"));
+            if (out.open(QIODevice::WriteOnly)) out.write("-");
+        }
+    }
+    if (!json.isEmpty() && parseLrclibResponse(json, &result)) origin = QStringLiteral("online");
+}
+
+void Library::requestLyrics(const QString &source, const QString &path)
+{
+    const int row = rowFor(source, path);
+    auto answer = [this, source, path](const QVariantMap &map) { emit lyricsReady(source, path, map); };
+    if (row < 0) { answer(QVariantMap{{QStringLiteral("found"), false}}); return; }
+    const LocalTrack &t = m_scan.tracks.at(row);
+    auto *thread = new LyricsThread({source, path, t.title, t.artist}, t.album, t.durationSeconds, onlineLyrics());
+    m_lyricsThreads.append(thread);
+    connect(thread, &QThread::finished, this, [this, thread, answer] {
+        QVariantList lines;
+        for (const LyricLine &line : thread->result.lines)
+            lines.append(QVariantMap{{QStringLiteral("t"), double(line.timeMs)}, {QStringLiteral("text"), line.text}});
+        answer(QVariantMap{{QStringLiteral("found"), !thread->result.isEmpty()}, {QStringLiteral("synced"), thread->result.synced},
+                           {QStringLiteral("origin"), thread->origin}, {QStringLiteral("lines"), lines},
+                           {QStringLiteral("plain"), thread->result.plain}, {QStringLiteral("askedOnline"), thread->askedOnline}});
+        m_lyricsThreads.removeOne(thread);
+        thread->deleteLater();
+    });
+    thread->start();
 }
 
 void ConnectionTestThread::run()
@@ -97,6 +211,10 @@ Library::~Library()
         m_test->wait();
         delete m_test;
     }
+    for (LyricsThread *thread : m_lyricsThreads) {
+        thread->wait();
+        delete thread;
+    }
 }
 
 void Library::loadCachedRemoteTracks()
@@ -115,6 +233,11 @@ void Library::mergeScan()
     const int unavailable = m_localScan.unavailableFolders;
     m_scan.tracks = m_localScan.tracks + m_remoteTracks;
     m_scan.unavailableFolders = unavailable;
+    m_rowByRef.clear();
+    for (int i = 0; i < m_scan.tracks.size(); ++i) {
+        const LocalTrack &t = m_scan.tracks.at(i);
+        m_rowByRef.insert(t.sourceId + QLatin1Char('\x1f') + t.path, i);
+    }
 }
 
 QStringList Library::allowedRoots() const
@@ -182,8 +305,16 @@ bool Library::addFolder(const QString &path)
 QVariantList Library::localFolders() const
 {
     QVariantList result;
-    for (const QString &folder : m_folders)
-        result.append(QVariantMap{{QStringLiteral("path"), folder}, {QStringLiteral("available"), allowedFolder(folder) == folder}});
+    for (const QString &folder : m_folders) {
+        int count = 0;
+        for (const LocalTrack &t : m_scan.tracks) {
+            if (t.sourceId.isEmpty() && (t.path.startsWith(folder + QLatin1Char('/')))) ++count;
+        }
+        const uint time = m_settings.value(QStringLiteral("localScanTime"), 0).toUInt();
+        result.append(QVariantMap{{QStringLiteral("path"), folder}, {QStringLiteral("available"), allowedFolder(folder) == folder},
+                                  {QStringLiteral("tracks"), count},
+                                  {QStringLiteral("lastScan"), time ? QDateTime::fromTime_t(time).toString(QStringLiteral("yyyy-MM-dd HH:mm")) : QString()}});
+    }
     return result;
 }
 
@@ -215,6 +346,7 @@ void Library::rescan()
     connect(worker, &QThread::finished, this, [this, worker, unavailable] {
         m_localScan = std::move(worker->local);
         m_localScan.unavailableFolders += unavailable;
+        if (!m_folders.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
         for (const SourceScanResult &result : worker->remote) {
             AppSettings status;
             status.beginGroup(QStringLiteral("sourceStatus/") + result.sourceId);
@@ -324,15 +456,259 @@ QVariantList Library::allAlbums(const QString &filter) const
     return result;
 }
 
+QVariantMap Library::itemFor(int row) const
+{
+    const LocalTrack &t = m_scan.tracks.at(row);
+    return QVariantMap{{QStringLiteral("source"), t.sourceId}, {QStringLiteral("path"), t.path}, {QStringLiteral("title"), t.title},
+                       {QStringLiteral("artist"), t.artist}, {QStringLiteral("duration"), t.durationSeconds}};
+}
+
+int Library::rowFor(const QString &source, const QString &path) const
+{
+    return m_rowByRef.value(source + QLatin1Char('\x1f') + path, -1);
+}
+
 QVariantList Library::tracks(const QString &artist, const QString &album) const
 {
     QVariantList result;
     for (int row : trackRows(m_scan, artist, album)) {
-        const LocalTrack &t = m_scan.tracks.at(row);
-        result.append(QVariantMap{{QStringLiteral("row"), row}, {QStringLiteral("title"), t.title}, {QStringLiteral("number"), t.number},
-                                  {QStringLiteral("duration"), t.durationSeconds}});
+        QVariantMap item = itemFor(row);
+        item.insert(QStringLiteral("row"), row);
+        item.insert(QStringLiteral("number"), m_scan.tracks.at(row).number);
+        result.append(item);
     }
     return result;
+}
+
+QVariantList Library::albumItems(const QString &artist, const QString &album) const
+{
+    QVariantList result;
+    for (int row : trackRows(m_scan, artist, album)) result.append(itemFor(row));
+    return result;
+}
+
+QVariantList Library::artistItems(const QString &artist) const
+{
+    QVariantList result;
+    for (const QString &album : albumNames(m_scan, artist)) result.append(albumItems(artist, album));
+    return result;
+}
+
+bool Library::isAvailable(const QString &source, const QString &path) const { return rowFor(source, path) >= 0; }
+
+QUrl Library::urlFor(const QString &source, const QString &path)
+{
+    const int row = rowFor(source, path);
+    return row < 0 ? QUrl() : trackUrl(row);
+}
+
+QVariantMap Library::infoFor(const QString &source, const QString &path) const
+{
+    const int row = rowFor(source, path);
+    return row < 0 ? QVariantMap() : trackInfo(row);
+}
+
+namespace {
+QString queueFilePath() { return QDir(SourceStore::dataDirectory()).filePath(QStringLiteral("queue.json")); }
+
+TrackRef refFromVariant(const QVariant &value)
+{
+    const QVariantMap m = value.toMap();
+    return {m.value(QStringLiteral("source")).toString(), m.value(QStringLiteral("path")).toString(),
+            m.value(QStringLiteral("title")).toString(), m.value(QStringLiteral("artist")).toString()};
+}
+}
+
+void Library::saveQueue(const QVariantList &items, int index, qint64 positionMs, bool shuffle, int repeat)
+{
+    QueueState state;
+    for (const QVariant &item : items) {
+        const TrackRef ref = refFromVariant(item);
+        if (!ref.path.isEmpty()) state.items.append(ref);
+    }
+    state.index = state.items.isEmpty() ? -1 : qBound(0, index, state.items.size() - 1);
+    state.positionMs = qMax<qint64>(0, positionMs);
+    state.shuffle = shuffle;
+    state.repeat = repeat;
+    QSaveFile file(queueFilePath());
+    if (!file.open(QIODevice::WriteOnly)) return;
+    file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+    file.write(serializeQueue(state));
+    file.commit();
+}
+
+QVariantMap Library::loadQueue() const
+{
+    QueueState state;
+    QFile file(queueFilePath());
+    if (file.open(QIODevice::ReadOnly)) state = parseQueue(file.read(64 * 1024 * 1024));
+    QVariantList items;
+    for (const TrackRef &ref : state.items) {
+        items.append(QVariantMap{{QStringLiteral("source"), ref.sourceId}, {QStringLiteral("path"), ref.path},
+                                 {QStringLiteral("title"), ref.title}, {QStringLiteral("artist"), ref.artist}});
+    }
+    return QVariantMap{{QStringLiteral("items"), items}, {QStringLiteral("index"), state.index},
+                       {QStringLiteral("position"), state.positionMs}, {QStringLiteral("shuffle"), state.shuffle},
+                       {QStringLiteral("repeat"), state.repeat}};
+}
+
+int Library::nextPlayable(const QVariantList &items, int from, int step, bool wrap) const
+{
+    QVector<bool> available;
+    available.reserve(items.size());
+    for (const QVariant &item : items) {
+        const TrackRef ref = refFromVariant(item);
+        available.append(isAvailable(ref.sourceId, ref.path));
+    }
+    return nextPlayableIndex(available, from, step, wrap);
+}
+
+PlaylistStore *Library::playlistStore() const
+{
+    if (!m_playlists) m_playlists.reset(new PlaylistStore(cacheFilePath()));
+    return m_playlists->isOpen() ? m_playlists.get() : nullptr;
+}
+
+QVariantList Library::playlists() const
+{
+    QVariantList result;
+    if (PlaylistStore *store = playlistStore()) {
+        for (const PlaylistInfo &p : store->playlists())
+            result.append(QVariantMap{{QStringLiteral("id"), double(p.id)}, {QStringLiteral("name"), p.name}, {QStringLiteral("count"), p.count}});
+    }
+    return result;
+}
+
+double Library::createPlaylist(const QString &name)
+{
+    PlaylistStore *store = playlistStore();
+    const qint64 id = store ? store->create(name) : -1;
+    if (id >= 0) emit playlistsChanged();
+    return double(id);
+}
+
+bool Library::renamePlaylist(double id, const QString &name)
+{
+    PlaylistStore *store = playlistStore();
+    const bool ok = store && store->rename(qint64(id), name);
+    if (ok) emit playlistsChanged();
+    return ok;
+}
+
+bool Library::deletePlaylist(double id)
+{
+    PlaylistStore *store = playlistStore();
+    const bool ok = store && store->remove(qint64(id));
+    if (ok) emit playlistsChanged();
+    return ok;
+}
+
+QString Library::playlistName(double id) const
+{
+    PlaylistStore *store = playlistStore();
+    return store ? store->name(qint64(id)) : QString();
+}
+
+QVariantList Library::playlistEntries(double id) const
+{
+    QVariantList result;
+    PlaylistStore *store = playlistStore();
+    if (!store) return result;
+    int position = 0;
+    for (const PlaylistEntry &e : store->entries(qint64(id))) {
+        const int row = rowFor(e.ref.sourceId, e.ref.path);
+        QString title = e.ref.title, artist = e.ref.artist;
+        int duration = e.durationSeconds;
+        if (row >= 0) {
+            const LocalTrack &t = m_scan.tracks.at(row);
+            title = t.title;
+            artist = t.artist;
+            duration = t.durationSeconds;
+        }
+        if (title.isEmpty()) title = QFileInfo(e.ref.path).completeBaseName();
+        result.append(QVariantMap{{QStringLiteral("position"), position++}, {QStringLiteral("source"), e.ref.sourceId},
+                                  {QStringLiteral("path"), e.ref.path}, {QStringLiteral("title"), title}, {QStringLiteral("artist"), artist},
+                                  {QStringLiteral("duration"), duration}, {QStringLiteral("available"), row >= 0}});
+    }
+    return result;
+}
+
+bool Library::addToPlaylist(double id, const QVariantList &items)
+{
+    PlaylistStore *store = playlistStore();
+    if (!store) return false;
+    QVector<PlaylistEntry> entries;
+    for (const QVariant &item : items) {
+        PlaylistEntry e;
+        e.ref = refFromVariant(item);
+        if (e.ref.path.isEmpty()) continue;
+        e.durationSeconds = item.toMap().value(QStringLiteral("duration")).toInt();
+        const int row = rowFor(e.ref.sourceId, e.ref.path);
+        if (row >= 0) {
+            const LocalTrack &t = m_scan.tracks.at(row);
+            e.ref.title = t.title;
+            e.ref.artist = t.artist;
+            e.durationSeconds = t.durationSeconds;
+        }
+        entries.append(e);
+    }
+    const bool ok = store->append(qint64(id), entries);
+    if (ok) emit playlistsChanged();
+    return ok;
+}
+
+bool Library::removeFromPlaylist(double id, int position)
+{
+    PlaylistStore *store = playlistStore();
+    const bool ok = store && store->removeAt(qint64(id), position);
+    if (ok) emit playlistsChanged();
+    return ok;
+}
+
+bool Library::movePlaylistEntry(double id, int from, int to)
+{
+    PlaylistStore *store = playlistStore();
+    return store && store->move(qint64(id), from, to);
+}
+
+QString Library::exportDirectory() const
+{
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(QStringLiteral("Shellbeat"));
+}
+
+QVariantMap Library::exportPlaylist(double id)
+{
+    PlaylistStore *store = playlistStore();
+    const QString name = store ? store->name(qint64(id)) : QString();
+    if (name.isEmpty()) return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Playlist not found")}};
+    QVector<M3uEntry> entries;
+    for (const QVariant &value : playlistEntries(id)) {
+        const QVariantMap e = value.toMap();
+        M3uEntry entry;
+        const QString source = e.value(QStringLiteral("source")).toString();
+        const QString path = e.value(QStringLiteral("path")).toString();
+        if (source.isEmpty()) {
+            entry.location = path;
+        } else {
+            bool found = false;
+            for (const SftpSource &s : m_sources) {
+                if (s.id == source) { entry.location = sftpUri(s.host, s.port, path); found = true; }
+            }
+            if (!found) continue; // the server was removed; its address is unknown
+        }
+        entry.title = e.value(QStringLiteral("title")).toString();
+        entry.artist = e.value(QStringLiteral("artist")).toString();
+        entry.durationSeconds = e.value(QStringLiteral("duration")).toInt();
+        entries.append(entry);
+    }
+    QDir dir(exportDirectory());
+    if (!dir.mkpath(QStringLiteral("."))) return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Could not create the folder %1").arg(dir.path())}};
+    const QString target = dir.filePath(m3uFileName(name));
+    QSaveFile file(target);
+    if (!file.open(QIODevice::WriteOnly)) return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Could not write the file")}};
+    file.write(buildM3u8(entries));
+    if (!file.commit()) return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Could not write the file")}};
+    return QVariantMap{{QStringLiteral("ok"), true}, {QStringLiteral("path"), target}};
 }
 
 QVariantMap Library::trackInfo(int row) const
@@ -537,4 +913,29 @@ void Library::setQualityPreset(int preset)
     if (preset < 0 || preset > 2 || preset == qualityPreset()) return;
     m_settings.setValue(QStringLiteral("qualityPreset"), preset);
     emit qualityChanged();
+}
+
+bool Library::onlineCovers() const { return m_settings.value(QStringLiteral("online/covers"), false).toBool(); }
+bool Library::onlineLyrics() const { return m_settings.value(QStringLiteral("online/lyrics"), false).toBool(); }
+bool Library::onlineTabs() const { return m_settings.value(QStringLiteral("online/tabs"), false).toBool(); }
+
+void Library::setOnlineCovers(bool on)
+{
+    if (on == onlineCovers()) return;
+    m_settings.setValue(QStringLiteral("online/covers"), on);
+    emit onlineChanged();
+}
+
+void Library::setOnlineLyrics(bool on)
+{
+    if (on == onlineLyrics()) return;
+    m_settings.setValue(QStringLiteral("online/lyrics"), on);
+    emit onlineChanged();
+}
+
+void Library::setOnlineTabs(bool on)
+{
+    if (on == onlineTabs()) return;
+    m_settings.setValue(QStringLiteral("online/tabs"), on);
+    emit onlineChanged();
 }
