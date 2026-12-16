@@ -5,6 +5,7 @@ Summary:    Music library and player for local folders and SFTP servers
 License:    PolyForm-Noncommercial-1.0.0
 URL:        https://github.com/jussirantala/harbour-shellbeat
 Source0:    %{name}-%{version}.tar.gz
+BuildRequires: qt5-qttools-linguist
 BuildRequires: pkgconfig(sailfishapp)
 BuildRequires: pkgconfig(Qt5Quick)
 BuildRequires: pkgconfig(Qt5Multimedia)
@@ -29,6 +30,7 @@ sh 3rdparty/build-libssh2.sh
 strip %{buildroot}%{_bindir}/%{name}
 
 %files
+%{_datadir}/%{name}/translations/*.qm
 %{_datadir}/%{name}/LICENSE.md
 %{_datadir}/%{name}/THIRD-PARTY-NOTICES.md
 %{_bindir}/%{name}
