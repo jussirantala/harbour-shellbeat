@@ -48,6 +48,7 @@ Page {
             }
             TextSwitch {
                 text: qsTr("Hide duplicates")
+                description: qsTr("Local copies always win over SFTP copies. Otherwise, prefer lossless audio, then higher bitrate, then higher sample rate.")
                 checked: library.hideDuplicates
                 automaticCheck: false
                 onClicked: library.hideDuplicates = !library.hideDuplicates

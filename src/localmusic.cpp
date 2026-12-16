@@ -498,7 +498,7 @@ QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
     winners = order;
     const auto rank = [&](int row) {
         const LocalTrack &t = tracks.at(row);
-        return std::make_tuple(t.lossless, t.bitrate, t.sampleRate, t.sourceId.isEmpty());
+        return std::make_tuple(t.sourceId.isEmpty(), t.lossless, t.bitrate, t.sampleRate);
     };
     std::sort(order.begin(), order.end(), [&](int a, int b) {
         if (rank(a) != rank(b)) return rank(a) > rank(b);

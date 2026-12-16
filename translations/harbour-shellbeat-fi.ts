@@ -569,6 +569,10 @@
         <source>Hide duplicates</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Local copies always win over SFTP copies. Otherwise, prefer lossless audio, then higher bitrate, then higher sample rate.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PlayerPage</name>

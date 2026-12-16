@@ -306,16 +306,19 @@ void testDuplicateWinners()
 {
     LocalTrack a;
     a.path = "/a.mp3"; a.artist = "THE Artist (feat. Guest)"; a.title = "A-Song!";
-    a.durationSeconds = 120; a.bitrate = 320000; a.sampleRate = 48000;
+    a.durationSeconds = 120; a.bitrate = 128000; a.sampleRate = 48000;
     LocalTrack b = a;
     b.path = "/b.flac"; b.artist = "The  Artist"; b.title = "a song feat. Somebody"; b.album = "Other album";
     b.durationSeconds = 123; b.lossless = true; b.bitrate = 200000; b.sampleRate = 44100; b.sourceId = "remote";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+    CHECK(duplicateWinners({b, a}) == (QVector<int>{1, 1}));
+    b.sourceId.clear();
     CHECK(duplicateWinners({a, b}) == (QVector<int>{1, 1}));
     b.durationSeconds = 124;
     CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
     b.durationSeconds = 0;
     CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
-    b.durationSeconds = 120; b.lossless = false;
+    b.durationSeconds = 120; b.lossless = false; b.bitrate = 64000;
     CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
     b.bitrate = a.bitrate; b.sampleRate = 96000;
     CHECK(duplicateWinners({a, b}) == (QVector<int>{1, 1}));
