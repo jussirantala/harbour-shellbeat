@@ -22,6 +22,10 @@ on a machine you can reach over SSH.
 
 Early development. Nothing to install yet.
 
+## Documentation
+
+See the project pages at <https://jussirantala.github.io/harbour-shellbeat/>.
+
 ## License
 
 PolyForm Noncommercial 1.0.0, see [LICENSE.md](LICENSE.md).

@@ -1,0 +1,87 @@
+---
+title: How it works
+layout: default
+---
+
+# How it works
+
+> This page describes the **planned design**. The implementation is in early
+> development; expect it to move.
+
+Shellbeat is a C++/QML (Qt 5.6, Silica) application. It has four moving parts:
+Sources, Scanner, Library and Playback, behind a thin UI.
+
+```
+  Sources -----------------------------------------------------------
+    local folders / SD card, remote files over SFTP (libssh2)
+    one SSH session per worker thread
+       |
+       v
+  Scanner -----------------------------------------------------------
+    walk the tree, skip unchanged by size + mtime,
+    read tags with TagLib (partial SFTP reads), cache cover art
+       |
+       v
+  Library -----------------------------------------------------------
+    SQLite + FTS, Qt list models for artists / albums / tracks
+       |
+       +--> UI        Silica pages: browse, filter, search, cover art
+       +--> Playback  local file directly, or SFTP streamed through a
+                     127.0.0.1 HTTP server (HTTP Range -> SFTP read)
+```
+
+The Library is the hub: the Scanner fills it, the UI reads it, and Playback
+asks it for the file to play.
+
+## Sources
+
+Two kinds of sources provide files:
+
+- **LocalSource** - plain directories: the Music folder in the app's home and the
+  SD card.
+- **SftpSource** - a remote tree over SFTP, using the bundled **libssh2**.
+
+Directory walking and tag reading happen on worker threads. Each worker thread
+keeps **one SSH session** of its own: libssh2 sessions are not safe to share
+across threads, and one session per thread keeps the scan parallel without
+opening a new connection per file.
+
+## Scanner
+
+The Scanner walks the source tree and turns files into library entries.
+
+- Files are **skipped when unchanged**, decided from size and modification time,
+  so rescans are cheap and the library stays correct between launches.
+- Tags are read with the bundled **TagLib**. Remote files are not downloaded
+  whole: a TagLib **IOStream adapter** issues **partial SFTP reads** of the head
+  and the tail of the file, which is where the tag blocks live.
+- Cover art is read from the tags and kept in a small local **cover art cache**,
+  so the UI never has to re-fetch a remote file to draw an album.
+
+## Library
+
+The library is stored in **SQLite** with an FTS index, and exposed to QML through
+Qt list models for artists, albums and tracks. Browsing, filtering and search run
+against that index rather than against the file tree, so it stays responsive even
+with a large remote collection.
+
+## Playback
+
+- **Local files** are handed to the player directly.
+- **SFTP files** are not downloaded first. They are streamed through a small
+  HTTP server inside the app that listens only on **127.0.0.1** and translates
+  **HTTP Range requests into SFTP reads**. QtMultimedia plays that URL, and
+  because it can seek with Range requests, seeking works for **FLAC, MP3,
+  AAC/M4A, Ogg Vorbis and Opus**.
+
+## UI
+
+The interface is built with Silica QML pages: artist, album and track browsing,
+search results and cover art. Playback also responds to the lock screen and
+media keys through **MPRIS (Amber.Mpris)**.
+
+## Next
+
+Start at [Server setup](server-setup/) to connect to your own machine, or read
+[Security and privacy](security-privacy/) for how credentials and network access
+are handled.

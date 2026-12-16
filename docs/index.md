@@ -1,0 +1,47 @@
+---
+title: Shellbeat
+layout: default
+---
+
+# Shellbeat
+
+Shellbeat is a music player for [Sailfish OS](https://sailfishos.org). It plays your
+collection straight from an **SSH/SFTP server**, and also from local folders and
+the SD card. It reads the tags in your files and builds a proper library of
+artists and albums that you can browse, filter and search.
+
+No server software has to be installed on the other machine: it only needs to
+serve your music files over SSH.
+
+## Features
+
+- **Sources:** SFTP servers and local folders (home Music folder, SD card).
+- **Login:** a private key (with optional passphrase), or a username and password.
+  Credentials are kept in Sailfish Secrets.
+- **Library:** artists, albums and tracks built from file tags, with search,
+  filters and cover art.
+- **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus.
+- **Lock screen and media key controls** (MPRIS).
+- Built for the **Jolla Store**: sandboxed and following the Harbour rules.
+- Bundled **libssh2** and **TagLib**.
+
+## Status
+
+Early development. The design is described in these pages; there is nothing to
+install yet.
+
+## Source code
+
+The repository is public: <https://github.com/jussirantala/harbour-shellbeat>.
+
+## Pages
+
+- [How it works](how-it-works/) - the planned architecture.
+- [Server setup](server-setup/) - what the server needs and how to log in with a key.
+- [Security and privacy](security-privacy/) - credentials, host keys, network access.
+- [Development](development/) - repository layout, checks, releases, license.
+
+## License
+
+PolyForm Noncommercial 1.0.0. Bundled third-party libraries are listed in
+`THIRD-PARTY-NOTICES.md` in the repository.

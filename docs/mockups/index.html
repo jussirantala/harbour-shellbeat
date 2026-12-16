@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shellbeat — Sailfish UI concept</title>
+<style>
+:root{color-scheme:dark;--ink:#effbf9;--muted:#b3cbc9;--teal:#7df3dc;--line:#385653;--panel:#102521;font:100%/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#091412;color:var(--ink)}main{max-width:78rem;margin:auto;padding:clamp(.75rem,3vw,2.5rem)}h1,h2,h3,p{margin:0}h1{font-size:clamp(2.4rem,8vw,4.5rem);font-weight:300;line-height:1.1}h2{font-size:1.15rem;font-weight:600}h3{font-size:1.85rem;font-weight:350;text-align:right;margin:.65rem 0 1rem}small,.muted{color:var(--muted)}small{font-size:.875rem}.eyebrow,.screen-label{color:var(--teal);font-size:.875rem;letter-spacing:.1em;text-transform:uppercase}.intro{max-width:43rem;margin:.75rem 0 1.6rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1.5rem}.screen-label{margin-bottom:.55rem}.phone{display:flex;flex-direction:column;min-height:43rem;padding:1rem;border:1px solid var(--line);border-radius:1.65rem;background:radial-gradient(ellipse at 86% 0%,#1d5147,transparent 58%),linear-gradient(155deg,#102723,#0c1919 70%);box-shadow:0 12px 30px #0005}.status{display:flex;justify-content:space-between;font-size:.875rem;color:var(--muted)}.pulley{margin-top:.35rem;color:var(--teal);text-align:center}.pulley summary{cursor:pointer;min-height:2.75rem;padding:.45rem 0}.pulley summary::before{content:"";display:block;width:2.5rem;height:3px;margin:0 auto .2rem;background:var(--teal);border-radius:2px}.pulley p{font-size:.875rem;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}button,input:not([type=range]),select{min-height:2.75rem;background:#0d211f;border:1px solid var(--line);border-radius:.5rem;padding:.45rem .65rem}button{cursor:pointer;color:var(--teal)}input:not([type=range]),select{width:100%}input::placeholder{color:var(--muted)}:focus-visible{outline:2px solid var(--teal);outline-offset:3px}input[type=range]{width:100%;margin:.5rem 0;accent-color:var(--teal);min-height:2rem}fieldset{border:0;padding:0;margin:0;min-width:0}legend,label{display:block;color:var(--muted);font-size:.875rem;margin-bottom:.2rem}.form{display:grid;gap:.55rem}.split{display:grid;grid-template-columns:2fr 1fr;gap:.5rem}.actions,.between{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.tabs{display:flex;gap:1.25rem;border-bottom:1px solid var(--line);margin:.65rem 0}.tabs span{padding:.35rem 0}.selected{color:var(--teal);border-bottom:2px solid var(--teal)}.list{list-style:none;padding:0;margin:0}.row{display:flex;align-items:center;gap:.65rem;padding:.7rem 0;border-bottom:1px solid var(--line)}.row small,.mini small{display:block}.row .tail{margin-left:auto;white-space:nowrap}.accent{color:var(--teal)}.art{display:block;width:100%;height:auto;border-radius:.65rem;overflow:hidden}.tile{width:2.75rem;flex:none}.album-head{display:grid;grid-template-columns:5rem 1fr;align-items:center;gap:.85rem;margin-bottom:.65rem}.mini{margin-top:auto;display:flex;align-items:center;gap:.65rem;padding:.75rem .6rem;border-top:2px solid var(--teal);background:#14312d;border-radius:0 0 .75rem .75rem}.mini button{margin-left:auto;flex:none}.track-status{padding:.65rem 0}.cover{max-width:15rem;margin:0 auto .85rem}.track-title{font-size:1.45rem;font-weight:550}.transport{display:flex;justify-content:center;gap:.75rem;margin:.65rem 0}.transport button{min-width:3rem}.card{padding:.75rem;background:#112c28;border:1px solid var(--line);border-radius:.65rem;margin:.55rem 0}.card p+p{margin-top:.35rem}.note{font-size:.875rem;color:var(--muted)}.overview{margin-top:2rem}.overview svg{display:block;width:100%;height:auto;max-width:36rem;margin-top:.75rem}.defs{position:absolute;width:0;height:0;overflow:hidden}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+<linearGradient id="sea" x2="1" y2="1"><stop stop-color="#134a53"/><stop offset="1" stop-color="#071b26"/></linearGradient>
+<symbol id="tide" viewBox="0 0 120 120"><rect width="120" height="120" fill="url(#sea)"/><circle cx="78" cy="39" r="23" fill="#8cf2d5"/><path d="M0 72 Q32 42 65 75 T120 68 V120 H0Z" fill="#277d7b"/><path d="M0 88 Q32 62 61 88 T120 80 V120 H0Z" fill="#173f53"/><path d="M0 106 Q28 83 63 102 T120 96 V120 H0Z" fill="#0c2232"/></symbol>
+<symbol id="relay" viewBox="0 0 120 120"><rect width="120" height="120" fill="#453351"/><circle cx="60" cy="60" r="38" fill="none" stroke="#e9b5b2" stroke-width="6"/><path d="M22 60h76M60 22v76" stroke="#e9b5b2" stroke-width="3"/></symbol>
+</defs></svg>
+<main>
+<header><p class="eyebrow">Design concept · 06 screens</p><h1>Shellbeat</h1><p class="intro">A Sailfish OS music library concept. Browse local and remote collections without losing the track that’s playing. All artists, hosts and paths are fictional. Controls illustrate the UI; they don’t play audio, connect, or save settings.</p></header>
+<div class="grid">
+<section aria-labelledby="screen-1"><h2 class="screen-label" id="screen-1">01 / Library · artists</h2><div class="phone"><div class="status" aria-hidden="true"><span>10:42</span><span>Wi-Fi · 86%</span></div><details class="pulley"><summary>Pull down for actions</summary><p>Sources · Refresh library</p></details><h3>Library</h3>
+<label for="search-1">Search library</label><input id="search-1" type="search" placeholder="Artist or album">
+<div class="tabs" aria-label="Library views"><span class="selected" aria-current="page">Artists</span><span>Albums</span></div>
+<ul class="list"><li class="row"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><strong>North Meridian</strong><small>2 albums</small></div></li><li class="row"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#relay"/></svg><div><strong>Paper Relay</strong><small>1 album</small></div></li><li class="row"><div><strong>Glass Anchorage</strong><small>3 albums</small></div></li></ul>
+<div class="mini" aria-label="Mini player"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><strong>Breakwater</strong><small>North Meridian</small></div><button type="button" aria-label="Pause Breakwater">Ⅱ</button></div>
+</div></section>
+<section aria-labelledby="screen-2"><h2 class="screen-label" id="screen-2">02 / Library · albums</h2><div class="phone"><div class="status" aria-hidden="true"><span>10:42</span><span>Wi-Fi · 86%</span></div><details class="pulley"><summary>Pull down for actions</summary><p>Sources · Refresh library</p></details><h3>Library</h3>
+<label for="search-2">Search library</label><input id="search-2" type="search" placeholder="Artist or album" value="North">
+<div class="tabs" aria-label="Library views"><span>Artists</span><span class="selected" aria-current="page">Albums</span></div>
+<p class="note">2 albums matching “North”</p><ul class="list"><li class="row"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><strong>Tide Lines</strong><small>North Meridian · 2024</small></div></li><li class="row"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#relay"/></svg><div><strong>Signal Coast</strong><small>North Meridian · 2021</small></div></li></ul>
+<div class="mini" aria-label="Mini player"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><strong>Breakwater</strong><small>North Meridian</small></div><button type="button" aria-label="Pause Breakwater">Ⅱ</button></div>
+</div></section>
+<section aria-labelledby="screen-3"><h2 class="screen-label" id="screen-3">03 / Album · tracks</h2><div class="phone"><div class="status" aria-hidden="true"><span>10:42</span><span>Wi-Fi · 86%</span></div><details class="pulley"><summary>Pull down for actions</summary><p>Play album · Add to queue</p></details><h3>Album</h3>
+<div class="album-head"><svg class="art " viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><p class="track-title">Tide Lines</p><p>North Meridian</p><small>2024 · 4 tracks · 16:30</small></div></div><ol class="list">
+<li class="row"><span class="muted">01</span><div class="accent">Breakwater<small>Now playing</small></div><small class="tail">4:18</small></li>
+<li class="row"><span class="muted">02</span><div>Low Lantern</div><small class="tail">3:42</small></li>
+<li class="row"><span class="muted">03</span><div>Salt on Glass</div><small class="tail">4:29</small></li>
+<li class="row"><span class="muted">04</span><div>Soundings</div><small class="tail">4:01</small></li>
+</ol>
+<div class="mini" aria-label="Mini player"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><strong>Breakwater</strong><small>North Meridian</small></div><button type="button" aria-label="Pause Breakwater">Ⅱ</button></div>
+</div></section>
+<section aria-labelledby="screen-4"><h2 class="screen-label" id="screen-4">04 / Now playing</h2><div class="phone"><div class="status" aria-hidden="true"><span>10:42</span><span>Wi-Fi · 86%</span></div><details class="pulley"><summary>Pull down for actions</summary><p>Show queue · Go to album</p><p>Find lyrics… · Find guitar or bass tabs…</p><small>Optional lookups. Review the provider and song details before searching. No audio or server details are shared.</small></details><h3>Now playing</h3>
+<svg class="art cover" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><p class="track-title">Breakwater</p><p class="muted">North Meridian · Tide Lines</p>
+<div class="track-status"><label for="seek">Seek in Breakwater</label><input id="seek" type="range" min="0" max="258" value="96" aria-valuetext="1 minute 36 seconds of 4 minutes 18 seconds" oninput="const t=Number(this.value), m=Math.floor(t/60), s=t%60; document.getElementById('elapsed').textContent=m+':'+String(s).padStart(2,'0'); this.setAttribute('aria-valuetext',m+' min '+s+' sec of 4 min 18 sec')"><div class="between"><small id="elapsed">1:36</small><small>4:18</small></div></div>
+<div class="transport"><button type="button" aria-label="Previous track">⏮</button><button type="button" aria-label="Pause">Ⅱ</button><button type="button" aria-label="Next track">⏭</button></div>
+<div class="card"><p class="accent">Playing from Phone music</p><p class="note">Local file · FLAC · 24-bit / 48 kHz</p></div>
+</div></section>
+<section aria-labelledby="screen-5"><h2 class="screen-label" id="screen-5">05 / Sources · scan status</h2><div class="phone"><div class="status" aria-hidden="true"><span>10:42</span><span>Wi-Fi · 86%</span></div><details class="pulley"><summary>Pull down for actions</summary><p>Add source · Scan all sources</p></details><h3>Sources</h3>
+<div class="card"><div class="between"><strong>Phone music</strong><small>Local</small></div><p class="note">~/Music</p><p class="accent">Scan complete · 128 tracks</p><p class="note">Last scanned today at 09:14</p></div>
+<div class="card"><div class="between"><strong>Studio archive</strong><small>SFTP</small></div><p class="note">studio.example · /srv/audio</p><p class="accent">Scan paused · host unreachable</p><p class="note">Showing cached metadata from the last successful scan. This does not change the playback source.</p><div class="actions"><button type="button">Retry scan</button><button type="button" aria-label="Edit Studio archive">Edit</button></div></div>
+<div class="mini" aria-label="Mini player"><svg class="art tile" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tide"/></svg><div><strong>Breakwater</strong><small>North Meridian</small></div><button type="button" aria-label="Pause Breakwater">Ⅱ</button></div>
+</div></section>
+<section aria-labelledby="screen-6"><h2 class="screen-label" id="screen-6">06 / Sources · add / edit</h2><div class="phone"><div class="status" aria-hidden="true"><span>10:42</span><span>Wi-Fi · 86%</span></div><details class="pulley"><summary>Pull down for actions</summary><p>Save changes · Discard changes</p></details><h3>Edit source</h3>
+<div class="form">
+<div class="split"><div><label for="source-name">Name</label><input id="source-name" value="Studio archive"></div><div><label for="source-type">Type</label><select id="source-type"><option>SFTP</option><option>Local</option></select></div></div>
+<div class="split"><div><label for="host">Host</label><input id="host" value="studio.example"></div><div><label for="port">Port</label><input id="port" inputmode="numeric" value="22"></div></div>
+<div class="split"><div><label for="folder">Folder</label><input id="folder" value="/srv/audio"></div><div><label for="account">User</label><input id="account" value="listener"></div></div>
+<fieldset><legend>SFTP authentication</legend><label for="auth">Sign-in method</label><select id="auth"><option>SSH key</option><option>Password</option></select>
+<div id="key-field"><label for="key">Private key file</label><input id="key" value="~/.ssh/studio_ed25519" spellcheck="false"></div>
+<div id="password-field" hidden><label for="password">Password</label><input id="password" type="password" placeholder="Not set" autocomplete="off"></div></fieldset>
+<div><label for="metadata">Metadata mode</label><select id="metadata" aria-describedby="metadata-note"><option>Automatic</option></select><p class="note" id="metadata-note">Use file tags when available; fall back to folder and file names when tags are missing.</p></div>
+</div>
+</div></section>
+</div>
+<section class="overview" aria-labelledby="overview-heading"><h2 id="overview-heading">Concept overview</h2><p class="note">Listening and source management stay separate.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 218" role="img" aria-labelledby="map-title map-desc">
+<title id="map-title">Shellbeat concept screen map</title><desc id="map-desc">Library artists and albums lead to album tracks and now playing. Sources lead to add or edit source.</desc>
+<rect width="360" height="218" rx="14" fill="#102521"/>
+<g stroke="#52736e" fill="#163a34"><rect x="12" y="32" width="162" height="36" rx="8"/><rect x="186" y="32" width="162" height="36" rx="8"/><rect x="12" y="82" width="162" height="36" rx="8"/><rect x="186" y="82" width="162" height="36" rx="8"/><rect x="12" y="158" width="162" height="36" rx="8"/><rect x="186" y="158" width="162" height="36" rx="8"/></g>
+<g fill="#7df3dc" font-family="system-ui,sans-serif" font-size="13"><text x="12" y="21">LISTENING</text><text x="12" y="147">SOURCE MANAGEMENT</text></g>
+<g fill="#effbf9" font-family="system-ui,sans-serif" font-size="15"><text x="23" y="55">01  Library artists</text><text x="197" y="55">02  Library albums</text><text x="23" y="105">03  Album tracks</text><text x="197" y="105">04  Now playing</text><text x="23" y="181">05  Source scans</text><text x="197" y="181">06  Add / edit source</text></g>
+</svg></section>
+</main>
+<script>
+const auth = document.getElementById('auth');
+function showAuthField() {
+  const usesPassword = auth.value === 'Password';
+  document.getElementById('key-field').hidden = usesPassword;
+  document.getElementById('password-field').hidden = !usesPassword;
+}
+auth.addEventListener('change', showAuthField);
+showAuthField();
+</script>
+</body>
+</html>

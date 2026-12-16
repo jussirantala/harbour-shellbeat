@@ -1,0 +1,9 @@
+# Jekyll configuration for the Shellbeat GitHub Pages site.
+# Source lives in docs/ and is published by the Pages workflow
+# (.github/workflows/pages.yml).
+
+theme: jekyll-theme-cayman
+
+title: Shellbeat
+description: A Sailfish OS music player that plays your library from SSH/SFTP servers and local folders.
+baseurl: /harbour-shellbeat

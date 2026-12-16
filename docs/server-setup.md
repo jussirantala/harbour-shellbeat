@@ -1,0 +1,74 @@
+---
+title: Server setup
+layout: default
+---
+
+# Server setup
+
+## What the server needs
+
+Nothing special: an ordinary SSH server with the **SFTP subsystem** enabled -
+a stock OpenSSH installation is enough. There is no server-side software to
+install, no web server and no shares to export; Shellbeat only reads music
+files over SFTP.
+
+## Recommended: a dedicated, read-only user
+
+Create a user that can only read the music, so a mistake in the app or a lost
+key cannot touch anything else:
+
+```sh
+# on the server
+useradd -m -s /usr/sbin/nologin shellbeat
+mkdir -p /home/shellbeat/music
+# put the collection in /home/shellbeat/music, then make it read-only for that user
+```
+
+## Login with a key
+
+Generate a dedicated key (do not reuse your everyday `id_ed25519`):
+
+```sh
+# on the machine that holds the music, or on your laptop
+ssh-keygen -t ed25519 -f shellbeat
+```
+
+Install the public half on the server:
+
+```sh
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+cat shellbeat.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+Then revoke the key on the server if you want to stop the app there, without
+affecting anything else that logs in.
+
+### Getting the private key onto the phone
+
+The app runs sandboxed and **cannot read `~/.ssh`**. So:
+
+1. Copy the private key (`shellbeat`, not the `.pub`) to your
+   **Downloads** or **Documents** folder, e.g. from the machine you made it on.
+2. Open the app and import the key from there; it is stored in the app's own
+   data directory.
+3. **Delete the copy** in Downloads/Documents once the import is done.
+
+If the key has a passphrase, the passphrase is entered in the app and kept
+separately from the key.
+
+## Login with a password
+
+If a key is not convenient, the app also supports username and password
+authentication. This is less convenient: the password is sent on every
+connection, and server host key checking still applies (see below).
+
+## Host key check
+
+On the first connection to a new server, Shellbeat shows the **host key
+fingerprint** and only connects once you accept it. The accepted key is
+remembered, and later connections must present the same host key; a changed
+fingerprint is treated as a problem to look at, not something to connect
+through silently.
+
+[Security and privacy](security-privacy/) covers where the credentials are kept.
