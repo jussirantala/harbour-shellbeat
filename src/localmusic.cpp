@@ -1,4 +1,5 @@
 #include "localmusic.h"
+#include "mp4boxes.h"
 
 #include <QDirIterator>
 #include <QFile>
@@ -254,39 +255,16 @@ void readOgg(QIODevice &file, LocalTrack &track)
 }
 
 // MP4/M4A: moov > udta > meta > ilst holds iTunes-style items such as (c)nam, (c)ART, (c)alb and trkn.
-struct Mp4Box {
-    qint64 start = 0, headerSize = 0, size = 0;
-    QByteArray type;
-};
-
-bool nextMp4Box(QIODevice &file, qint64 pos, qint64 end, Mp4Box &box)
-{
-    if (end - pos < 8 || !file.seek(pos)) return false;
-    const QByteArray header = file.read(8);
-    if (header.size() != 8) return false;
-    box.start = pos;
-    box.headerSize = 8;
-    box.size = be32(header.constData());
-    box.type = header.mid(4, 4);
-    if (box.size == 1) {
-        const QByteArray large = file.read(8);
-        if (large.size() != 8) return false;
-        box.headerSize = 16;
-        box.size = qint64(qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(large.constData())));
-    } else if (box.size == 0) {
-        box.size = end - pos;
-    }
-    return box.size >= box.headerSize && box.size <= end - pos;
-}
-
-void readMp4Item(QIODevice &file, const Mp4Box &item, LocalTrack &track)
+void readMp4Item(QIODevice &file, Mp4BoxReader &reader, const Mp4Box &item, LocalTrack &track)
 {
     const qint64 end = item.start + item.size;
     Mp4Box data;
-    for (qint64 pos = item.start + item.headerSize; nextMp4Box(file, pos, end, data); pos += data.size) {
+    for (qint64 pos = item.start + item.headerSize; reader.next(pos, end, data); pos += data.size) {
         if (data.type != "data" || data.size < data.headerSize + 8 || data.size > 65536 + data.headerSize + 8) continue;
-        file.seek(data.start + data.headerSize);
-        const QByteArray payload = file.read(data.size - data.headerSize).mid(8); // version/flags + locale
+        if (!file.seek(data.start + data.headerSize + 8)) return; // version/flags + locale
+        const qint64 length = data.size - data.headerSize - 8;
+        const QByteArray payload = file.read(length);
+        if (payload.size() != length) return;
         const QString text = item.type == "trkn" ? QString() : clean(QString::fromUtf8(payload));
         if (item.type == "\xa9nam" && track.title.isEmpty()) track.title = text;
         else if (item.type == "\xa9" "ART" && track.artist.isEmpty()) track.artist = text;
@@ -298,15 +276,15 @@ void readMp4Item(QIODevice &file, const Mp4Box &item, LocalTrack &track)
     }
 }
 
-void readMp4Boxes(QIODevice &file, qint64 pos, qint64 end, int depth, LocalTrack &track)
+void readMp4Boxes(QIODevice &file, Mp4BoxReader &reader, qint64 pos, qint64 end, int depth, LocalTrack &track)
 {
     Mp4Box box;
-    for (; nextMp4Box(file, pos, end, box); pos += box.size) {
+    for (; reader.next(pos, end, box); pos += box.size) {
         const qint64 inner = box.start + box.headerSize;
         if (depth == 0 && box.type != "moov") continue;
         if (box.type == "moov" || box.type == "udta" || box.type == "trak" || box.type == "mdia" ||
                 box.type == "minf" || box.type == "stbl") {
-            if (depth < 6) readMp4Boxes(file, inner, box.start + box.size, depth + 1, track);
+            if (depth < 6) readMp4Boxes(file, reader, inner, box.start + box.size, depth + 1, track);
         } else if (box.type == "mvhd" && box.size - box.headerSize >= 20) {
             const QByteArray data = file.read(qMin<qint64>(32, box.size - box.headerSize));
             if (data.size() >= 20 && (data[0] == 0 || (data[0] == 1 && data.size() >= 32))) {
@@ -323,11 +301,11 @@ void readMp4Boxes(QIODevice &file, qint64 pos, qint64 end, int depth, LocalTrack
                 track.sampleRate = be32(entry.constData() + 32) >> 16;
             }
         } else if (box.type == "meta") {
-            if (depth < 3) readMp4Boxes(file, inner + 4, box.start + box.size, depth + 1, track); // full box
+            if (depth < 3 && box.size - box.headerSize >= 4) readMp4Boxes(file, reader, inner + 4, box.start + box.size, depth + 1, track); // full box
         } else if (box.type == "ilst") {
             Mp4Box item;
             const qint64 itemsEnd = box.start + box.size;
-            for (qint64 at = inner; nextMp4Box(file, at, itemsEnd, item); at += item.size) readMp4Item(file, item, track);
+            for (qint64 at = inner; reader.next(at, itemsEnd, item); at += item.size) readMp4Item(file, reader, item, track);
             return;
         }
     }
@@ -335,7 +313,8 @@ void readMp4Boxes(QIODevice &file, qint64 pos, qint64 end, int depth, LocalTrack
 
 void readMp4(QIODevice &file, LocalTrack &track)
 {
-    readMp4Boxes(file, 0, file.size(), 0, track);
+    Mp4BoxReader reader(file);
+    readMp4Boxes(file, reader, 0, file.size(), 0, track);
 }
 void readWav(QIODevice &file, LocalTrack &track)
 {
@@ -386,7 +365,7 @@ LocalTrack readTrackFromDevice(QIODevice &device, const QString &path)
     track.path = path;
     if (suffix == "flac") readFlac(device, track);
     else if (suffix == "mp3" || suffix == "aac") readMp3(device, track);
-    else if (suffix == "m4a" || suffix == "alac") readMp4(device, track);
+    else if (isMp4AudioFile(suffix)) readMp4(device, track);
     else if (suffix == "wav") readWav(device, track);
     else if (suffix == "ogg" || suffix == "opus") readOgg(device, track);
     track.hasAudioProperties = true;

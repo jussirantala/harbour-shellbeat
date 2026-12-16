@@ -102,7 +102,7 @@ Page {
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     textFormat: Text.PlainText
-                    text: window.playbackFailed ? qsTr("Could not play this track") : (info.title || "")
+                    text: window.showPlaybackError ? qsTr("Can't play this file") : (info.title || "")
                 }
                 Label {
                     x: Theme.horizontalPageMargin

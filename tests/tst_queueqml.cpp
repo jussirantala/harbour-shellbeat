@@ -4,6 +4,8 @@
 #include <QQmlEngine>
 #include <QScopedPointer>
 #include <QGuiApplication>
+#include <QTimer>
+#include <QUrl>
 #include <cstdio>
 
 #define CHECK(condition) do { if (!(condition)) { \
@@ -16,6 +18,15 @@ class QueueLibraryStub : public QObject
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanChanged)
 public:
     bool scanning() const { return true; }
+    QStringList attempts;
+    Q_INVOKABLE bool isAvailable(const QString &, const QString &) const { return true; }
+    Q_INVOKABLE QVariantMap infoFor(const QString &, const QString &path) const { return {{QStringLiteral("title"), path}}; }
+    Q_INVOKABLE QUrl urlFor(const QString &, const QString &path) { attempts.append(path); return {}; }
+    Q_INVOKABLE int advance(const QVariantList &items, int index, int step, int repeat, bool) const
+    {
+        return index + step < items.size() ? index + step : repeat ? 0 : -1;
+    }
+    Q_INVOKABLE QVariantList artists(const QString &) const { return {}; }
 signals:
     void scanChanged();
 };
@@ -76,11 +87,38 @@ int QueueQmlTest::removeAtUpdatesRowsAndCount()
     return 0;
 }
 
+int skipsUnplayableTracksWithoutRepeating()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+
+    QVariantList refs;
+    for (const QString &path : {QStringLiteral("segments.m4a"), QStringLiteral("truncated.m4a")})
+        refs.append(QVariantMap{{QStringLiteral("path"), path}});
+    CHECK(window->setProperty("repeatMode", 2));
+    CHECK(QMetaObject::invokeMethod(window.data(), "playQueue", Q_ARG(QVariant, refs), Q_ARG(QVariant, 0)));
+    CHECK(window->property("showPlaybackError").toBool());
+    CHECK(library.attempts.size() == 1); // Must not advance in the error callback.
+    QEventLoop loop;
+    QTimer::singleShot(200, &loop, SLOT(quit()));
+    loop.exec();
+    CHECK(library.attempts == (QStringList() << "segments.m4a" << "truncated.m4a"));
+    CHECK(window->property("queueIndex").toInt() == 1);
+    CHECK(window->property("playbackFailed").toBool());
+    CHECK(!window->property("playing").toBool());
+    std::puts("Unplayable tracks skipped without wrapping or repeating");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
-    return test.removeAtUpdatesRowsAndCount();
+    return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating();
 }
 
 #include "tst_queueqml.moc"

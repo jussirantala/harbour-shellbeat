@@ -67,6 +67,8 @@ with a large remote collection.
 
 ## Playback
 
+If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
+
 - **Local files** are handed to the player directly.
 - **SFTP files** are not downloaded first. They are streamed through a small
   HTTP server inside the app that listens only on **127.0.0.1** and translates

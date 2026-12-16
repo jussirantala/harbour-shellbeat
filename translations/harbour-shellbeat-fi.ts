@@ -436,7 +436,7 @@
     <name>MiniPlayer</name>
     <message>
         <location filename="../qml/MiniPlayer.qml" line="+49"/>
-        <source>Could not play this track</source>
+        <source>Can't play this file</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -608,7 +608,7 @@
     </message>
     <message>
         <location line="+44"/>
-        <source>Could not play this track</source>
+        <source>Can't play this file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

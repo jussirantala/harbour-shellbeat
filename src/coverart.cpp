@@ -1,4 +1,5 @@
 #include "coverart.h"
+#include "mp4boxes.h"
 
 #include <QFileInfo>
 #include <QtEndian>
@@ -100,53 +101,29 @@ QByteArray flacPicture(QIODevice &file)
     }
 }
 
-struct Box {
-    qint64 start = 0, headerSize = 0, size = 0;
-    QByteArray type;
-};
-
-bool nextBox(QIODevice &file, qint64 pos, qint64 end, Box &box)
+QByteArray mp4Picture(QIODevice &file, Mp4BoxReader &reader, qint64 pos, qint64 end, int depth)
 {
-    if (end - pos < 8 || !file.seek(pos)) return false;
-    const QByteArray header = file.read(8);
-    if (header.size() != 8) return false;
-    box.start = pos;
-    box.headerSize = 8;
-    box.size = be32(header.constData());
-    box.type = header.mid(4, 4);
-    if (box.size == 1) {
-        const QByteArray large = file.read(8);
-        if (large.size() != 8) return false;
-        box.headerSize = 16;
-        box.size = qint64(qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(large.constData())));
-    } else if (box.size == 0) {
-        box.size = end - pos;
-    }
-    return box.size >= box.headerSize && box.size <= end - pos;
-}
-
-QByteArray mp4Picture(QIODevice &file, qint64 pos, qint64 end, int depth)
-{
-    Box box;
-    for (; nextBox(file, pos, end, box); pos += box.size) {
+    Mp4Box box;
+    for (; reader.next(pos, end, box); pos += box.size) {
         const qint64 inner = box.start + box.headerSize;
         if (depth == 0 && box.type != "moov") continue;
         if ((box.type == "moov" || box.type == "udta") && depth < 3) {
-            const QByteArray found = mp4Picture(file, inner, box.start + box.size, depth + 1);
+            const QByteArray found = mp4Picture(file, reader, inner, box.start + box.size, depth + 1);
             if (!found.isEmpty()) return found;
-        } else if (box.type == "meta" && depth < 3) {
-            const QByteArray found = mp4Picture(file, inner + 4, box.start + box.size, depth + 1);
+        } else if (box.type == "meta" && depth < 3 && box.size - box.headerSize >= 4) {
+            const QByteArray found = mp4Picture(file, reader, inner + 4, box.start + box.size, depth + 1);
             if (!found.isEmpty()) return found;
         } else if (box.type == "ilst") {
-            Box item;
+            Mp4Box item;
             const qint64 itemsEnd = box.start + box.size;
-            for (qint64 at = inner; nextBox(file, at, itemsEnd, item); at += item.size) {
+            for (qint64 at = inner; reader.next(at, itemsEnd, item); at += item.size) {
                 if (item.type != "covr") continue;
-                Box data;
-                if (!nextBox(file, item.start + item.headerSize, item.start + item.size, data) || data.type != "data") return {};
+                Mp4Box data;
+                if (!reader.next(item.start + item.headerSize, item.start + item.size, data) || data.type != "data") return {};
                 const qint64 length = data.size - data.headerSize - 8;
                 if (length <= 0 || length > maxPictureBytes || !file.seek(data.start + data.headerSize + 8)) return {};
-                return file.read(length);
+                const QByteArray payload = file.read(length);
+                return payload.size() == length ? payload : QByteArray();
             }
             return {};
         }
@@ -160,7 +137,10 @@ QByteArray embeddedPicture(QIODevice &device, const QString &path)
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix == "mp3" || suffix == "aac") return mp3Picture(device);
     if (suffix == "flac") return flacPicture(device);
-    if (suffix == "m4a") return mp4Picture(device, 0, device.size(), 0);
+    if (isMp4AudioFile(suffix)) {
+        Mp4BoxReader reader(device);
+        return mp4Picture(device, reader, 0, device.size(), 0);
+    }
     return {};
 }
 

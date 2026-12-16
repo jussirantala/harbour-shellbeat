@@ -46,7 +46,7 @@ BackgroundItem {
             width: parent.width
             truncationMode: TruncationMode.Fade
             textFormat: Text.PlainText
-            text: window.playbackFailed ? qsTr("Could not play this track") : window.playingTitle
+            text: window.showPlaybackError ? qsTr("Can't play this file") : window.playingTitle
         }
         Label {
             width: parent.width

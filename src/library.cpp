@@ -3,6 +3,7 @@
 #include "coverprovider.h"
 #include "ffprobe.h"
 #include "m3u.h"
+#include "mp4boxes.h"
 #include "onlinemeta.h"
 
 #include <QCryptographicHash>
@@ -385,7 +386,13 @@ QUrl Library::trackUrl(int row)
 {
     if (row < 0 || row >= trackCount()) return QUrl();
     const LocalTrack &track = m_scan.tracks.at(row);
-    if (track.sourceId.isEmpty()) return QUrl::fromLocalFile(track.path);
+    if (track.sourceId.isEmpty()) {
+        if (isMp4AudioFile(QFileInfo(track.path).suffix().toLower())) {
+            QFile file(track.path);
+            if (!file.open(QIODevice::ReadOnly) || !hasMp4Initialization(file)) return QUrl();
+        }
+        return QUrl::fromLocalFile(track.path);
+    }
     return m_stream.urlFor(track.sourceId, track.path);
 }
 

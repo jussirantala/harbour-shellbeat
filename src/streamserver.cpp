@@ -1,6 +1,7 @@
 #include "streamserver.h"
 
 #include "httprange.h"
+#include "mp4boxes.h"
 #include "sshclient.h"
 
 #include <QFile>
@@ -77,6 +78,10 @@ protected:
         }
         SshClient::File file;
         if (!client.openFile(entry.path, &file, &error)) { reply(socket, 404, "Not Found"); return; }
+        if (isMp4AudioFile(QFileInfo(entry.path).suffix().toLower())) {
+            RemoteFileDevice device(&file);
+            if (!hasMp4Initialization(device)) { reply(socket, 415, "Unsupported Media Type"); return; }
+        }
         const ByteRange range = parseRangeHeader(rangeHeader, file.size());
         if (range.kind == ByteRange::Unsatisfiable) {
             reply(socket, 416, "Range Not Satisfiable", "Content-Range: bytes */" + QByteArray::number(file.size()) + "\r\n");

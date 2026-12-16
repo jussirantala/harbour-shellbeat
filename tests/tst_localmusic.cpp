@@ -4,6 +4,11 @@
 //        tst_localmusic scan DIR   print what the scanner finds below DIR (read-only)
 
 #include "localmusic.h"
+#include "coverart.h"
+#include "lyrics.h"
+#include "mp4boxes.h"
+
+#include <QBuffer>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -267,6 +272,63 @@ void testMp4(const QDir &d)
     CHECK(t.title == "bad2");
 }
 
+void testMalformedMedia(const QDir &d)
+{
+    const QByteArray segments = (mp4Box("styp", "msdh") + mp4Box("sidx", QByteArray(20, 0))
+                                 + mp4Box("moof", mp4Box("traf", {})) + mp4Box("mdat", QByteArray(128, 0))).repeated(16);
+    CHECK(d.mkdir("malformed"));
+    const QDir fixtures(d.filePath("malformed"));
+    const QString segmentPath = write(fixtures, "segments.m4a", segments);
+    const LocalScan scan = scanLocalMusic({fixtures.path()});
+    CHECK(scan.tracks.size() == 1 && scan.tracks.first().title == "segments" && scan.tracks.first().durationSeconds == 0);
+
+    const QByteArray items = mp4Text("\xa9" "nam", "Tagged") + mp4Text("covr", "image") + mp4Text("\xa9" "lyr", "lyric");
+    const QByteArray moov = mp4Box("moov", mp4Box("udta", mp4Box("meta", be32(0) + mp4Box("ilst", items))));
+    const QByteArray longHeader = be32(1) + "moov";
+    QByteArray nested = moov;
+    for (int i = 0; i < 128; ++i) nested = mp4Box("moov", nested);
+    const QList<QByteArray> badMp4 = {segments, segments.left(segments.size() - 1), longHeader + QByteArray(4, 0),
+        longHeader + QByteArray(8, char(255)), longHeader + be32(0) + be32(15), be32(7) + "moov",
+        mp4Box("moov", mp4Box("meta", "abc")), nested, mp4Box("free", {}).repeated(4097) + moov};
+    for (const QByteArray &bytes : badMp4) {
+        QBuffer file;
+        file.setData(bytes);
+        CHECK(file.open(QIODevice::ReadOnly));
+        CHECK(readTrackFromDevice(file, segmentPath).title == "segments");
+        CHECK(embeddedPicture(file, segmentPath).isEmpty());
+        CHECK(embeddedLyricsText(file, segmentPath).isEmpty());
+    }
+    for (const QByteArray &header : {be32(0) + "moov", longHeader + be32(0) + be32(moov.size() + 8)}) {
+        QBuffer file;
+        file.setData(header + moov.mid(8));
+        CHECK(file.open(QIODevice::ReadOnly));
+        CHECK(hasMp4Initialization(file));
+        CHECK(readTrackFromDevice(file, "valid.m4a").title == "Tagged");
+        CHECK(embeddedPicture(file, "valid.m4a") == "image");
+        CHECK(embeddedLyricsText(file, "valid.m4a") == "lyric");
+    }
+    QFile segmentFile(segmentPath);
+    CHECK(segmentFile.open(QIODevice::ReadOnly) && !hasMp4Initialization(segmentFile));
+
+    const QList<QPair<QString, QByteArray>> seeds = {{"test.m4a", moov},
+        {"test.mp3", id3(3, {frame("TIT2", "Title", false), frame("APIC", "invalid picture", false)})},
+        {"test.flac", flac(vorbisBlock({"TITLE=Title", "LYRICS=Text"}))},
+        {"test.ogg", vorbisOgg(vorbisBlock({"TITLE=Title"}))}};
+    for (const auto &seed : seeds) {
+        for (int i = 0; i < seed.second.size(); ++i) {
+            for (bool truncate : {false, true}) {
+                QByteArray bytes = truncate ? seed.second.left(i) : seed.second;
+                if (!truncate) bytes[i] = char(255 ^ uchar(bytes[i]));
+                QBuffer file(&bytes);
+                CHECK(file.open(QIODevice::ReadOnly));
+                CHECK(!readTrackFromDevice(file, seed.first).title.isEmpty());
+                embeddedPicture(file, seed.first);
+                embeddedLyricsText(file, seed.first);
+            }
+        }
+    }
+}
+
 void testOgg(const QDir &d)
 {
     const QByteArray comments = vorbisBlock({"TITLE=Opus Song", "artist=Opus Artist", "ALBUM=Opus Album", "TRACKNUMBER=2"});
@@ -345,6 +407,14 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     const QStringList args = app.arguments();
     if (args.size() == 3 && args.at(1) == "scan") return scanReport(args.at(2));
+    if (args.size() == 5 && args.at(1) == "inspect-m4a") {
+        QFile file(args.at(2));
+        if (!file.open(QIODevice::ReadOnly)) return 2;
+        const LocalTrack track = readTrackFromDevice(file, file.fileName());
+        CHECK(hasMp4Initialization(file) && track.title == args.at(3) && track.artist == args.at(4));
+        CHECK(embeddedPicture(file, file.fileName()).startsWith(QByteArray::fromHex("ffd8")));
+        return failures ? 1 : 0;
+    }
     QTemporaryDir dir;
     if (!dir.isValid()) return 2;
     const QDir d(dir.path());
@@ -357,6 +427,7 @@ int main(int argc, char **argv)
     testGrouping(d);
     testTrackNumbers(d);
     testMp4(d);
+    testMalformedMedia(d);
     testOgg(d);
     testAlbumOrderAndExtensions(d);
     testDuplicateWinners();

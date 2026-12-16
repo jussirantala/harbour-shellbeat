@@ -21,6 +21,7 @@ serve your music files over SSH.
 - **Library:** artists, albums and tracks built from file tags, with search,
   filters and cover art.
 - **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus.
+- If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
 - Local and SFTP albums look for folder artwork such as `cover.jpg`, `folder.jpg` or `front.jpg` before embedded art. Rescan to retry missing covers. On portrait screens, Now playing uses the available space for larger art and keeps the playback controls near the bottom.
 - **Hide duplicates** is on by default. Matching artists and titles within three seconds of each other are represented by their best-quality copy.
 - When hiding duplicates, local copies always win over SFTP copies. Otherwise, lossless wins, then higher bitrate, then higher sample rate.

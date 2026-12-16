@@ -12,6 +12,7 @@ ApplicationWindow {
     property bool shuffle: false
     property int repeatMode: 0 // 0 off, 1 all, 2 one
     property bool playbackFailed: false
+    readonly property bool showPlaybackError: playbackFailed || playbackErrorNotice.running
     property bool sourceLoaded: false  // false after a restart until the user presses play
     property int restoredPosition: 0
     property int pendingSeek: -1
@@ -164,12 +165,14 @@ ApplicationWindow {
         saveSoon()
     }
     function clearQueue() {
+        skipFailedTrack.stop()
+        playbackErrorNotice.stop()
+        sourceLoaded = false
         player.stop()
         queueData.clear()
         queueIndex = -1
         nowPlaying = ({})
         playingTitle = ""
-        sourceLoaded = false
         restoredPosition = 0
         playbackFailed = false
         saveSoon()
@@ -188,6 +191,7 @@ ApplicationWindow {
     }
     // Shows the current queue item without touching the player (nothing is loaded or streamed yet).
     function prepareCurrent(position) {
+        skipFailedTrack.stop()
         if (!hasTrack) return
         nowPlaying = infoOf(queueData.get(queueIndex))
         playingTitle = nowPlaying.title
@@ -196,7 +200,9 @@ ApplicationWindow {
         restoredPosition = position
     }
     function startCurrent(autoPlay, seekMs) {
+        skipFailedTrack.stop()
         if (!hasTrack) return
+        sourceLoaded = false
         var item = queueData.get(queueIndex)
         if (!library.isAvailable(item.source, item.path)) {
             var skip = library.advance(queueArray(), queueIndex, 1, repeatMode, true)
@@ -214,10 +220,34 @@ ApplicationWindow {
         nowPlaying = infoOf(item)
         playingTitle = nowPlaying.title
         pendingSeek = seekMs > 0 ? seekMs : -1
-        player.source = library.urlFor(item.source, item.path)
+        var url = library.urlFor(item.source, item.path)
+        if (!url.toString()) { failPlayback(); return }
         sourceLoaded = true
+        player.source = url
+        if (playbackFailed) return
         if (autoPlay) player.play()
         else player.pause()
+    }
+    function failPlayback() {
+        if (!hasTrack || playbackFailed) return
+        sourceLoaded = false
+        restoredPosition = 0
+        pendingSeek = -1
+        playbackFailed = true
+        playbackErrorNotice.restart()
+        skipFailedTrack.restart()
+    }
+    function advanceAfterFailure() {
+        if (!hasTrack || !playbackFailed) return
+        player.stop()
+        player.source = ""
+        // Don't wrap or repeat a failed file, even with Repeat enabled.
+        var index = library.advance(queueArray(), queueIndex, 1, 0, true)
+        if (index >= 0) {
+            queueIndex = index
+            startCurrent(true, 0)
+        }
+        saveSoon()
     }
     function next() {
         var index = library.advance(queueArray(), queueIndex, 1, repeatMode, true)
@@ -270,6 +300,9 @@ ApplicationWindow {
         prepareCurrent(saved.position)
     }
 
+    // Change the source outside the backend error callback.
+    Timer { id: skipFailedTrack; interval: 0; onTriggered: app.advanceAfterFailure() }
+    Timer { id: playbackErrorNotice; interval: 3000 }
     Timer { id: saveTimer; interval: 1000; onTriggered: app.saveNow() }
     Timer { interval: 15000; repeat: true; running: app.playing; onTriggered: app.saveNow() }
     Connections {
@@ -289,8 +322,9 @@ ApplicationWindow {
 
     MediaPlayer {
         id: player
-        onError: app.playbackFailed = true
+        onError: if (app.sourceLoaded) app.failPlayback()
         onStatusChanged: {
+            if (!app.sourceLoaded) return
             if (status === MediaPlayer.EndOfMedia) {
                 app.trackEnded()
             } else if (app.pendingSeek > 0 && (status === MediaPlayer.Loaded || status === MediaPlayer.Buffered || status === MediaPlayer.Buffering)) {
