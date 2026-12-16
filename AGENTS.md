@@ -10,6 +10,8 @@ local folders and from SSH/SFTP servers. It must pass the Jolla Store (Harbour) 
   `docs: describe server setup`. Types: feat, fix, docs, test, refactor, perf, build, ci, chore.
   Mark breaking changes with `!` or a `BREAKING CHANGE:` footer.
 - Commit after every completed change, in small logical commits. Do not leave finished work uncommitted.
+- Keep `README.md` (and the `docs/` pages) up to date with every user-visible change: features,
+  supported formats, permissions, online features and current limitations.
 - Commit author email: `5900968+jussirantala@users.noreply.github.com`.
 - The pre-commit hook runs `tools/check.sh --staged`. Run `tools/install-hooks.sh` once after cloning.
   Never bypass it with `--no-verify`; fix the reported problem instead.
