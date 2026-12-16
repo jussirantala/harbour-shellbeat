@@ -9,6 +9,7 @@ class CoverProvider : public QQuickImageProvider
 {
 public:
     CoverProvider();
+    static void retryMissingCovers();
     QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override;
     // id for an album whose representative track is sourceId/path (sourceId empty for local files)
     static QString makeId(const QString &sourceId, const QString &path, const QString &artist, const QString &album);

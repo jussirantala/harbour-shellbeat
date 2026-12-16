@@ -55,8 +55,8 @@ The Scanner walks the source tree and turns files into library entries.
 - Tags are read with the bundled **TagLib**. Remote files are not downloaded
   whole: a TagLib **IOStream adapter** issues **partial SFTP reads** of the head
   and the tail of the file, which is where the tag blocks live.
-- Cover art is read from the tags and kept in a small local **cover art cache**,
-  so the UI never has to re-fetch a remote file to draw an album.
+- Cover art is fetched on demand from the track folder, falling back to embedded
+  art. Successful results are cached locally; a rescan retries missing covers.
 
 ## Library
 

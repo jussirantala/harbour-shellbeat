@@ -14,6 +14,7 @@
 #include <QMutex>
 #include <QSet>
 #include <QStandardPaths>
+#include <atomic>
 #include <memory>
 
 namespace {
@@ -23,7 +24,9 @@ constexpr qint64 maxCoverBytes = 8 * 1024 * 1024;
 QMutex remoteMutex;
 std::unique_ptr<SshClient> remoteClient;
 QString remoteClientSource;
-QSet<QString> failedKeys; // albums without artwork in this session
+QSet<QString> failedKeys;
+std::atomic<unsigned> coverRevision{0};
+unsigned failedKeysRevision = 0; // accessed only under remoteMutex
 
 struct Request {
     QString sourceId, path, artist, album;
@@ -36,7 +39,7 @@ QHash<QString, Request> requestsById;
 bool decode(const QString &id, Request *request)
 {
     QMutexLocker lock(&requestsMutex);
-    const auto it = requestsById.constFind(id);
+    const auto it = requestsById.constFind(id.section(QLatin1Char('/'), 0, 0));
     if (it == requestsById.constEnd()) return false;
     *request = it.value();
     return true;
@@ -47,7 +50,7 @@ QImage noCover(QSize *size)
 {
     QImage image(1, 1, QImage::Format_ARGB32);
     image.fill(Qt::transparent);
-    *size = image.size();
+    if (size) *size = image.size();
     return image;
 }
 
@@ -127,9 +130,9 @@ QImage remoteCover(const QString &sourceId, const QString &path)
     SshClient *client = nullptr;
     if (!remoteSession(sourceId, &client)) return {};
     QString error;
-    const QString folder = path.section(QLatin1Char('/'), 0, -2);
+    const QString folderPrefix = path.left(path.lastIndexOf(QLatin1Char('/')) + 1);
     QVector<SftpEntry> entries;
-    if (!client->listDirectory(folder.isEmpty() ? QStringLiteral("/") : folder, &entries, &error)) {
+    if (!client->listDirectory(folderPrefix.isEmpty() ? QStringLiteral(".") : folderPrefix, &entries, &error)) {
         remoteClient.reset();
         return {};
     }
@@ -137,7 +140,8 @@ QImage remoteCover(const QString &sourceId, const QString &path)
         for (const SftpEntry &entry : entries) {
             if (entry.isDir || entry.size > maxCoverBytes || entry.name.compare(wanted, Qt::CaseInsensitive) != 0) continue;
             SshClient::File file;
-            if (!client->openFile(folder + QLatin1Char('/') + entry.name, &file, &error)) continue;
+            if (!client->openFile(folderPrefix + entry.name, &file, &error)
+                || file.size() <= 0 || file.size() > maxCoverBytes) continue;
             QByteArray data(int(file.size()), Qt::Uninitialized);
             qint64 got = 0;
             while (got < data.size()) {
@@ -166,7 +170,13 @@ QString CoverProvider::makeId(const QString &sourceId, const QString &path, cons
     const QString id = QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha1).toHex());
     QMutexLocker lock(&requestsMutex);
     requestsById.insert(id, {sourceId, path, artist, album});
-    return id;
+    // A rescan must bypass Qt Quick's cached transparent placeholder as well as our miss cache.
+    return id + QLatin1Char('/') + QString::number(coverRevision.load());
+}
+
+void CoverProvider::retryMissingCovers()
+{
+    ++coverRevision;
 }
 
 QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
@@ -179,11 +189,14 @@ QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &
     const QString file = cachePath(key);
     if (QFile::exists(file)) image.load(file);
     if (image.isNull()) {
-        bool localFailed = false;
         {
             QMutexLocker lock(&remoteMutex);
-            localFailed = failedKeys.contains(key);
-            if (!localFailed) {
+            const unsigned revision = coverRevision.load();
+            if (failedKeysRevision != revision) {
+                failedKeys.clear();
+                failedKeysRevision = revision;
+            }
+            if (!failedKeys.contains(key)) {
                 if (request.sourceId.isEmpty()) localCover(request.path, &image);
                 else image = remoteCover(request.sourceId, request.path);
                 if (image.isNull()) failedKeys.insert(key);
@@ -195,6 +208,6 @@ QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &
     }
     if (requestedSize.isValid() && (requestedSize.width() < image.width() || requestedSize.height() < image.height()))
         image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    *size = image.size();
+    if (size) *size = image.size();
     return image;
 }

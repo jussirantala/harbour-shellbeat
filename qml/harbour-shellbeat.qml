@@ -275,7 +275,11 @@ ApplicationWindow {
     Timer { interval: 15000; repeat: true; running: app.playing; onTriggered: app.saveNow() }
     Connections {
         target: library
-        onScanChanged: app.tryRestore()
+        onScanChanged: {
+            app.tryRestore()
+            if (!library.scanning && app.hasTrack)
+                app.nowPlaying = app.infoOf(queueData.get(app.queueIndex))
+        }
         onNowPlayingLyricsChanged: app.showNowPlayingLyrics = library.nowPlayingLyrics
     }
     Connections {

@@ -6,12 +6,14 @@ Page {
     id: page
     readonly property var window: __silica_applicationwindow_instance
     readonly property var info: window.nowPlaying
-    readonly property real coverSize: isPortrait ? Math.min(width - 2 * Theme.horizontalPageMargin * 1.5, height * 0.4)
+    readonly property real coverSize: isPortrait ? Math.min(width - 2 * Theme.horizontalPageMargin,
+                                                            Math.max(height * 0.30, height - header.height - details.height - transport.height
+                                                                     - Theme.paddingMedium - 3 * Theme.paddingLarge))
                                                  : Math.min(height - 2 * Theme.paddingLarge, width * 0.4)
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: content.height + Theme.paddingLarge
+        contentHeight: content.height
         PullDownMenu {
             MenuItem {
                 visible: library.onlineTabs
@@ -44,7 +46,7 @@ Page {
         Item {
             id: content
             width: parent.width
-            height: page.isPortrait ? column.height : Math.max(column.height, page.coverSize + 2 * Theme.paddingLarge)
+            height: Math.max(transport.y + transport.height, artworkArea.y + artworkArea.height) + Theme.paddingLarge
 
             PageHeader {
                 id: header
@@ -78,7 +80,7 @@ Page {
                 }
             }
             Column {
-                id: column
+                id: details
                 x: page.isPortrait ? 0 : artworkArea.x + artworkArea.width + Theme.paddingLarge
                 y: page.isPortrait ? artworkArea.y + artworkArea.height + Theme.paddingLarge : Theme.paddingLarge
                 width: page.isPortrait ? parent.width : parent.width - x
@@ -104,6 +106,16 @@ Page {
                     textFormat: Text.PlainText
                     text: (info.artistLabel || "") + (info.albumLabel ? " · " + info.albumLabel : "")
                 }
+            }
+            Column {
+                id: transport
+                x: details.x
+                y: page.isPortrait ? Math.max(details.y + details.height + Theme.paddingLarge,
+                                              page.height - height - Theme.paddingLarge)
+                                   : details.y + details.height + Theme.paddingSmall
+                width: details.width
+                spacing: Theme.paddingSmall
+
                 Slider {
                     id: positionSlider
                     width: parent.width

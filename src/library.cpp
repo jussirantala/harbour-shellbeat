@@ -365,6 +365,7 @@ void Library::rescan()
         worker->deleteLater();
         loadCachedRemoteTracks();
         mergeScan();
+        CoverProvider::retryMissingCovers();
         emit scanChanged();
         emit sourcesChanged();
     });
