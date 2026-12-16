@@ -1,0 +1,23 @@
+# Code owners for harbour-shellbeat.
+# Every pull request to main needs a review from the listed owner.
+
+# Default owner for everything in the repository.
+*                       @jussirantala
+
+# Licensing and third-party notices
+/LICENSE.md             @jussirantala
+/THIRD-PARTY-NOTICES.md @jussirantala
+
+# Repository settings, CI and funding
+/.github/               @jussirantala
+
+# RPM packaging and Jolla Store metadata
+/rpm/                   @jussirantala
+/*.desktop              @jussirantala
+/icons/                 @jussirantala
+
+# Bundled third-party libraries (libssh2, TagLib)
+/3rdparty/              @jussirantala
+
+# Translations
+/translations/          @jussirantala
