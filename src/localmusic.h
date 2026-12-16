@@ -11,6 +11,10 @@ struct LocalTrack {
     QString album;
     int number = 0; // track number within the album; 0 when unknown
     int durationSeconds = 0; // 0 when unknown
+    int bitrate = 0; // bits per second
+    int sampleRate = 0; // Hz
+    bool lossless = false;
+    bool hasAudioProperties = false; // distinguishes legacy cache entries from a failed probe
     QString sourceId; // empty for local files, otherwise the id of the SFTP source
     qint64 size = 0;  // remote files only
     qint64 mtime = 0; // remote files only (seconds since epoch)
@@ -39,3 +43,6 @@ bool nameLess(const QString &a, const QString &b);
 QStringList artistNames(const LocalScan &scan);
 QStringList albumNames(const LocalScan &scan, const QString &artist);
 QVector<int> trackRows(const LocalScan &scan, const QString &artist, const QString &album);
+
+// Maps every row to its best directly matching copy, or itself.
+QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks);

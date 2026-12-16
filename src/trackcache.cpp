@@ -1,9 +1,11 @@
 #include "trackcache.h"
 
 #include <QSqlError>
+#include <QSet>
 #include <QSqlQuery>
 #include <QVariant>
 #include <atomic>
+#include <limits>
 
 TrackCache::TrackCache(const QString &databasePath)
 {
@@ -13,9 +15,22 @@ TrackCache::TrackCache(const QString &databasePath)
     db.setDatabaseName(databasePath);
     if (!db.open()) return;
     QSqlQuery query(db);
-    m_open = query.exec(QStringLiteral(
+    if (!query.exec(QStringLiteral(
         "CREATE TABLE IF NOT EXISTS tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, "
-        "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, PRIMARY KEY (source, path))"));
+        "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, bitrate INTEGER, sampleRate INTEGER, lossless INTEGER, "
+        "PRIMARY KEY (source, path))"))) return;
+    if (!db.transaction()) return;
+    if (!query.exec(QStringLiteral("PRAGMA table_info(tracks)"))) { db.rollback(); return; }
+    QSet<QString> columns;
+    while (query.next()) columns.insert(query.value(1).toString());
+    query.finish();
+    for (const QString &column : {QStringLiteral("bitrate"), QStringLiteral("sampleRate"), QStringLiteral("lossless")}) {
+        if (!columns.contains(column) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN %1 INTEGER").arg(column))) {
+            db.rollback();
+            return;
+        }
+    }
+    m_open = db.commit();
 }
 
 TrackCache::~TrackCache()
@@ -29,7 +44,7 @@ QHash<QString, LocalTrack> TrackCache::load(const QString &sourceId) const
     QHash<QString, LocalTrack> result;
     if (!m_open) return result;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
-    query.prepare(QStringLiteral("SELECT path, size, mtime, title, artist, album, number, duration FROM tracks WHERE source = ?"));
+    query.prepare(QStringLiteral("SELECT path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless FROM tracks WHERE source = ?"));
     query.addBindValue(sourceId);
     if (!query.exec()) return result;
     while (query.next()) {
@@ -43,6 +58,12 @@ QHash<QString, LocalTrack> TrackCache::load(const QString &sourceId) const
         t.album = query.value(5).toString();
         t.number = query.value(6).toInt();
         t.durationSeconds = query.value(7).toInt();
+        t.bitrate = query.value(8).toInt();
+        t.sampleRate = query.value(9).toInt();
+        t.lossless = query.value(10).toBool();
+        t.hasAudioProperties = !query.isNull(8);
+        if (!t.hasAudioProperties && t.durationSeconds > 0 && t.size > 0)
+            t.bitrate = int(qMin<double>(std::numeric_limits<int>::max(), double(t.size) * 8 / t.durationSeconds));
         result.insert(t.path, t);
     }
     return result;
@@ -54,8 +75,8 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
     if (!db.transaction()) return false;
     QSqlQuery query(db);
-    query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration) "
-                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"));
+    query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
     for (const LocalTrack &t : tracks) {
         query.addBindValue(sourceId);
         query.addBindValue(t.path);
@@ -66,6 +87,9 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
         query.addBindValue(t.album);
         query.addBindValue(t.number);
         query.addBindValue(t.durationSeconds);
+        query.addBindValue(t.hasAudioProperties ? QVariant(t.bitrate) : QVariant());
+        query.addBindValue(t.sampleRate);
+        query.addBindValue(t.lossless);
         if (!query.exec()) { db.rollback(); return false; }
     }
     return db.commit();

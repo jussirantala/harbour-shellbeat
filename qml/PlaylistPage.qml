@@ -14,19 +14,22 @@ Page {
     Connections {
         target: library
         onPlaylistsChanged: page.refresh++
+        onScanChanged: page.refresh++
     }
     RemorsePopup { id: remorse }
 
     function playable() { return window.playlistItems(playlistId, false) }
 
     SilicaListView {
-        id: list
+        id: listView
+        property int reorderTarget: -1
+        property int reorderFrom: -1
         anchors.fill: parent
         anchors.bottomMargin: miniPlayer.height
         clip: true
         model: page.entries
         header: Column {
-            width: list.width
+            width: listView.width
             PageHeader {
                 title: page.name
                 description: qsTr("%n track(s)", "", page.entries.length)
@@ -83,10 +86,10 @@ Page {
         delegate: ListItem {
             id: item
             readonly property bool current: window.isCurrent(modelData.source, modelData.path)
-            width: list.width
+            width: listView.width
             contentHeight: Theme.itemSizeMedium
-            enabled: modelData.available
             onClicked: {
+                if (!modelData.available) return
                 var items = page.playable()
                 var start = 0
                 for (var i = 0; i < items.length; ++i) {
@@ -108,7 +111,10 @@ Page {
                     }
                     MenuItem {
                         text: qsTr("Remove")
-                        onClicked: item.remorseAction(qsTr("Removing"), function() { library.removeFromPlaylist(page.playlistId, index) })
+                        onClicked: {
+                            var row = index
+                            item.remorseAction(qsTr("Removing"), function() { library.removeFromPlaylist(page.playlistId, row) })
+                        }
                     }
                 }
             }
@@ -127,10 +133,26 @@ Page {
                 visible: !item.current
                 text: index + 1
             }
+            Rectangle {
+                width: parent.width
+                height: Theme.paddingSmall
+                color: Theme.highlightColor
+                visible: list.reorderTarget === index
+            }
+            ReorderHandle {
+                id: handle
+                rowIndex: index
+                list: listView
+                onTargetChanged: {
+                    listView.reorderTarget = to
+                    listView.reorderFrom = to < 0 ? -1 : rowIndex
+                }
+                onDropped: library.movePlaylistEntry(page.playlistId, from, to)
+            }
             Column {
                 anchors {
                     left: numberLabel.right
-                    right: parent.right
+                    right: handle.visible ? handle.left : parent.right
                     rightMargin: Theme.horizontalPageMargin
                     verticalCenter: parent.verticalCenter
                 }

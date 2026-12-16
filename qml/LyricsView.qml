@@ -48,8 +48,10 @@ SilicaListView {
     }
     Connections {
         target: library
+        onOnlineChanged: list.reload()
         onLyricsReady: {
-            if (list.requested && list.window.isCurrent(source, path)) {
+            if (list.requested && list.window.isCurrent(source, path) &&
+                    (result.origin !== "online" || library.onlineLyrics)) {
                 list.result = result
                 list.loading = false
                 list.positionViewAtBeginning()

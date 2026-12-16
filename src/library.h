@@ -84,6 +84,8 @@ class Library : public QObject
     Q_OBJECT
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanChanged)
     Q_PROPERTY(bool testing READ testing NOTIFY testChanged)
+    Q_PROPERTY(bool hideDuplicates READ hideDuplicates WRITE setHideDuplicates NOTIFY scanChanged)
+    Q_PROPERTY(int duplicatesHidden READ duplicatesHidden NOTIFY scanChanged)
     Q_PROPERTY(int trackCount READ trackCount NOTIFY scanChanged)
     Q_PROPERTY(int sourceCount READ sourceCount NOTIFY sourcesChanged)
     Q_PROPERTY(int unavailableFolders READ unavailableFolders NOTIFY scanChanged)
@@ -101,6 +103,9 @@ public:
     bool scanning() const { return m_worker != nullptr; }
     bool testing() const { return m_test != nullptr; }
     int trackCount() const { return m_scan.tracks.size(); }
+    int duplicatesHidden() const { return m_localScan.tracks.size() + m_remoteTracks.size() - trackCount(); }
+    bool hideDuplicates() const;
+    void setHideDuplicates(bool hide);
     int sourceCount() const { return m_folders.size() + m_sources.size(); }
     int unavailableFolders() const { return m_scan.unavailableFolders; }
     int qualityMode() const;

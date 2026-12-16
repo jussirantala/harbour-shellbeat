@@ -44,9 +44,11 @@ int main(int argc, char **argv)
     {
         AppSettings s;
         s.setValue("qualityMode", 1);
+        s.setValue("nowPlayingLyrics", true);
     }
     CHECK(QFileInfo::exists(expected));
     CHECK(AppSettings().value("qualityMode").toInt() == 1);
+    CHECK(AppSettings().value("nowPlayingLyrics", false).toBool());
 
     SftpSource source;
     source.id = SourceStore::newId();

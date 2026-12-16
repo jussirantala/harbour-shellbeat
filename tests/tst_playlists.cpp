@@ -62,7 +62,8 @@ void testPlaylists(const QString &dbPath)
     CHECK(store.move(a, 0, 2));
     CHECK(paths(store.entries(a)) == (QStringList{"/srv/2.flac", "/m/3.mp3", "/m/1.mp3", "/m/1.mp3"}));
     CHECK(store.move(a, 3, 0));
-    CHECK(paths(store.entries(a)).first() == "/m/1.mp3");
+    CHECK(paths(store.entries(a)) == (QStringList{"/m/1.mp3", "/srv/2.flac", "/m/3.mp3", "/m/1.mp3"}));
+    CHECK(store.entries(a).at(1).ref.sourceId == "src-1");
     CHECK(!store.move(a, 0, 9) && !store.move(a, -1, 0));
     CHECK(store.move(a, 1, 1));
 

@@ -1,6 +1,6 @@
 Name:       harbour-shellbeat
 Version:    0.3.0
-Release:    3
+Release:    4
 Summary:    Music library and player for local folders and SFTP servers
 License:    PolyForm-Noncommercial-1.0.0
 URL:        https://github.com/jussirantala/harbour-shellbeat
@@ -15,7 +15,7 @@ BuildRequires: pkgconfig(openssl)
 BuildRequires: pkgconfig(zlib)
 
 %description
-Browse music from local folders and SFTP servers (MP3, FLAC, M4A, AAC, Ogg, Opus) by artist and album and play tracks in a native Sailfish UI. libssh2 is linked statically.
+Browse music from local folders and SFTP servers (MP3, FLAC, M4A, AAC, Ogg, Opus, WAV) by artist and album and play tracks in a native Sailfish UI. libssh2 is linked statically.
 
 %prep
 %setup -q

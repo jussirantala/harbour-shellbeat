@@ -338,6 +338,10 @@
         <source>Pull down and open Sources</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n duplicate(s) hidden</source>
+        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform></translation>
+    </message>
 </context>
 <context>
     <name>LocalFolderPage</name>
@@ -561,6 +565,10 @@
         <source>Shows “Find guitar or bass tabs” on Now playing. It opens Songsterr in the browser with the artist and title.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Hide duplicates</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PlayerPage</name>
@@ -612,6 +620,14 @@
     <message>
         <location line="+0"/>
         <source>Repeat one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show cover</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show lyrics</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

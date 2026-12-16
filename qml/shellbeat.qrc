@@ -18,6 +18,7 @@
         <file>PlaybackPreferences.qml</file>
         <file>PlayerPage.qml</file>
         <file>QueuePage.qml</file>
+        <file>ReorderHandle.qml</file>
         <file>SftpSourcePage.qml</file>
         <file>SourcesPage.qml</file>
         <file>TracksPage.qml</file>

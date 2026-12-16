@@ -5,6 +5,9 @@
 #include <QIODevice>
 #include <QFileInfo>
 #include <QSet>
+#include <QHash>
+#include <QRegularExpression>
+#include <tuple>
 #include <QtEndian>
 #include <algorithm>
 #include <climits>
@@ -73,6 +76,36 @@ QString id3Text(const QByteArray &frame)
     }
 }
 
+void readMp3Properties(QIODevice &file, qint64 offset, LocalTrack &track)
+{
+    if (!file.seek(offset)) return;
+    const QByteArray data = file.read(4096);
+    for (int i = 0; i + 4 <= data.size(); ++i) {
+        const quint32 h = be32(data.constData() + i);
+        const int version = (h >> 19) & 3, layer = (h >> 17) & 3;
+        const int rate = (h >> 12) & 15, sample = (h >> 10) & 3;
+        if ((h >> 21) != 0x7ff || version == 1 || layer != 1 || rate == 0 || rate == 15 || sample == 3) continue;
+        static const int mpeg1[] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320};
+        static const int mpeg2[] = {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160};
+        static const int rates[] = {44100, 48000, 32000};
+        track.sampleRate = rates[sample] / (version == 3 ? 1 : version == 2 ? 2 : 4);
+        track.bitrate = (version == 3 ? mpeg1[rate] : mpeg2[rate]) * 1000;
+        const bool mono = ((h >> 6) & 3) == 3;
+        const int xing = i + 4 + ((h & 0x10000) ? 0 : 2) + (version == 3 ? (mono ? 17 : 32) : (mono ? 9 : 17));
+        double seconds = double(file.size() - offset - i) * 8 / track.bitrate;
+        if (xing + 12 <= data.size() && (data.mid(xing, 4) == "Xing" || data.mid(xing, 4) == "Info") &&
+                (be32(data.constData() + xing + 4) & 1)) {
+            const quint32 frames = be32(data.constData() + xing + 8);
+            if (frames > 0) {
+                seconds = double(frames) * (version == 3 ? 1152 : 576) / track.sampleRate;
+                track.bitrate = 0; // use file size and the frame-count duration for VBR
+            }
+        }
+        if (seconds > 0 && seconds < 1e6) track.durationSeconds = int(seconds + 0.5);
+        return;
+    }
+}
+
 void readMp3(QIODevice &file, LocalTrack &track)
 {
     const QByteArray header = file.read(10);
@@ -102,6 +135,10 @@ void readMp3(QIODevice &file, LocalTrack &track)
                 pos += length;
             }
         }
+    }
+    if (QFileInfo(track.path).suffix().compare(QStringLiteral("mp3"), Qt::CaseInsensitive) == 0) {
+        const int tagSize = header.size() == 10 && header.startsWith("ID3") ? syncSafe(header.constData() + 6) : -1;
+        readMp3Properties(file, tagSize < 0 ? 0 : 10 + tagSize, track);
     }
     if (file.size() < 128 || !file.seek(file.size() - 128)) return;
     const QByteArray footer = file.read(128);
@@ -146,6 +183,7 @@ void readVorbisComments(const QByteArray &block, LocalTrack &track)
 void readFlac(QIODevice &file, LocalTrack &track)
 {
     if (file.read(4) != "fLaC") return;
+    track.lossless = true;
     while (true) {
         const QByteArray header = file.read(4);
         if (header.size() != 4) return;
@@ -157,7 +195,20 @@ void readFlac(QIODevice &file, LocalTrack &track)
             readVorbisComments(file.read(length), track);
             return;
         }
-        if ((packed & 0x80000000) || !file.seek(file.pos() + length)) return;
+        const qint64 end = file.pos() + length;
+        if (type == 0 && length == 34) {
+            const QByteArray block = file.read(34);
+            if (block.size() == 34) {
+                const quint64 packedInfo = qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(block.constData() + 10));
+                track.sampleRate = packedInfo >> 44;
+                const quint64 samples = packedInfo & ((quint64(1) << 36) - 1);
+                if (track.sampleRate) {
+                    const quint64 seconds = (samples + track.sampleRate / 2) / track.sampleRate;
+                    if (seconds < 1000000) track.durationSeconds = int(seconds);
+                }
+            }
+        }
+        if ((packed & 0x80000000) || !file.seek(end)) return;
     }
 }
 
@@ -179,9 +230,22 @@ void readOgg(QIODevice &file, LocalTrack &track)
             packet += part;
             if (packet.size() > maxTagBytes) return;
             if (lacing == 255) continue;
-            if (++completed == 2) {
+            if (++completed == 1) {
+                if (packet.startsWith("OpusHead")) track.sampleRate = 48000;
+                else if (packet.size() >= 16 && packet.startsWith("\x01vorbis")) track.sampleRate = le32(packet.constData() + 12);
+            }
+            if (completed == 2) {
                 if (packet.startsWith("OpusTags")) readVorbisComments(packet.mid(8), track);
                 else if (packet.startsWith("\x03vorbis")) readVorbisComments(packet.mid(7), track);
+                const qint64 tailSize = qMin<qint64>(file.size(), 65536);
+                if (!track.sampleRate || !file.seek(file.size() - tailSize)) return;
+                const QByteArray tail = file.read(tailSize);
+                for (int at = tail.lastIndexOf("OggS"); at >= 0; at = at ? tail.lastIndexOf("OggS", at - 1) : -1) {
+                    if (tail.size() - at < 27 || tail[at + 4] != 0 || !(tail[at + 5] & 4)) continue;
+                    const quint64 granule = qFromLittleEndian<quint64>(reinterpret_cast<const uchar *>(tail.constData() + at + 6));
+                    const quint64 seconds = granule / track.sampleRate;
+                    if (seconds < 1000000) { track.durationSeconds = int(seconds); break; }
+                }
                 return;
             }
             packet.clear();
@@ -240,8 +304,24 @@ void readMp4Boxes(QIODevice &file, qint64 pos, qint64 end, int depth, LocalTrack
     for (; nextMp4Box(file, pos, end, box); pos += box.size) {
         const qint64 inner = box.start + box.headerSize;
         if (depth == 0 && box.type != "moov") continue;
-        if (box.type == "moov" || box.type == "udta") {
-            if (depth < 3) readMp4Boxes(file, inner, box.start + box.size, depth + 1, track);
+        if (box.type == "moov" || box.type == "udta" || box.type == "trak" || box.type == "mdia" ||
+                box.type == "minf" || box.type == "stbl") {
+            if (depth < 6) readMp4Boxes(file, inner, box.start + box.size, depth + 1, track);
+        } else if (box.type == "mvhd" && box.size - box.headerSize >= 20) {
+            const QByteArray data = file.read(qMin<qint64>(32, box.size - box.headerSize));
+            if (data.size() >= 20 && (data[0] == 0 || (data[0] == 1 && data.size() >= 32))) {
+                const bool wide = data[0] == 1;
+                const quint32 scale = be32(data.constData() + (wide ? 20 : 12));
+                const quint64 duration = wide ? qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(data.constData() + 24))
+                                              : be32(data.constData() + 16);
+                if (scale && duration / scale < 1000000) track.durationSeconds = int(double(duration) / scale + 0.5);
+            }
+        } else if (box.type == "stsd" && box.size - box.headerSize >= 44 && file.seek(inner + 8)) {
+            const QByteArray entry = file.read(36);
+            if (entry.size() == 36 && (entry.mid(4, 4) == "alac" || entry.mid(4, 4) == "mp4a")) {
+                track.lossless = entry.mid(4, 4) == "alac";
+                track.sampleRate = be32(entry.constData() + 32) >> 16;
+            }
         } else if (box.type == "meta") {
             if (depth < 3) readMp4Boxes(file, inner + 4, box.start + box.size, depth + 1, track); // full box
         } else if (box.type == "ilst") {
@@ -257,12 +337,37 @@ void readMp4(QIODevice &file, LocalTrack &track)
 {
     readMp4Boxes(file, 0, file.size(), 0, track);
 }
+void readWav(QIODevice &file, LocalTrack &track)
+{
+    const QByteArray header = file.read(12);
+    if (header.size() != 12 || !header.startsWith("RIFF") || header.mid(8) != "WAVE") return;
+    int bytesPerSecond = 0;
+    for (int chunk = 0; chunk < 64; ++chunk) {
+        const QByteArray info = file.read(8);
+        if (info.size() != 8) break;
+        const quint32 length = le32(info.constData() + 4);
+        const qint64 end = file.pos() + length + (length & 1);
+        if (length > file.size() - file.pos()) break;
+        if (info.startsWith("fmt ") && length >= 16) {
+            const QByteArray fmt = file.read(16);
+            if (fmt.size() != 16) break;
+            track.lossless = (uchar(fmt[0]) == 1 || uchar(fmt[0]) == 3 || uchar(fmt[0]) == 0xfe);
+            track.sampleRate = le32(fmt.constData() + 4);
+            bytesPerSecond = le32(fmt.constData() + 8);
+        } else if (info.startsWith("data") && bytesPerSecond > 0) {
+            track.durationSeconds = int(double(length) / bytesPerSecond + 0.5);
+            break;
+        }
+        if (!file.seek(end)) break;
+    }
+}
+
 }
 
 namespace {
 bool isMusicSuffix(const QString &suffix)
 {
-    return suffix == "mp3" || suffix == "flac" || suffix == "m4a" || suffix == "aac" || suffix == "ogg" || suffix == "opus";
+    return suffix == "mp3" || suffix == "flac" || suffix == "m4a" || suffix == "aac" || suffix == "ogg" || suffix == "opus" || suffix == "wav" || suffix == "alac";
 }
 
 QStringList sortedNames(const QSet<QString> &names)
@@ -281,8 +386,12 @@ LocalTrack readTrackFromDevice(QIODevice &device, const QString &path)
     track.path = path;
     if (suffix == "flac") readFlac(device, track);
     else if (suffix == "mp3" || suffix == "aac") readMp3(device, track);
-    else if (suffix == "m4a") readMp4(device, track);
+    else if (suffix == "m4a" || suffix == "alac") readMp4(device, track);
+    else if (suffix == "wav") readWav(device, track);
     else if (suffix == "ogg" || suffix == "opus") readOgg(device, track);
+    track.hasAudioProperties = true;
+    if (track.bitrate <= 0 && track.durationSeconds > 0 && device.size() > 0)
+        track.bitrate = int(qMin<double>(INT_MAX, double(device.size()) * 8 / track.durationSeconds));
     if (track.title.isEmpty()) track.title = info.completeBaseName();
     return track;
 }
@@ -365,4 +474,52 @@ LocalScan scanLocalMusic(const QStringList &folders)
         }
     }
     return scan;
+}
+
+namespace {
+QString duplicateText(QString text)
+{
+    static const QRegularExpression bracketed(QStringLiteral(R"(\(\s*feat\..*?\)|\[\s*feat\..*?\])"));
+    static const QRegularExpression trailing(QStringLiteral(R"(\bfeat\..*$)"));
+    text = text.toCaseFolded().normalized(QString::NormalizationForm_C);
+    text.remove(bracketed).remove(trailing);
+    QString key;
+    for (QChar ch : text) {
+        if (!ch.isSpace() && !ch.isPunct()) key.append(ch);
+    }
+    return key;
+}
+}
+
+QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
+{
+    QVector<int> order, winners;
+    for (int i = 0; i < tracks.size(); ++i) order.append(i);
+    winners = order;
+    const auto rank = [&](int row) {
+        const LocalTrack &t = tracks.at(row);
+        return std::make_tuple(t.lossless, t.bitrate, t.sampleRate, t.sourceId.isEmpty());
+    };
+    std::sort(order.begin(), order.end(), [&](int a, int b) {
+        if (rank(a) != rank(b)) return rank(a) > rank(b);
+        return std::tie(tracks.at(a).sourceId, tracks.at(a).path) < std::tie(tracks.at(b).sourceId, tracks.at(b).path);
+    });
+    // Only compare against visible representatives: duration tolerance is not transitive.
+    QHash<QPair<QString, QString>, QHash<int, int>> visible;
+    QVector<int> priority(order.size());
+    for (int i = 0; i < order.size(); ++i) {
+        const int row = order.at(i);
+        priority[row] = i;
+        const LocalTrack &track = tracks.at(row);
+        const QString title = duplicateText(track.title);
+        const int duration = track.durationSeconds;
+        if (title.isEmpty() || duration <= 0 || duration > INT_MAX - 3) continue;
+        auto &byDuration = visible[qMakePair(duplicateText(track.artist), title)];
+        for (int delta = -3; delta <= 3; ++delta) {
+            const int candidate = byDuration.value(duration + delta, -1);
+            if (candidate >= 0 && priority.at(candidate) < priority.at(winners.at(row))) winners[row] = candidate;
+        }
+        if (winners.at(row) == row) byDuration.insert(duration, row);
+    }
+    return winners;
 }

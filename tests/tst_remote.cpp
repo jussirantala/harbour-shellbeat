@@ -8,6 +8,9 @@
 
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QTemporaryDir>
 #include <cstdio>
 
 namespace {
@@ -31,6 +34,8 @@ void testProbeParsing()
     CHECK(t.title == "Example Song" && t.artist == "Example Artist" && t.album == "Example Album");
     CHECK(t.number == 3);
     CHECK(t.durationSeconds == 213);
+    CHECK(parseProbeLine(R"({"streams":[{"codec_name":"alac","sample_rate":"48000"}],"format":{"filename":"/m/track.m4a","bit_rate":"784000"}})", &t));
+    CHECK(t.bitrate == 784000 && t.sampleRate == 48000 && t.lossless && t.hasAudioProperties);
 
     LocalTrack u;
     CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/no tags.flac\"}}", &u));
@@ -115,6 +120,7 @@ void testCache()
     CHECK(cache.isOpen());
     LocalTrack a;
     a.path = "/m/a.mp3"; a.title = "A"; a.artist = "X"; a.album = "Y"; a.number = 2; a.size = 10; a.mtime = 20; a.durationSeconds = 33;
+    a.bitrate = 160000; a.sampleRate = 44100; a.hasAudioProperties = true;
     LocalTrack b = a;
     b.path = "/m/b.mp3"; b.title = "B";
     CHECK(cache.store("s1", {a, b}));
@@ -123,6 +129,7 @@ void testCache()
     CHECK(loaded.size() == 2);
     CHECK(loaded.value("/m/a.mp3").title == "A" && loaded.value("/m/a.mp3").size == 10 && loaded.value("/m/a.mp3").mtime == 20);
     CHECK(loaded.value("/m/a.mp3").number == 2 && loaded.value("/m/a.mp3").durationSeconds == 33);
+    CHECK(loaded.value(a.path).bitrate == 160000 && loaded.value(a.path).sampleRate == 44100 && loaded.value(a.path).hasAudioProperties);
     a.title = "A2";
     CHECK(cache.store("s1", {a}));
     CHECK(cache.load("s1").value("/m/a.mp3").title == "A2" && cache.load("s1").size() == 2);
@@ -130,6 +137,26 @@ void testCache()
     CHECK(cache.load("s1").size() == 1);
     CHECK(cache.removeSource("s1"));
     CHECK(cache.load("s1").isEmpty() && cache.load("s2").size() == 1);
+}
+
+void testCacheMigration()
+{
+    QTemporaryDir directory;
+    const QString path = directory.path() + "/legacy.sqlite";
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "legacy-test");
+        db.setDatabaseName(path);
+        CHECK(db.open());
+        QSqlQuery query(db);
+        CHECK(query.exec("CREATE TABLE tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, "
+                         "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, PRIMARY KEY (source, path))"));
+        CHECK(query.exec("INSERT INTO tracks VALUES ('s1', '/t.mp3', 400000, 10, 'Title', 'Artist', 'Album', 1, 20)"));
+    }
+    QSqlDatabase::removeDatabase("legacy-test");
+    TrackCache cache(path);
+    CHECK(cache.isOpen());
+    const LocalTrack t = cache.load("s1").value("/t.mp3");
+    CHECK(t.title == "Title" && t.bitrate == 160000 && !t.hasAudioProperties);
 }
 
 void testTagsFromGenericDevice()
@@ -165,6 +192,7 @@ int main(int argc, char **argv)
     testRanges();
     testStreamPath();
     testCache();
+    testCacheMigration();
     testTagsFromGenericDevice();
     std::puts(failures ? "FAILED" : "all tests passed");
     return failures ? 1 : 0;

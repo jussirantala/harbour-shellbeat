@@ -46,6 +46,12 @@ Page {
                     MenuItem { text: qsTr("Lyrics"); onClicked: library.nowPlayingLyrics = true }
                 }
             }
+            TextSwitch {
+                text: qsTr("Hide duplicates")
+                checked: library.hideDuplicates
+                automaticCheck: false
+                onClicked: library.hideDuplicates = !library.hideDuplicates
+            }
             SectionHeader { text: qsTr("Online features") }
             Label {
                 x: Theme.horizontalPageMargin

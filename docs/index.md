@@ -22,7 +22,9 @@ serve your music files over SSH.
   filters and cover art.
 - **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus.
 - Local and SFTP albums look for folder artwork such as `cover.jpg`, `folder.jpg` or `front.jpg` before embedded art. Rescan to retry missing covers. On portrait screens, Now playing uses the available space for larger art and keeps the playback controls near the bottom.
-- In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. Tap the cover or lyrics to switch for the current app session without changing the saved setting.
+- **Hide duplicates** is on by default. Matching artists and titles within three seconds of each other are represented by their best-quality copy.
+- Reorder queue and playlist entries using the drag handle or the row context menu.
+- In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. When lyrics are available, tap the artwork, lyrics or toggle button to switch and save the preference.
 - **Lock screen and media key controls** (MPRIS).
 - Built for the **Jolla Store**: sandboxed and following the Harbour rules.
 - Bundled **libssh2** and **TagLib**.

@@ -66,17 +66,17 @@ Page {
                     label: info.albumLabel || info.title || ""
                     MouseArea {
                         anchors.fill: parent
-                        enabled: window.hasTrack
-                        onClicked: window.showNowPlayingLyrics = !window.showNowPlayingLyrics
+                        enabled: !!lyrics.result.found
+                        onClicked: library.nowPlayingLyrics = true
                     }
                 }
                 LyricsView {
                     id: lyrics
                     anchors.fill: parent
-                    requested: window.showNowPlayingLyrics
-                    visible: requested && !!result.found
+                    requested: page.status === PageStatus.Active
+                    visible: library.nowPlayingLyrics && !!result.found
                     tapEnabled: true
-                    onTapped: window.showNowPlayingLyrics = false
+                    onTapped: library.nowPlayingLyrics = false
                 }
             }
             Column {
@@ -86,6 +86,13 @@ Page {
                 width: page.isPortrait ? parent.width : parent.width - x
                 spacing: Theme.paddingSmall
 
+                Button {
+                    visible: !!lyrics.result.found
+                    height: visible ? implicitHeight : 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: library.nowPlayingLyrics ? qsTr("Show cover") : qsTr("Show lyrics")
+                    onClicked: library.nowPlayingLyrics = !library.nowPlayingLyrics
+                }
                 Label {
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * x

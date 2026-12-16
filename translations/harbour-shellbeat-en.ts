@@ -35,6 +35,13 @@
 <context>
     <name>LibraryPage</name>
     <message numerus="yes">
+        <source>%n duplicate(s) hidden</source>
+        <translation>
+            <numerusform>%n duplicate hidden</numerusform>
+            <numerusform>%n duplicates hidden</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <location filename="../qml/LibraryPage.qml" line="+23"/>
         <location line="+31"/>
         <source>%n album(s)</source>

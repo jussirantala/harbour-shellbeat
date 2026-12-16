@@ -294,12 +294,35 @@ void testAlbumOrderAndExtensions(const QDir &d)
     write(lib, "e.aac", QByteArray(200, 0x42));
     write(lib, "f.wav", QByteArray(200, 0x42));
     const LocalScan scan = scanLocalMusic({lib.path()});
-    CHECK(scan.tracks.size() == 5);
+    CHECK(scan.tracks.size() == 6);
     const QVector<int> rows = trackRows(scan, "", "LP");
     QStringList titles;
     for (int row : rows) titles << scan.tracks.at(row).title;
     CHECK((titles == QStringList{"Zulu", "Yankee", "Alpha", "Mike"}));
-    CHECK(trackRows(scan, "", "").size() == 1);
+    CHECK(trackRows(scan, "", "").size() == 2);
+}
+
+void testDuplicateWinners()
+{
+    LocalTrack a;
+    a.path = "/a.mp3"; a.artist = "THE Artist (feat. Guest)"; a.title = "A-Song!";
+    a.durationSeconds = 120; a.bitrate = 320000; a.sampleRate = 48000;
+    LocalTrack b = a;
+    b.path = "/b.flac"; b.artist = "The  Artist"; b.title = "a song feat. Somebody"; b.album = "Other album";
+    b.durationSeconds = 123; b.lossless = true; b.bitrate = 200000; b.sampleRate = 44100; b.sourceId = "remote";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{1, 1}));
+    b.durationSeconds = 124;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.durationSeconds = 0;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.durationSeconds = 120; b.lossless = false;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+    b.bitrate = a.bitrate; b.sampleRate = 96000;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{1, 1}));
+    b.sampleRate = a.sampleRate;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+    b.artist = "Different artist";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
 }
 
 int scanReport(const QString &dir)
@@ -333,6 +356,7 @@ int main(int argc, char **argv)
     testMp4(d);
     testOgg(d);
     testAlbumOrderAndExtensions(d);
+    testDuplicateWinners();
     std::puts(failures ? "FAILED" : "all tests passed");
     return failures ? 1 : 0;
 }

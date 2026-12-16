@@ -9,7 +9,9 @@ Page {
     RemorsePopup { id: clearRemorse }
 
     SilicaListView {
-        id: list
+        id: listView
+        property int reorderTarget: -1
+        property int reorderFrom: -1
         anchors.fill: parent
         anchors.bottomMargin: miniPlayer.height
         clip: true
@@ -45,7 +47,7 @@ Page {
             id: item
             readonly property bool current: index === window.queueIndex
             readonly property bool available: library.isAvailable(model.source, model.path)
-            width: list.width
+            width: listView.width
             contentHeight: Theme.itemSizeMedium
             onClicked: { window.jumpTo(index); pageStack.pop() }
             menu: Component {
@@ -67,7 +69,10 @@ Page {
                     }
                     MenuItem {
                         text: qsTr("Remove")
-                        onClicked: item.remorseAction(qsTr("Removing"), function() { window.removeAt(index) })
+                        onClicked: {
+                            var row = index
+                            item.remorseAction(qsTr("Removing"), function() { window.removeAt(row) })
+                        }
                     }
                 }
             }
@@ -87,10 +92,26 @@ Page {
                 visible: item.current
                 running: window.playing
             }
+            Rectangle {
+                width: parent.width
+                height: Theme.paddingSmall
+                color: Theme.highlightColor
+                visible: list.reorderTarget === index
+            }
+            ReorderHandle {
+                id: handle
+                rowIndex: index
+                list: listView
+                onTargetChanged: {
+                    listView.reorderTarget = to
+                    listView.reorderFrom = to < 0 ? -1 : rowIndex
+                }
+                onDropped: window.moveItem(from, to)
+            }
             Column {
                 anchors {
                     left: numberLabel.right
-                    right: parent.right
+                    right: handle.visible ? handle.left : parent.right
                     rightMargin: Theme.horizontalPageMargin
                     verticalCenter: parent.verticalCenter
                 }

@@ -108,6 +108,15 @@ Page {
                     running: library.scanning
                 }
             }
+            Label {
+                visible: library.hideDuplicates
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                horizontalAlignment: Text.AlignRight
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: qsTr("%n duplicate(s) hidden", "", library.duplicatesHidden)
+            }
             SearchField {
                 visible: page.tab !== 2
                 width: parent.width

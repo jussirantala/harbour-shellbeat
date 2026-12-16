@@ -140,7 +140,7 @@ void Library::requestLyrics(const QString &source, const QString &path)
     auto answer = [this, source, path](const QVariantMap &map) { emit lyricsReady(source, path, map); };
     if (row < 0) { answer(QVariantMap{{QStringLiteral("found"), false}}); return; }
     const LocalTrack &t = m_scan.tracks.at(row);
-    auto *thread = new LyricsThread({source, path, t.title, t.artist}, t.album, t.durationSeconds, onlineLyrics());
+    auto *thread = new LyricsThread({t.sourceId, t.path, t.title, t.artist}, t.album, t.durationSeconds, onlineLyrics());
     m_lyricsThreads.append(thread);
     connect(thread, &QThread::finished, this, [this, thread, answer] {
         QVariantList lines;
@@ -231,13 +231,20 @@ void Library::loadCachedRemoteTracks()
 
 void Library::mergeScan()
 {
-    const int unavailable = m_localScan.unavailableFolders;
-    m_scan.tracks = m_localScan.tracks + m_remoteTracks;
-    m_scan.unavailableFolders = unavailable;
+    const QVector<LocalTrack> all = m_localScan.tracks + m_remoteTracks;
+    const QVector<int> winners = hideDuplicates() ? duplicateWinners(all) : QVector<int>();
+    m_scan.unavailableFolders = m_localScan.unavailableFolders;
+    m_scan.tracks.clear();
     m_rowByRef.clear();
-    for (int i = 0; i < m_scan.tracks.size(); ++i) {
-        const LocalTrack &t = m_scan.tracks.at(i);
-        m_rowByRef.insert(t.sourceId + QLatin1Char('\x1f') + t.path, i);
+    QVector<int> visibleRows(all.size(), -1);
+    for (int i = 0; i < all.size(); ++i) {
+        if (!winners.isEmpty() && winners.at(i) != i) continue;
+        visibleRows[i] = m_scan.tracks.size();
+        m_scan.tracks.append(all.at(i));
+    }
+    for (int i = 0; i < all.size(); ++i) {
+        const LocalTrack &t = all.at(i);
+        m_rowByRef.insert(t.sourceId + QLatin1Char('\x1f') + t.path, visibleRows.at(winners.value(i, i)));
     }
 }
 
@@ -689,7 +696,9 @@ bool Library::removeFromPlaylist(double id, int position)
 bool Library::movePlaylistEntry(double id, int from, int to)
 {
     PlaylistStore *store = playlistStore();
-    return store && store->move(qint64(id), from, to);
+    const bool ok = store && store->move(qint64(id), from, to);
+    if (ok) emit playlistsChanged();
+    return ok;
 }
 
 QString Library::exportDirectory() const
@@ -934,6 +943,19 @@ void Library::setQualityPreset(int preset)
     if (preset < 0 || preset > 2 || preset == qualityPreset()) return;
     m_settings.setValue(QStringLiteral("qualityPreset"), preset);
     emit qualityChanged();
+}
+
+bool Library::hideDuplicates() const
+{
+    return m_settings.value(QStringLiteral("hideDuplicates"), true).toBool();
+}
+
+void Library::setHideDuplicates(bool hide)
+{
+    if (hide == hideDuplicates()) return;
+    m_settings.setValue(QStringLiteral("hideDuplicates"), hide);
+    mergeScan();
+    emit scanChanged();
 }
 
 bool Library::nowPlayingLyrics() const

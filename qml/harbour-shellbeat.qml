@@ -16,7 +16,6 @@ ApplicationWindow {
     property int restoredPosition: 0
     property int pendingSeek: -1
     property bool restored: false
-    property bool showNowPlayingLyrics: library.nowPlayingLyrics
     readonly property var queueModel: queueData
     readonly property int queueCount: queueData.count
     readonly property bool hasTrack: queueIndex >= 0 && queueIndex < queueData.count
@@ -280,7 +279,6 @@ ApplicationWindow {
             if (!library.scanning && app.hasTrack)
                 app.nowPlaying = app.infoOf(queueData.get(app.queueIndex))
         }
-        onNowPlayingLyricsChanged: app.showNowPlayingLyrics = library.nowPlayingLyrics
     }
     Connections {
         target: Qt.application
