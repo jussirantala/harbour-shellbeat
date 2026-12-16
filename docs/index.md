@@ -23,7 +23,7 @@ serve your music files over SSH.
 - **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus.
 - If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
 - Local and SFTP albums look for folder artwork such as `cover.jpg`, `folder.jpg` or `front.jpg` before embedded art. Rescan to retry missing covers. On portrait screens, Now playing uses the available space for larger art and keeps the playback controls near the bottom.
-- **Data saver:** your server converts SFTP tracks to Ogg Opus (64, 96 or 128 kbps) with ffmpeg; Shellbeat asks before ever playing the original quality when the server cannot. Local tracks are never converted. See [Server setup](server-setup/).
+- **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps, made on the fly with ffmpeg; your files are only read); Shellbeat asks before ever playing the original quality when the server cannot. Local tracks are never affected. See [Server setup](server-setup/).
 - **Hide duplicates** is on by default. Matching artists and titles within three seconds of each other are represented by their best-quality copy.
 - When hiding duplicates, local copies always win over SFTP copies. Otherwise, lossless wins, then higher bitrate, then higher sample rate.
 - Reorder queue and playlist entries using the drag handle or the row context menu.

@@ -20,14 +20,15 @@ falls back to SFTP. If you cannot install packages, put an `ffprobe` binary in
 `~/.local/bin` or `~/bin` of the login user: Shellbeat adds both directories to
 `PATH` before looking for it, because non-interactive SSH sessions often do not.
 
-## Optional: Data saver (transcoding)
+## Optional: Data saver (smaller streams)
 
 Data saver needs `ffmpeg` built with the `libopus` encoder on the server (`ffmpeg -encoders | grep libopus`).
 Shellbeat looks for it in `PATH`, `~/.local/bin`, `~/bin` and `/usr/bin`, and the login user must be allowed to
 run commands over SSH. When Data saver is on, the server decodes each track and sends Ogg Opus at 64, 96 or
 128 kbps through the SSH connection; seeking restarts the stream at the new position, and stopping or skipping
 ends the process. Settings → Playback preferences shows per server whether the encoder was found. If it was not,
-Shellbeat asks before playing the original file and never falls back silently. Local tracks are never converted.
+Shellbeat asks before playing the original file and never falls back silently. Local tracks are never affected. Shellbeat writes nothing on the server: it only reads your files and
+streams ffmpeg's output over the SSH channel (no temporary files, cache, logs or pid files).
 
 ## Recommended: a dedicated, read-only user
 

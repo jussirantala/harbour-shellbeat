@@ -79,7 +79,7 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
 - **Data saver** runs `ffmpeg -ss <start> -i <quoted path> -c:a libopus -b:a <kbps> -f ogg -` on the server over
   an SSH exec channel (the file name is single-quoted for the remote shell) and relays stdout through the same
   loopback server as `audio/ogg`. The stream cannot seek, so a seek restarts it at the new time and the app adds
-  that offset to the displayed position. The remote process ends when the player disconnects.
+  that offset to the displayed position. Nothing is written on the server (no temporary files, cache, logs or pid files); the remote process ends when the player disconnects and the channel closes.
 
 ## Queue, playlists and lyrics
 

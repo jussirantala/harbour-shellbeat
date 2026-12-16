@@ -529,22 +529,22 @@ void EncoderCheckThread::run()
     QString error;
     if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok) {
         state = Library::EncoderFailed;
-        detail = error.isEmpty() ? Library::tr("Cannot connect to the server") : error;
+        detail = error.isEmpty() ? Library::tr("cannot connect to the server") : error;
         return;
     }
     int status = -1;
     if (!client.exec(ffmpegCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &error)) {
         state = Library::EncoderFailed;
-        detail = Library::tr("The server does not allow running commands (%1)").arg(error);
+        detail = Library::tr("the server does not allow running commands: %1").arg(error);
         return;
     }
     if (status == 0) {
         state = Library::EncoderAvailable;
     } else {
         state = Library::EncoderMissing;
-        detail = status == ffmpegMissingStatus ? Library::tr("ffmpeg is not installed on the server")
-               : status == opusMissingStatus ? Library::tr("The server's ffmpeg has no Opus encoder (libopus)")
-               : Library::tr("The server could not run ffmpeg (status %1)").arg(status);
+        detail = status == ffmpegMissingStatus ? Library::tr("ffmpeg not found")
+               : status == opusMissingStatus ? Library::tr("ffmpeg has no Opus encoder")
+               : Library::tr("ffmpeg failed, status %1").arg(status);
     }
 }
 

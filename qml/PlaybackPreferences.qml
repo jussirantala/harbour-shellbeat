@@ -16,9 +16,10 @@ Page {
             width: parent.width
             spacing: Theme.paddingMedium
             PageHeader { title: qsTr("Playback preferences") }
+            SectionHeader { text: qsTr("Streaming quality") }
             ComboBox {
                 width: parent.width
-                label: qsTr("Mode")
+                label: qsTr("Quality")
                 currentIndex: library.qualityMode
                 menu: ContextMenu {
                     MenuItem { text: qsTr("Original"); onClicked: library.qualityMode = 0 }
@@ -41,9 +42,9 @@ Page {
                 width: parent.width - 2 * x
                 color: Theme.secondaryColor
                 wrapMode: Text.Wrap
-                text: qsTr("Data saver asks your SFTP server to convert each track to Opus with ffmpeg, starting with the next track you play. Local tracks are never converted. Data estimates exclude protocol overhead.")
+                text: qsTr("Data saver: the server sends a smaller audio stream while you listen (Opus, 64–128 kbps). Your music files are only read, never changed, and nothing is saved on the server. Needs ffmpeg on the server. It applies from the next track you play and never affects local tracks. Data estimates exclude protocol overhead.")
             }
-            SectionHeader { text: qsTr("Data saver on servers") }
+            SectionHeader { text: qsTr("Data saver per server") }
             Label {
                 visible: page.servers.length === 0
                 x: Theme.horizontalPageMargin
@@ -77,9 +78,9 @@ Page {
                             font.pixelSize: Theme.fontSizeExtraSmall
                             textFormat: Text.PlainText
                             text: modelData.encoderState === 1 ? qsTr("Checking…")
-                                  : modelData.encoderState === 2 ? qsTr("Opus encoder available")
-                                  : modelData.encoderState === 3 ? qsTr("Not available: %1").arg(modelData.encoderDetail)
-                                  : modelData.encoderState === 4 ? qsTr("Check failed: %1").arg(modelData.encoderDetail)
+                                  : modelData.encoderState === 2 ? qsTr("Data saver available")
+                                  : modelData.encoderState === 3 ? qsTr("Not available (%1)").arg(modelData.encoderDetail)
+                                  : modelData.encoderState === 4 ? qsTr("Could not check (%1)").arg(modelData.encoderDetail)
                                   : qsTr("Not checked yet · tap to check")
                         }
                     }
