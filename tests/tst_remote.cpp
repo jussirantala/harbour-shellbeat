@@ -5,9 +5,11 @@
 #include "httprange.h"
 #include "localmusic.h"
 #include "trackcache.h"
+#include "transcode.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QProcess>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
@@ -184,6 +186,36 @@ void testTagsFromGenericDevice()
 }
 }
 
+void testTranscodeCommand()
+{
+    // Quoting is checked against a real POSIX shell: it must print every nasty name back unchanged.
+    const QList<QByteArray> names = {"plain.mp3", "it's.mp3", "two words.mp3", "$HOME/$(id)/`id`.mp3", "a\"b\\c;d|e&f>g.mp3",
+                                     "-rf.mp3", "line\nbreak.mp3", "'''", "*?[x].mp3", "\xc3\x84 \xc3\xb6.flac", ""};
+    for (const QByteArray &name : names) {
+        QProcess shell;
+        shell.start("/bin/sh", QStringList() << "-c" << "printf %s " + QString::fromUtf8(shellQuote(name)));
+        CHECK(shell.waitForFinished(5000));
+        CHECK(shell.readAllStandardOutput() == name);
+    }
+    CHECK(shellQuote("it's") == "'it'\\''s'");
+
+    const QByteArray command = ffmpegTranscodeCommand("/music/it's $(x) `y`.flac", 12.5, 96);
+    CHECK(command.contains("exec ffmpeg -nostdin -v error -ss 12.500 -i '/music/it'\\''s $(x) `y`.flac' "
+                           "-map 0:a:0 -vn -c:a libopus -b:a 96k -f ogg -"));
+    CHECK(!ffmpegTranscodeCommand("/a.mp3", 0, 64).contains("-ss"));
+    CHECK(ffmpegTranscodeCommand("-x.mp3", 0, 64).contains("-i './-x.mp3'"));
+    CHECK(ffmpegTranscodeCommand("", 0, 64).isEmpty());
+    CHECK(ffmpegTranscodeCommand(QString("/a") + QChar(0) + "b", 0, 64).isEmpty());
+    CHECK(ffmpegTranscodeCommand("/a.mp3", 0, 0).isEmpty());
+    CHECK(opusKbpsForPreset(0) == 64 && opusKbpsForPreset(1) == 96 && opusKbpsForPreset(2) == 128 && opusKbpsForPreset(3) == 0);
+    CHECK(ffmpegCheckCommand().contains("libopus"));
+
+    CHECK(parseStartSeconds("") == 0);
+    CHECK(parseStartSeconds("ss=12.5") == 12.5);
+    CHECK(parseStartSeconds("ss=0") == 0);
+    CHECK(parseStartSeconds("ss=-1") < 0 && parseStartSeconds("ss=1;id") < 0 && parseStartSeconds("x=1") < 0 && parseStartSeconds("ss=") < 0);
+}
+
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
@@ -194,6 +226,7 @@ int main(int argc, char **argv)
     testCache();
     testCacheMigration();
     testTagsFromGenericDevice();
+    testTranscodeCommand();
     std::puts(failures ? "FAILED" : "all tests passed");
     return failures ? 1 : 0;
 }

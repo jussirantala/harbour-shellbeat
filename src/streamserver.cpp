@@ -3,12 +3,14 @@
 #include "httprange.h"
 #include "mp4boxes.h"
 #include "sshclient.h"
+#include "transcode.h"
 
 #include <QFile>
 #include <QFileInfo>
 #include <QHostAddress>
 #include <QTcpSocket>
 #include <QThread>
+#include <atomic>
 
 namespace {
 QByteArray randomToken()
@@ -37,6 +39,45 @@ void reply(QTcpSocket &socket, int code, const char *text, const QByteArray &ext
     socket.waitForBytesWritten(5000);
 }
 
+// Streams ffmpeg's Ogg Opus output to the player. The headers are sent only with the first output so that a failing
+// command can still be answered with an error. Leaving the loop closes the SSH channel, which ends ffmpeg.
+void serveTranscoded(QTcpSocket &socket, bool headOnly, const SftpSource &source, const QString &path, int kbps,
+                     double startSeconds, const QThread *thread)
+{
+    const QByteArray command = ffmpegTranscodeCommand(path, startSeconds, kbps);
+    if (command.isEmpty()) { reply(socket, 400, "Bad Request"); return; }
+    const QByteArray head = "HTTP/1.1 200 OK\r\nContent-Type: audio/ogg\r\nAccept-Ranges: none\r\nConnection: close\r\n\r\n";
+    if (headOnly) { socket.write(head); socket.waitForBytesWritten(5000); return; }
+    SshClient client;
+    QString error;
+    if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok) {
+        reply(socket, 502, "Bad Gateway");
+        return;
+    }
+    std::atomic_bool cancel{false};
+    bool started = false;
+    const auto onOutput = [&](const QByteArray &data) {
+        if (cancel.load()) return;
+        if (!started) { socket.write(head); started = true; }
+        socket.write(data);
+        // Bounded buffering: wait for the player to consume. A closed player connection or a stop cancels the command.
+        for (;;) {
+            socket.waitForReadyRead(0); // the player sends nothing more, so any readable event is the disconnect
+            socket.readAll();
+            if (thread->isInterruptionRequested() || socket.state() != QAbstractSocket::ConnectedState) { cancel = true; return; }
+            if (socket.bytesToWrite() == 0) return;
+            socket.waitForBytesWritten(200);
+        }
+    };
+    int status = -1;
+    const bool ran = client.exec(command, QByteArray(), onOutput, &status, &error, &cancel);
+    if (cancel.load()) return;
+    if (!started) { reply(socket, 502, "Bad Gateway"); return; }
+    if (!ran || status != 0) { socket.abort(); return; } // truncated: let the player see a broken stream
+    socket.waitForBytesWritten(5000);
+    socket.disconnectFromHost();
+}
+
 class ConnectionThread : public QThread
 {
 public:
@@ -63,12 +104,19 @@ protected:
         QByteArray token;
         int number = 0;
         StreamServer::Entry entry;
-        if (!parseStreamPath(parts.at(1), &token, &number) || !m_server->lookup(token, number, &entry)) {
+        const int queryAt = parts.at(1).indexOf('?');
+        const QByteArray urlPath = queryAt < 0 ? parts.at(1) : parts.at(1).left(queryAt);
+        const double startSeconds = parseStartSeconds(queryAt < 0 ? QByteArray() : parts.at(1).mid(queryAt + 1));
+        if (startSeconds < 0 || !parseStreamPath(urlPath, &token, &number) || !m_server->lookup(token, number, &entry)) {
             reply(socket, 404, "Not Found");
             return;
         }
         SftpSource source;
         if (!SourceStore::findSource(entry.sourceId, &source)) { reply(socket, 404, "Not Found"); return; }
+        if (entry.kbps > 0) {
+            serveTranscoded(socket, parts.at(0) == "HEAD", source, entry.path, entry.kbps, startSeconds, this);
+            return;
+        }
         SshClient client;
         QString error;
         if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok
@@ -126,18 +174,18 @@ bool StreamServer::start()
     return listen(QHostAddress::LocalHost, 0);
 }
 
-QUrl StreamServer::urlFor(const QString &sourceId, const QString &remotePath)
+QUrl StreamServer::urlFor(const QString &sourceId, const QString &remotePath, int kbps, double startSeconds)
 {
     if (!isListening()) return QUrl();
     QMutexLocker lock(&m_mutex);
-    const QString key = sourceId + QLatin1Char('\n') + remotePath;
+    const QString key = sourceId + QLatin1Char('\n') + remotePath + QLatin1Char('\n') + QString::number(kbps);
     int number = m_ids.value(key, -1);
     if (number < 0) {
         number = m_entries.size();
-        m_entries.append({sourceId, remotePath});
+        m_entries.append({sourceId, remotePath, kbps});
         m_ids.insert(key, number);
     }
-    const QString suffix = QFileInfo(remotePath).suffix().toLower();
+    const QString suffix = kbps > 0 ? QStringLiteral("ogg") : QFileInfo(remotePath).suffix().toLower();
     QString name = QString::number(number);
     if (!suffix.isEmpty() && suffix.size() <= 5) name += QLatin1Char('.') + suffix;
     QUrl url;
@@ -145,6 +193,7 @@ QUrl StreamServer::urlFor(const QString &sourceId, const QString &remotePath)
     url.setHost(QStringLiteral("127.0.0.1"));
     url.setPort(serverPort());
     url.setPath(QLatin1Char('/') + QString::fromLatin1(m_token) + QLatin1Char('/') + name);
+    if (kbps > 0 && startSeconds > 0) url.setQuery(QStringLiteral("ss=") + QString::number(startSeconds, 'f', 3));
     return url;
 }
 

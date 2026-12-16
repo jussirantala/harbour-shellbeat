@@ -5,6 +5,7 @@
 #include "m3u.h"
 #include "mp4boxes.h"
 #include "onlinemeta.h"
+#include "transcode.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -214,6 +215,10 @@ Library::~Library()
         delete m_test;
     }
     for (LyricsThread *thread : m_lyricsThreads) {
+        thread->wait();
+        delete thread;
+    }
+    for (EncoderCheckThread *thread : m_encoderThreads) {
         thread->wait();
         delete thread;
     }
@@ -518,6 +523,88 @@ QUrl Library::urlFor(const QString &source, const QString &path)
     return row < 0 ? QUrl() : trackUrl(row);
 }
 
+void EncoderCheckThread::run()
+{
+    SshClient client;
+    QString error;
+    if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok) {
+        state = Library::EncoderFailed;
+        detail = error.isEmpty() ? Library::tr("Cannot connect to the server") : error;
+        return;
+    }
+    int status = -1;
+    if (!client.exec(ffmpegCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &error)) {
+        state = Library::EncoderFailed;
+        detail = Library::tr("The server does not allow running commands (%1)").arg(error);
+        return;
+    }
+    if (status == 0) {
+        state = Library::EncoderAvailable;
+    } else {
+        state = Library::EncoderMissing;
+        detail = status == ffmpegMissingStatus ? Library::tr("ffmpeg is not installed on the server")
+               : status == opusMissingStatus ? Library::tr("The server's ffmpeg has no Opus encoder (libopus)")
+               : Library::tr("The server could not run ffmpeg (status %1)").arg(status);
+    }
+}
+
+QVariantMap Library::playbackPlan(const QString &source) const
+{
+    QVariantMap plan{{QStringLiteral("mode"), QStringLiteral("original")}, {QStringLiteral("kbps"), 0},
+                     {QStringLiteral("label"), QString()}, {QStringLiteral("sourceName"), QString()}, {QStringLiteral("reason"), QString()}};
+    if (source.isEmpty() || qualityMode() != 1 || m_originalAllowed.contains(source)) return plan;
+    for (const SftpSource &s : m_sources) {
+        if (s.id != source) continue;
+        plan.insert(QStringLiteral("sourceName"), s.name);
+        const EncoderInfo info = m_encoders.value(source);
+        if (info.state == EncoderAvailable) {
+            const int kbps = opusKbpsForPreset(qualityPreset());
+            plan.insert(QStringLiteral("mode"), QStringLiteral("transcode"));
+            plan.insert(QStringLiteral("kbps"), kbps);
+            plan.insert(QStringLiteral("label"), tr("Opus %1 kbps · Data saver").arg(kbps));
+        } else if (info.state == EncoderMissing || info.state == EncoderFailed) {
+            plan.insert(QStringLiteral("mode"), QStringLiteral("ask"));
+            plan.insert(QStringLiteral("reason"), info.detail);
+        } else {
+            plan.insert(QStringLiteral("mode"), QStringLiteral("check"));
+        }
+        break;
+    }
+    return plan;
+}
+
+QUrl Library::transcodedUrl(const QString &source, const QString &path, int kbps, double startSeconds)
+{
+    const int row = rowFor(source, path);
+    if (row < 0 || source.isEmpty() || kbps <= 0) return QUrl();
+    return m_stream.urlFor(source, path, kbps, startSeconds);
+}
+
+void Library::checkEncoder(const QString &source)
+{
+    if (m_encoders.value(source).state == EncoderChecking) return;
+    for (const SftpSource &s : m_sources) {
+        if (s.id != source) continue;
+        m_encoders[source].state = EncoderChecking;
+        auto *thread = new EncoderCheckThread(s);
+        m_encoderThreads.append(thread);
+        connect(thread, &QThread::finished, this, [this, thread, source] {
+            m_encoderThreads.removeOne(thread);
+            EncoderInfo &info = m_encoders[source];
+            info.state = thread->state;
+            info.detail = thread->detail;
+            thread->deleteLater();
+            emit encoderChanged(source);
+            emit sourcesChanged();
+        });
+        thread->start();
+        emit sourcesChanged();
+        return;
+    }
+}
+
+void Library::allowOriginal(const QString &source) { m_originalAllowed.insert(source); }
+
 QVariantMap Library::infoFor(const QString &source, const QString &path) const
 {
     const int row = rowFor(source, path);
@@ -795,6 +882,9 @@ QVariantList Library::sftpSources() const
         map.insert(QStringLiteral("root"), s.root);
         map.insert(QStringLiteral("useKey"), s.useKey);
         map.insert(QStringLiteral("scanMode"), s.scanMode);
+        const EncoderInfo encoder = m_encoders.value(s.id);
+        map.insert(QStringLiteral("encoderState"), encoder.state);
+        map.insert(QStringLiteral("encoderDetail"), encoder.detail);
         result.append(map);
     }
     return result;
@@ -867,6 +957,8 @@ QString Library::saveSftpSource(const QVariantMap &fields)
         SourceStore::writeSecret(source.id, QStringLiteral("password"), QString());
     }
     SourceStore::saveSources(m_sources);
+    m_encoders.remove(source.id);
+    m_originalAllowed.remove(source.id);
     emit sourcesChanged();
     rescan();
     return {};
@@ -879,6 +971,8 @@ void Library::removeSftpSource(const QString &id)
         if (m_sources.at(i).id != id) continue;
         m_sources.remove(i);
         SourceStore::saveSources(m_sources);
+        m_encoders.remove(id);
+        m_originalAllowed.remove(id);
         SourceStore::removeSourceData(id);
         TrackCache cache(cacheFilePath());
         cache.removeSource(id);

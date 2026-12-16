@@ -16,14 +16,19 @@ ApplicationWindow {
     property bool sourceLoaded: false  // false after a restart until the user presses play
     property int restoredPosition: 0
     property int pendingSeek: -1
+    // Data saver: the server sends an Ogg Opus stream that cannot seek, so a seek restarts it at a new start time.
+    property int transcodeKbps: 0     // 0: the original file is playing
+    property string transcodeLabel: ""
+    property int streamOffset: 0      // start of the transcoded stream within the track, in ms
+    property bool waitingForEncoder: false
     property bool restored: false
     readonly property var queueModel: queueData
     readonly property int queueCount: queueData.count
     readonly property bool hasTrack: queueIndex >= 0 && queueIndex < queueData.count
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
-    readonly property int position: sourceLoaded ? player.position : restoredPosition
-    readonly property int duration: (sourceLoaded && player.duration > 0) ? player.duration : (nowPlaying.duration || 0) * 1000
-    readonly property bool seekable: !sourceLoaded || player.seekable
+    readonly property int position: sourceLoaded ? streamOffset + player.position : restoredPosition
+    readonly property int duration: (sourceLoaded && transcodeKbps === 0 && player.duration > 0) ? player.duration : (nowPlaying.duration || 0) * 1000
+    readonly property bool seekable: !sourceLoaded || transcodeKbps > 0 || player.seekable
     readonly property bool hasNext: queueCount > 0 && (repeatMode !== 0 || queueIndex + 1 < queueCount)
     readonly property bool hasPrevious: queueCount > 0
 
@@ -198,9 +203,13 @@ ApplicationWindow {
         playbackFailed = false
         sourceLoaded = false
         restoredPosition = position
+        transcodeKbps = 0
+        transcodeLabel = ""
+        streamOffset = 0
     }
     function startCurrent(autoPlay, seekMs) {
         skipFailedTrack.stop()
+        waitingForEncoder = false
         if (!hasTrack) return
         sourceLoaded = false
         var item = queueData.get(queueIndex)
@@ -219,14 +228,50 @@ ApplicationWindow {
         playbackFailed = false
         nowPlaying = infoOf(item)
         playingTitle = nowPlaying.title
-        pendingSeek = seekMs > 0 ? seekMs : -1
-        var url = library.urlFor(item.source, item.path)
+        var plan = library.playbackPlan(item.source)
+        pendingSeek = -1
+        streamOffset = 0
+        transcodeKbps = 0
+        transcodeLabel = ""
+        if (plan.mode === "check" || plan.mode === "ask") {
+            // Never play the original quality in Data saver mode without the encoder check or the user's consent.
+            player.source = ""
+            restoredPosition = seekMs > 0 ? seekMs : 0
+            if (plan.mode === "check") {
+                waitingForEncoder = true
+                pendingStartAutoPlay = autoPlay
+                library.checkEncoder(item.source)
+            } else {
+                askOriginalQuality(item, plan, autoPlay, seekMs)
+            }
+            return
+        }
+        var url
+        if (plan.mode === "transcode") {
+            url = library.transcodedUrl(item.source, item.path, plan.kbps, seekMs / 1000)
+            streamOffset = seekMs > 0 ? seekMs : 0
+            transcodeKbps = plan.kbps
+            transcodeLabel = plan.label
+        } else {
+            pendingSeek = seekMs > 0 ? seekMs : -1
+            url = library.urlFor(item.source, item.path)
+        }
         if (!url.toString()) { failPlayback(); return }
         sourceLoaded = true
         player.source = url
         if (playbackFailed) return
         if (autoPlay) player.play()
         else player.pause()
+    }
+    property bool pendingStartAutoPlay: false
+    function askOriginalQuality(item, plan, autoPlay, seekMs) {
+        app.activate()
+        var dialog = pageStack.push(Qt.resolvedUrl("TranscodeFallbackDialog.qml"), { serverName: plan.sourceName, reason: plan.reason })
+        dialog.accepted.connect(function () {
+            library.allowOriginal(item.source)
+            if (hasTrack && queueData.get(queueIndex).source === item.source && queueData.get(queueIndex).path === item.path)
+                startCurrent(autoPlay, seekMs)
+        })
     }
     function failPlayback() {
         if (!hasTrack || playbackFailed) return
@@ -265,8 +310,24 @@ ApplicationWindow {
         saveSoon()
     }
     function seek(milliseconds) {
-        if (!sourceLoaded) restoredPosition = milliseconds
-        else player.seek(milliseconds)
+        if (!sourceLoaded) {
+            restoredPosition = milliseconds
+        } else if (transcodeKbps > 0) {
+            restartTranscodeAt(Math.max(0, Math.floor(milliseconds)))
+        } else {
+            player.seek(milliseconds)
+        }
+    }
+    function restartTranscodeAt(milliseconds) {
+        var item = queueData.get(queueIndex)
+        var url = library.transcodedUrl(item.source, item.path, transcodeKbps, milliseconds / 1000)
+        if (!url.toString()) { failPlayback(); return }
+        var resume = playing
+        player.stop()
+        streamOffset = milliseconds
+        player.source = url
+        if (resume) player.play()
+        else player.pause()
     }
     function togglePlayback() {
         if (!hasTrack) return
@@ -311,6 +372,14 @@ ApplicationWindow {
             app.tryRestore()
             if (!library.scanning && app.hasTrack)
                 app.nowPlaying = app.infoOf(queueData.get(app.queueIndex))
+        }
+    }
+    Connections {
+        target: library
+        onEncoderChanged: {
+            if (!app.waitingForEncoder || !app.hasTrack || queueData.get(app.queueIndex).source !== source) return
+            app.waitingForEncoder = false
+            app.startCurrent(app.pendingStartAutoPlay, app.restoredPosition)
         }
     }
     Connections {

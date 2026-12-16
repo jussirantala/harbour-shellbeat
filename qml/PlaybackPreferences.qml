@@ -2,6 +2,12 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 Page {
+    id: page
+    property var servers: library.sftpSources()
+    Connections {
+        target: library
+        onSourcesChanged: page.servers = library.sftpSources()
+    }
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: content.height
@@ -35,7 +41,49 @@ Page {
                 width: parent.width - 2 * x
                 color: Theme.secondaryColor
                 wrapMode: Text.Wrap
-                text: qsTr("Remote transcoding is not available yet. These preferences are saved but never affect local tracks. Data estimates exclude protocol overhead.")
+                text: qsTr("Data saver asks your SFTP server to convert each track to Opus with ffmpeg, starting with the next track you play. Local tracks are never converted. Data estimates exclude protocol overhead.")
+            }
+            SectionHeader { text: qsTr("Data saver on servers") }
+            Label {
+                visible: page.servers.length === 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                color: Theme.secondaryColor
+                wrapMode: Text.Wrap
+                text: qsTr("No SFTP servers yet.")
+            }
+            Repeater {
+                model: page.servers
+                delegate: BackgroundItem {
+                    width: content.width
+                    height: serverColumn.height + 2 * Theme.paddingMedium
+                    enabled: modelData.encoderState !== 1
+                    onClicked: library.checkEncoder(modelData.id)
+                    Column {
+                        id: serverColumn
+                        x: Theme.horizontalPageMargin
+                        y: Theme.paddingMedium
+                        width: parent.width - 2 * x
+                        Label {
+                            width: parent.width
+                            truncationMode: TruncationMode.Fade
+                            textFormat: Text.PlainText
+                            text: modelData.name
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            color: modelData.encoderState === 2 ? Theme.highlightColor : Theme.secondaryColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            textFormat: Text.PlainText
+                            text: modelData.encoderState === 1 ? qsTr("Checking…")
+                                  : modelData.encoderState === 2 ? qsTr("Opus encoder available")
+                                  : modelData.encoderState === 3 ? qsTr("Not available: %1").arg(modelData.encoderDetail)
+                                  : modelData.encoderState === 4 ? qsTr("Check failed: %1").arg(modelData.encoderDetail)
+                                  : qsTr("Not checked yet · tap to check")
+                        }
+                    }
+                }
             }
             ComboBox {
                 width: parent.width

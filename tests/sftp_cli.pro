@@ -5,8 +5,8 @@ CONFIG -= app_bundle
 QT = core network sql
 
 SOURCES += sftp_cli.cpp ../src/localmusic.cpp ../src/sshclient.cpp ../src/ffprobe.cpp ../src/sftpscanner.cpp \
-    ../src/sources.cpp ../src/trackcache.cpp ../src/httprange.cpp ../src/streamserver.cpp
+    ../src/sources.cpp ../src/trackcache.cpp ../src/httprange.cpp ../src/streamserver.cpp ../src/transcode.cpp
 HEADERS += ../src/localmusic.h ../src/sshclient.h ../src/ffprobe.h ../src/sftpscanner.h ../src/sources.h \
-    ../src/trackcache.h ../src/httprange.h ../src/streamserver.h
+    ../src/trackcache.h ../src/httprange.h ../src/streamserver.h ../src/transcode.h
 INCLUDEPATH += ../src
 include(../3rdparty/libssh2.pri)

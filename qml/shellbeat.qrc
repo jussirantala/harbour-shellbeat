@@ -22,5 +22,6 @@
         <file>SftpSourcePage.qml</file>
         <file>SourcesPage.qml</file>
         <file>TracksPage.qml</file>
+        <file>TranscodeFallbackDialog.qml</file>
     </qresource>
 </RCC>

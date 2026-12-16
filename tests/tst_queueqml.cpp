@@ -21,6 +21,7 @@ public:
     QStringList attempts;
     Q_INVOKABLE bool isAvailable(const QString &, const QString &) const { return true; }
     Q_INVOKABLE QVariantMap infoFor(const QString &, const QString &path) const { return {{QStringLiteral("title"), path}}; }
+    Q_INVOKABLE QVariantMap playbackPlan(const QString &) const { return {{QStringLiteral("mode"), QStringLiteral("original")}}; }
     Q_INVOKABLE QUrl urlFor(const QString &, const QString &path) { attempts.append(path); return {}; }
     Q_INVOKABLE int advance(const QVariantList &items, int index, int step, int repeat, bool) const
     {

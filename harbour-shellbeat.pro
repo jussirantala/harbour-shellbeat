@@ -5,11 +5,11 @@ QT += quick multimedia sql network
 
 SOURCES += src/main.cpp src/library.cpp src/localmusic.cpp src/sources.cpp src/sshclient.cpp src/ffprobe.cpp \
     src/sftpscanner.cpp src/trackcache.cpp src/httprange.cpp src/streamserver.cpp src/coverart.cpp src/coverprovider.cpp \
-    src/queuestate.cpp src/playlists.cpp src/m3u.cpp src/lyrics.cpp src/onlinemeta.cpp
+    src/queuestate.cpp src/playlists.cpp src/m3u.cpp src/lyrics.cpp src/onlinemeta.cpp src/transcode.cpp
 HEADERS += src/library.h src/localmusic.h src/sources.h src/sshclient.h src/ffprobe.h src/sftpscanner.h \
     src/trackcache.h src/httprange.h src/streamserver.h src/coverart.h src/coverprovider.h \
-    src/queuestate.h src/playlists.h src/m3u.h src/lyrics.h src/onlinemeta.h src/mp4boxes.h
-APP_VERSION_NUMBER = 0.3.0
+    src/queuestate.h src/playlists.h src/m3u.h src/lyrics.h src/onlinemeta.h src/mp4boxes.h src/transcode.h
+APP_VERSION_NUMBER = 0.4.0
 DEFINES += APP_VERSION_STRING=\\\"$$APP_VERSION_NUMBER\\\"
 RESOURCES += qml/shellbeat.qrc
 DISTFILES += qml/*.qml harbour-shellbeat.desktop rpm/harbour-shellbeat.spec

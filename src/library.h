@@ -9,6 +9,7 @@
 #include "streamserver.h"
 
 #include <QObject>
+#include <QSet>
 #include <QThread>
 #include <QUrl>
 #include <QVariantList>
@@ -79,6 +80,20 @@ private:
     SshTarget m_target;
 };
 
+// Asks one SFTP server over SSH whether ffmpeg with the libopus encoder is available (Data saver).
+class EncoderCheckThread : public QThread
+{
+    Q_OBJECT
+public:
+    explicit EncoderCheckThread(const SftpSource &source) : source(source) {}
+    const SftpSource source;
+    int state = 0; // Library::EncoderState
+    QString detail; // why the encoder is not available
+
+protected:
+    void run() override;
+};
+
 class Library : public QObject
 {
     Q_OBJECT
@@ -98,6 +113,8 @@ class Library : public QObject
     Q_PROPERTY(bool onlineTabs READ onlineTabs WRITE setOnlineTabs NOTIFY onlineChanged)
 
 public:
+    // Per-session result of the ffmpeg/libopus check of an SFTP source.
+    enum EncoderState { EncoderUnknown, EncoderChecking, EncoderAvailable, EncoderMissing, EncoderFailed };
     explicit Library(QObject *parent = nullptr);
     ~Library() override;
     bool scanning() const { return m_worker != nullptr; }
@@ -141,6 +158,15 @@ public:
     Q_INVOKABLE QVariantList artistItems(const QString &artist) const;
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
     Q_INVOKABLE QUrl urlFor(const QString &source, const QString &path);
+    // How to play a track of this source under the current quality settings: {mode, kbps, label, sourceName, reason}.
+    // mode: "original" (local track, Original mode, or the user accepted the original for this session),
+    // "transcode" (Data saver with a working encoder: use transcodedUrl with kbps; label e.g. "Opus 96 kbps · Data saver"),
+    // "check" (encoder not checked yet: call checkEncoder and wait for encoderChanged), "ask" (no encoder; reason says why;
+    // never fall back to the original without allowOriginal).
+    Q_INVOKABLE QVariantMap playbackPlan(const QString &source) const;
+    Q_INVOKABLE QUrl transcodedUrl(const QString &source, const QString &path, int kbps, double startSeconds);
+    Q_INVOKABLE void checkEncoder(const QString &source);
+    Q_INVOKABLE void allowOriginal(const QString &source); // for the rest of this session
     // Like trackInfo for a reference; empty map when the track is not in the library.
     Q_INVOKABLE QVariantMap infoFor(const QString &source, const QString &path) const;
 
@@ -176,7 +202,8 @@ public:
     // Sources page
     Q_INVOKABLE QVariantList localFolders() const;
     Q_INVOKABLE void removeFolder(const QString &path);
-    // List of {id, name, host, port, user, root, useKey, scanMode, tracks, scanning, modeLabel, lastScan, error, progress}
+    // List of {id, name, host, port, user, root, useKey, scanMode, tracks, scanning, modeLabel, lastScan, error, progress,
+    // encoderState (Library::EncoderState), encoderDetail}
     Q_INVOKABLE QVariantList sftpSources() const;
     // Values for the Add/Edit page; an empty id creates a fresh id.
     Q_INVOKABLE QVariantMap sourceDraft(const QString &id) const;
@@ -195,6 +222,7 @@ signals:
     void sourcesChanged();
     void qualityChanged();
     void nowPlayingLyricsChanged();
+    void encoderChanged(const QString &source);
     void testChanged();
     void onlineChanged();
     void playlistsChanged();
@@ -228,4 +256,11 @@ private:
     QHash<QString, int> m_rowByRef; // source + '\x1f' + path -> row in m_scan
     mutable std::unique_ptr<PlaylistStore> m_playlists;
     QList<LyricsThread *> m_lyricsThreads;
+    struct EncoderInfo {
+        int state = EncoderUnknown;
+        QString detail;
+    };
+    QHash<QString, EncoderInfo> m_encoders; // source id -> check result, this session only
+    QSet<QString> m_originalAllowed; // source ids for which the user accepted the original quality
+    QList<EncoderCheckThread *> m_encoderThreads;
 };

@@ -203,7 +203,7 @@ Page {
                     font.pixelSize: Theme.fontSizeExtraSmall
                     truncationMode: TruncationMode.Fade
                     textFormat: Text.PlainText
-                    text: (info.format ? info.format + " · " : "") + (info.source || "")
+                    text: (window.transcodeLabel ? window.transcodeLabel + " · " : info.format ? info.format + " · " : "") + (info.source || "")
                           + (window.shuffle ? " · " + qsTr("Shuffle") : "")
                           + (window.repeatMode === 1 ? " · " + qsTr("Repeat all") : window.repeatMode === 2 ? " · " + qsTr("Repeat one") : "")
                 }
