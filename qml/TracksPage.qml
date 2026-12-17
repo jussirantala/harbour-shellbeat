@@ -10,6 +10,7 @@ Page {
     property string albumLabel
     readonly property var window: __silica_applicationwindow_instance
     property var trackList: { library.trackCount; return library.tracks(artist, album) }
+    readonly property string albumCover: { library.trackCount; return library.coverFor(artist, album) }
     readonly property int albumYear: { library.trackCount; return library.albumYear(artist, album) }
     readonly property int totalSeconds: {
         var total = 0
@@ -56,8 +57,7 @@ Page {
                 AlbumCover {
                     id: headerCover
                     width: Theme.itemSizeHuge
-                    source: library.coverFor(page.artist, page.album)
-                    label: page.albumLabel
+                    source: page.albumCover
                 }
                 Column {
                     width: list.width - headerCover.width - 2 * Theme.horizontalPageMargin - Theme.paddingLarge

@@ -45,7 +45,6 @@ Page {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.itemSizeMedium - Theme.paddingSmall
                 source: modelData.cover
-                label: modelData.label
             }
             Column {
                 anchors {

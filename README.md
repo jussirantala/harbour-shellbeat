@@ -48,7 +48,7 @@ Sailjail sandbox) but is not in the store yet.
 ### Library
 
 - Artists, albums and tracks tabs, search, and album and artist pages. Album years appear when available.
-- Now playing groups the seek and playback controls above a source card; the mini player stays visible on Sources.
+- Now playing uses the available space for square artwork or lyrics, with seek and playback controls above a source card. The mini player stays visible on Sources.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
   spaces, punctuation and featured-artist credits) and lengths are within three seconds. Ranking: local
   first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that
@@ -60,6 +60,7 @@ Sailjail sandbox) but is not in the store yet.
 
 ### Covers and lyrics
 
+- Album headers and thumbnails share the same cover. When artwork is missing, a dimmed music note is shown.
 - Covers: folder artwork (`cover.jpg`, `folder.jpg`, `front.jpg`), then embedded pictures, then optionally
   MusicBrainz / Cover Art Archive. Rescan to retry missing covers.
 - Lyrics: embedded tags, `.lrc` or `.txt` next to the file, then optionally LRCLIB. Synced lyrics

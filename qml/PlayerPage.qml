@@ -6,10 +6,12 @@ Page {
     id: page
     readonly property var window: __silica_applicationwindow_instance
     readonly property var info: window.nowPlaying
-    readonly property real coverSize: isPortrait ? Math.min(width - 2 * Theme.horizontalPageMargin,
-                                                            Math.max(height * 0.30, height - header.height - details.height - transport.height
-                                                                     - Theme.paddingMedium - 3 * Theme.paddingLarge))
-                                                 : Math.min(height - 2 * Theme.paddingLarge, width * 0.4)
+    readonly property real portraitArtworkHeight: height - header.height - details.height - transport.height
+                                                   - Theme.paddingMedium - 3 * Theme.paddingLarge
+    readonly property real coverSize: isPortrait
+        ? Math.min(width - 2 * Theme.horizontalPageMargin, Math.max(height * 0.30, portraitArtworkHeight))
+        : Math.min(Math.max(Theme.itemSizeHuge, height - 2 * Theme.paddingLarge), width * 0.4)
+    readonly property real artworkInset: isPortrait ? Math.max(0, portraitArtworkHeight - coverSize) / 2 : 0
 
     SilicaFlickable {
         anchors.fill: parent
@@ -46,7 +48,7 @@ Page {
         Item {
             id: content
             width: parent.width
-            height: Math.max(transport.y + transport.height, artworkArea.y + artworkArea.height) + Theme.paddingLarge
+            height: Math.max(page.height, Math.max(transport.y + transport.height, artworkArea.y + artworkArea.height) + Theme.paddingLarge)
 
             PageHeader {
                 id: header
@@ -56,14 +58,13 @@ Page {
             Item {
                 id: artworkArea
                 x: page.isPortrait ? (parent.width - width) / 2 : Theme.horizontalPageMargin
-                y: page.isPortrait ? header.height + Theme.paddingMedium : Theme.paddingLarge
+                y: page.isPortrait ? header.height + Theme.paddingMedium + page.artworkInset : Theme.paddingLarge
                 width: page.coverSize
                 height: width
                 AlbumCover {
                     anchors.fill: parent
                     visible: !lyrics.visible
                     source: info.cover || ""
-                    label: info.albumLabel || info.title || ""
                     MouseArea {
                         anchors.fill: parent
                         enabled: !!lyrics.result.found
@@ -83,7 +84,7 @@ Page {
             Column {
                 id: details
                 x: page.isPortrait ? 0 : artworkArea.x + artworkArea.width + Theme.paddingLarge
-                y: page.isPortrait ? artworkArea.y + artworkArea.height + Theme.paddingLarge : Theme.paddingLarge
+                y: page.isPortrait ? artworkArea.y + artworkArea.height + Theme.paddingLarge + page.artworkInset : Theme.paddingLarge
                 width: page.isPortrait ? parent.width : parent.width - x
                 spacing: Theme.paddingSmall
 

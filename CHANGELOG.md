@@ -7,6 +7,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Show album years from file tags in the library and album header when available.
 - Refine artwork spacing, group Now playing controls, and show playback details in a source card.
 - Give Sources inset cards and a mini player; place SFTP host and port side by side.
+- RPM release 2: reuse album artwork across views, show a dimmed note when artwork is missing, and fill more of tall screens in Now playing.
 
 ## 0.4.1 - 2026-12-17
 
