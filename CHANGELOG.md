@@ -10,6 +10,10 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Better app cover: dimmed album art, title, artist, progress bar and previous / play-pause / next
   actions; with an empty queue it shows the logo, library statistics and a shuffle-all action.
 
+### Fixed
+- Next / previous and automatic advance to the next queue track found no playable track, and the saved
+  queue was empty after a restart (queue items reached the backend as empty objects).
+
 ## 0.4.0 - 2026-12-17
 
 ### Added
