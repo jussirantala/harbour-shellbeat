@@ -16,7 +16,7 @@
 /*.desktop              @jussirantala
 /icons/                 @jussirantala
 
-# Bundled third-party libraries (libssh2, TagLib)
+# Bundled third-party libraries (libssh2)
 /3rdparty/              @jussirantala
 
 # Translations
