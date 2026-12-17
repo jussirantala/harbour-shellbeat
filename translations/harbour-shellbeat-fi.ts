@@ -605,7 +605,7 @@
     <message>
         <location line="+23" />
         <source>Data saver: the server sends a smaller audio stream while you listen (Opus, 64–128 kbps). Your music files are only read, never changed, and nothing is saved on the server. Needs ffmpeg on the server. It applies from the next track you play and never affects local tracks. Data estimates exclude protocol overhead.</source>
-        <translation>Datansäästö: palvelin lähettää kuunnellessasi pienemmän äänivirran (Opus, 64–128 kbps). Musiikkitiedostojasi vain luetaan, niitä ei koskaan muuteta, eikä palvelimelle tallenneta mitään. Vaatii palvelimelle ffmpegin. Muutos tulee voimaan seuraavasta toistettavasta kappaleesta, eikä se koske paikallisia kappaleita. Datamääräarviot eivät sisällä protokollan omaa liikennettä.</translation>
+        <translation>Datansäästö: palvelin lähettää kuunnellessasi pienemmän äänivirran (Opus, 64–128 kbps). Musiikkitiedostojasi vain luetaan, niitä ei koskaan muuteta, eikä palvelimelle tallenneta mitään. Palvelimelle on asennettava ffmpeg. Muutos tulee voimaan seuraavasta toistettavasta kappaleesta, eikä se koske paikallisia kappaleita. Datamääräarviot eivät sisällä protokollan omaa liikennettä.</translation>
     </message>
     <message>
         <location line="+2" />
