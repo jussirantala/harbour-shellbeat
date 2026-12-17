@@ -9,6 +9,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
   entries are greyed out and skipped (also by media keys). Its cached index is kept, so switching it on again is
   instant. Sources stay on after upgrading. The duplicate filter only considers sources that are on.
 - If the source of the playing track is switched off, that track finishes and is then skipped.
+- RPM release 2: Finnish translation of the source switch texts ("Pois päältä", "Kaikki lähteet ovat pois päältä").
 
 ## 0.4.2 - 2026-12-17
 
