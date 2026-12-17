@@ -12,6 +12,10 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - "Buffering… N %" in Now playing, the mini player and the app cover when the player runs out of data; playback
   resumes after about 10 seconds are buffered. Media controls keep reporting Playing.
 - Not yet: automatic SSH reconnect, prefetching the next track and cache settings (planned).
+- RPM release 3: Stop, switching to a local track and emptying the queue now cancel the running download or transcode;
+  "Buffering" is no longer shown for local tracks, and seeking beyond the downloaded part shows it correctly. Files
+  over 500 MB no longer open an extra SSH session on every seek, a Data saver transcode stops when the disk is full,
+  and quitting the app no longer force-kills download threads.
 - RPM release 2: "Rescan sources" is gone from the Library pull-down menu so it cannot be triggered by accident; scanning stays under Sources → "Scan all sources".
 - RPM release 2: the separate Lyrics page and its Now playing menu item are gone. "Show lyrics" on Now playing now also works for tracks without lyrics and shows "No lyrics found" with the hint about where Shellbeat looked.
 - Remove the old UI mockups from the documentation.
