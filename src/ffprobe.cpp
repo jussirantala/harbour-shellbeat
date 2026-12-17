@@ -19,7 +19,7 @@ QByteArray ffprobeScanCommand(const QByteArray &prefix)
     // deleting raw newlines and ending with one newline gives exactly one line per file.
     return prefix + remotePathSetup + "command -v ffprobe >/dev/null 2>&1 || exit 127; "
            "exec xargs -0 -n 1 sh -c '{ ffprobe -v error -select_streams a:0 -show_entries "
-           "stream=codec_name,sample_rate:format=filename,duration,bit_rate:format_tags=title,artist,album,album_artist,track "
+           "stream=codec_name,sample_rate:format=filename,duration,bit_rate:format_tags=title,artist,album,album_artist,track,date "
            "-of json \"$1\" </dev/null 2>/dev/null | tr -d \"\\n\"; echo; }' sh";
 }
 
@@ -58,6 +58,7 @@ bool parseProbeLine(const QByteArray &line, LocalTrack *track)
     track->artist = tag(tags, "artist");
     if (track->artist.isEmpty()) track->artist = tag(tags, "album_artist");
     track->album = tag(tags, "album");
+    track->year = parseTagYear(tag(tags, "date"));
     bool ok = false;
     const int number = tag(tags, "track").section(QLatin1Char('/'), 0, 0).trimmed().toInt(&ok);
     track->number = ok && number > 0 && number < 10000 ? number : 0;

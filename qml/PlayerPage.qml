@@ -118,9 +118,7 @@ Page {
             Column {
                 id: transport
                 x: details.x
-                y: page.isPortrait ? Math.max(details.y + details.height + Theme.paddingLarge,
-                                              page.height - height - Theme.paddingLarge)
-                                   : details.y + details.height + Theme.paddingSmall
+                y: details.y + details.height + (page.isPortrait ? Theme.paddingLarge : Theme.paddingSmall)
                 width: details.width
                 spacing: Theme.paddingSmall
 
@@ -196,17 +194,44 @@ Page {
                         onClicked: window.cycleRepeat()
                     }
                 }
-                Label {
+                Item {
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * x
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.secondaryColor
-                    font.pixelSize: Theme.fontSizeExtraSmall
-                    truncationMode: TruncationMode.Fade
-                    textFormat: Text.PlainText
-                    text: (window.transcodeLabel ? window.transcodeLabel + " · " : info.format ? info.format + " · " : "") + (info.source || "")
-                          + (window.shuffle ? " · " + qsTr("Shuffle") : "")
-                          + (window.repeatMode === 1 ? " · " + qsTr("Repeat all") : window.repeatMode === 2 ? " · " + qsTr("Repeat one") : "")
+                    height: visible ? playbackInfo.height + 2 * Theme.paddingMedium : 0
+                    visible: !!info.source || playbackInfoDetails.text !== ""
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.paddingSmall
+                        color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityFaint)
+                    }
+                    Column {
+                        id: playbackInfo
+                        x: Theme.paddingMedium
+                        y: Theme.paddingMedium
+                        width: parent.width - 2 * x
+                        Label {
+                            width: parent.width
+                            visible: text !== ""
+                            color: Theme.highlightColor
+                            font.pixelSize: Theme.fontSizeSmall
+                            truncationMode: TruncationMode.Fade
+                            textFormat: Text.PlainText
+                            text: info.source || ""
+                        }
+                        Label {
+                            id: playbackInfoDetails
+                            width: parent.width
+                            visible: text !== ""
+                            color: Theme.secondaryColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: [window.transcodeLabel || info.format || "",
+                                   window.shuffle ? qsTr("Shuffle") : "",
+                                   window.repeatMode === 1 ? qsTr("Repeat all") : window.repeatMode === 2 ? qsTr("Repeat one") : ""]
+                                  .filter(function(label) { return label !== "" }).join(" · ")
+                        }
+                    }
                 }
             }
         }

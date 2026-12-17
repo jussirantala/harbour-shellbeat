@@ -1,7 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-// One album: cover header with artist, track count and total length, numbered tracks with durations.
+// One album: cover header with artist, year, track count and total length, numbered tracks with durations.
 Page {
     id: page
     property string artist
@@ -10,6 +10,7 @@ Page {
     property string albumLabel
     readonly property var window: __silica_applicationwindow_instance
     property var trackList: { library.trackCount; return library.tracks(artist, album) }
+    readonly property int albumYear: { library.trackCount; return library.albumYear(artist, album) }
     readonly property int totalSeconds: {
         var total = 0
         for (var i = 0; i < trackList.length; ++i) total += trackList[i].duration
@@ -81,7 +82,8 @@ Page {
                         width: parent.width
                         color: Theme.secondaryColor
                         font.pixelSize: Theme.fontSizeExtraSmall
-                        text: qsTr("%n track(s)", "", page.trackList.length) + (page.totalSeconds > 0 ? " · " + window.formatTime(page.totalSeconds * 1000) : "")
+                        truncationMode: TruncationMode.Fade
+                        text: (page.albumYear > 0 ? page.albumYear + " · " : "") + qsTr("%n track(s)", "", page.trackList.length) + (page.totalSeconds > 0 ? " · " + window.formatTime(page.totalSeconds * 1000) : "")
                     }
                 }
             }

@@ -47,7 +47,8 @@ Sailjail sandbox) but is not in the store yet.
 
 ### Library
 
-- Artists, albums and tracks tabs, search, and album and artist pages.
+- Artists, albums and tracks tabs, search, and album and artist pages. Album years appear when available.
+- Now playing groups the seek and playback controls above a source card; the mini player stays visible on Sources.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
   spaces, punctuation and featured-artist credits) and lengths are within three seconds. Ranking: local
   first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that

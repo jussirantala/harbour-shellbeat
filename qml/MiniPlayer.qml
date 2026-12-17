@@ -31,7 +31,7 @@ BackgroundItem {
         id: thumb
         x: Theme.horizontalPageMargin
         anchors.verticalCenter: parent.verticalCenter
-        width: Theme.itemSizeMedium
+        width: Theme.itemSizeMedium - Theme.paddingSmall
         source: window.nowPlaying.cover || ""
         label: window.nowPlaying.album || window.nowPlaying.title || ""
     }

@@ -64,6 +64,8 @@ The library is stored in **SQLite**, and exposed to QML through
 Qt list models for artists, albums and tracks. Browsing, filtering and search run
 against that cache rather than against the file tree, so it stays responsive even
 with a large remote collection.
+Album views show the most common tagged year when there is a clear choice. Older remote cache rows
+remain available offline and are refreshed on the next successful scan.
 
 ## Playback
 

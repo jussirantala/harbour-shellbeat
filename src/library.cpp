@@ -210,7 +210,9 @@ Library::Library(QObject *parent)
     m_stream.start();
     loadCachedRemoteTracks();
     mergeScan();
-    if (!m_folders.isEmpty()) rescan();
+    const bool needsMetadataRefresh = std::any_of(m_remoteTracks.cbegin(), m_remoteTracks.cend(),
+                                                  [](const LocalTrack &t) { return t.needsMetadataRefresh; });
+    if (!m_folders.isEmpty() || needsMetadataRefresh) rescan();
 }
 
 Library::~Library()
@@ -463,11 +465,37 @@ QVariantList Library::artists(const QString &filter) const
     return result;
 }
 
+int Library::albumYear(const QVector<int> &rows) const
+{
+    QHash<int, int> years;
+    for (int row : rows) {
+        const int year = m_scan.tracks.at(row).year;
+        if (year > 0) ++years[year];
+    }
+    int year = 0;
+    int bestCount = 0;
+    for (auto it = years.cbegin(); it != years.cend(); ++it) {
+        if (it.value() > bestCount) {
+            bestCount = it.value();
+            year = it.key();
+        } else if (it.value() == bestCount) {
+            year = 0;
+        }
+    }
+    return year;
+}
+
+int Library::albumYear(const QString &artist, const QString &album) const
+{
+    return albumYear(trackRows(m_scan, artist, album));
+}
+
 QVariantMap Library::albumSummary(const QString &artist, const QString &album, int tracks) const
 {
-    return QVariantMap{{QStringLiteral("artist"), artist}, {QStringLiteral("artistLabel"), artist.isEmpty() ? tr("Unknown artist") : artist},
+    const QVector<int> rows = trackRows(m_scan, artist, album);
+    return QVariantMap{{QStringLiteral("year"), albumYear(rows)}, {QStringLiteral("artist"), artist}, {QStringLiteral("artistLabel"), artist.isEmpty() ? tr("Unknown artist") : artist},
                        {QStringLiteral("name"), album}, {QStringLiteral("label"), album.isEmpty() ? tr("Unknown album") : album},
-                       {QStringLiteral("tracks"), tracks}, {QStringLiteral("cover"), coverFor(artist, album)}};
+                       {QStringLiteral("tracks"), tracks}, {QStringLiteral("cover"), rows.isEmpty() ? QString() : coverUrl(rows.first())}};
 }
 
 QVariantList Library::albums(const QString &artist) const

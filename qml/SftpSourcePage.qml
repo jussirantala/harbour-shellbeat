@@ -72,25 +72,28 @@ Page {
                 EnterKey.iconSource: "image://theme/icon-m-enter-next"
                 EnterKey.onClicked: hostField.focus = true
             }
-            TextField {
-                id: hostField
+            Row {
                 width: parent.width
-                label: qsTr("Host")
-                placeholderText: label
-                text: draft.host
-                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhUrlCharactersOnly
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: portField.focus = true
-            }
-            TextField {
-                id: portField
-                width: parent.width
-                label: qsTr("Port")
-                placeholderText: label
-                text: draft.port
-                inputMethodHints: Qt.ImhDigitsOnly
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: userField.focus = true
+                TextField {
+                    id: hostField
+                    width: parent.width - portField.width
+                    label: qsTr("Host")
+                    placeholderText: label
+                    text: draft.host
+                    inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhUrlCharactersOnly
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: portField.focus = true
+                }
+                TextField {
+                    id: portField
+                    width: Math.max(Theme.itemSizeHuge, parent.width / 4)
+                    label: qsTr("Port")
+                    placeholderText: label
+                    text: draft.port
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: userField.focus = true
+                }
             }
             TextField {
                 id: userField

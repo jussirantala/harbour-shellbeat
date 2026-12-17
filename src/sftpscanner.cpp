@@ -96,7 +96,7 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
     for (const LocalTrack &file : listing.files) {
         listed.insert(file.path);
         const auto it = cached.constFind(file.path);
-        if (it != cached.constEnd() && it->size == file.size && it->mtime == file.mtime && it->hasAudioProperties)
+        if (it != cached.constEnd() && it->size == file.size && it->mtime == file.mtime && it->hasAudioProperties && !it->needsMetadataRefresh)
             known.append(*it);
         else todo.append(file);
     }

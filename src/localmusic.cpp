@@ -13,6 +13,19 @@
 #include <algorithm>
 #include <climits>
 
+int parseTagYear(const QString &text)
+{
+    const QString date = text.trimmed();
+    if (date.size() < 4) return 0;
+    int year = 0;
+    for (int i = 0; i < 4; ++i) {
+        const ushort ch = date.at(i).unicode();
+        if (ch < '0' || ch > '9') return 0;
+        year = year * 10 + ch - '0';
+    }
+    return year;
+}
+
 namespace {
 constexpr int maxTagBytes = 4 * 1024 * 1024;
 
@@ -131,6 +144,7 @@ void readMp3(QIODevice &file, LocalTrack &track)
                     if (id == "TIT2" && track.title.isEmpty()) track.title = id3Text(tag.mid(pos, length));
                     if (id == "TPE1" && track.artist.isEmpty()) track.artist = id3Text(tag.mid(pos, length));
                     if (id == "TALB" && track.album.isEmpty()) track.album = id3Text(tag.mid(pos, length));
+                    if ((id == "TDRC" || id == "TYER") && !track.year) track.year = parseTagYear(id3Text(tag.mid(pos, length)));
                     if (id == "TRCK" && !track.number) track.number = parseTrackNumber(id3Text(tag.mid(pos, length)));
                 }
                 pos += length;
@@ -177,6 +191,7 @@ void readVorbisComments(const QByteArray &block, LocalTrack &track)
         if (key == "TITLE" && track.title.isEmpty()) track.title = value;
         if (key == "ARTIST" && track.artist.isEmpty()) track.artist = value;
         if (key == "ALBUM" && track.album.isEmpty()) track.album = value;
+        if (key == "DATE" && !track.year) track.year = parseTagYear(value);
         if (key == "TRACKNUMBER" && !track.number) track.number = parseTrackNumber(value);
     }
 }
@@ -270,6 +285,7 @@ void readMp4Item(QIODevice &file, Mp4BoxReader &reader, const Mp4Box &item, Loca
         else if (item.type == "\xa9" "ART" && track.artist.isEmpty()) track.artist = text;
         else if (item.type == "aART" && track.artist.isEmpty()) track.artist = text;
         else if (item.type == "\xa9" "alb" && track.album.isEmpty()) track.album = text;
+        else if (item.type == "\xa9" "day" && !track.year) track.year = parseTagYear(text);
         else if (item.type == "trkn" && !track.number && payload.size() >= 4)
             track.number = int(qFromBigEndian<quint16>(reinterpret_cast<const uchar *>(payload.constData() + 2)));
         return;

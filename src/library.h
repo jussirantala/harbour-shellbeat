@@ -147,10 +147,11 @@ public:
     // An empty name is the unknown artist/album.
     // Artists: {name, label, albums, tracks, cover}
     Q_INVOKABLE QVariantList artists(const QString &filter = QString()) const;
-    // Albums of one artist: {artist, artistLabel, name, label, tracks, cover}
+    // Albums of one artist: {artist, artistLabel, name, label, tracks, year, cover}
     Q_INVOKABLE QVariantList albums(const QString &artist) const;
     // All albums, filtered, same fields as albums()
     Q_INVOKABLE QVariantList allAlbums(const QString &filter = QString()) const;
+    Q_INVOKABLE int albumYear(const QString &artist, const QString &album) const;
     // Tracks of an album: {row, source, path, title, artist, number, duration}. Tracks are identified by source + path
     // ("track reference"); rows change when the library is rescanned.
     Q_INVOKABLE QVariantList tracks(const QString &artist, const QString &album) const;
@@ -236,6 +237,7 @@ signals:
 private:
     QStringList allowedRoots() const;
     QString allowedFolder(const QString &path) const;
+    int albumYear(const QVector<int> &rows) const;
     QVariantMap albumSummary(const QString &artist, const QString &album, int tracks) const;
     QString coverUrl(int row) const;
     QVariantMap itemFor(int row) const;

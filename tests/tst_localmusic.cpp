@@ -137,20 +137,20 @@ QString write(const QDir &dir, const QString &name, const QByteArray &data)
 
 void testId3v23Latin1AndUtf16(const QDir &d)
 {
-    const QString path = write(d, "a.mp3", id3(3, {frame("TIT2", "Caf\xe9", false, 0), frame("TPE1", QByteArray("\xff\xfeZ\0e\0", 6), false, 1), frame("TALB", "Alb", false, 0)}));
+    const QString path = write(d, "a.mp3", id3(3, {frame("TIT2", "Caf\xe9", false, 0), frame("TPE1", QByteArray("\xff\xfeZ\0e\0", 6), false, 1), frame("TALB", "Alb", false, 0), frame("TYER", "1998", false, 0)}));
     const LocalTrack t = readLocalTrack(path);
     CHECK(t.title == QString::fromUtf8("Caf\xc3\xa9"));
     CHECK(t.artist == "Ze");
-    CHECK(t.album == "Alb");
+    CHECK(t.album == "Alb" && t.year == 1998);
 }
 
 void testId3v24Utf8(const QDir &d)
 {
-    const QString path = write(d, "b.mp3", id3(4, {frame("TIT2", QString::fromUtf8("\xc3\xa4iti").toUtf8(), true), frame("TPE1", "Band", true), frame("TALB", "Rec", true)}));
+    const QString path = write(d, "b.mp3", id3(4, {frame("TIT2", QString::fromUtf8("\xc3\xa4iti").toUtf8(), true), frame("TPE1", "Band", true), frame("TALB", "Rec", true), frame("TDRC", "2024-12-17", true)}));
     const LocalTrack t = readLocalTrack(path);
     CHECK(t.title == QString::fromUtf8("\xc3\xa4iti"));
     CHECK(t.artist == "Band");
-    CHECK(t.album == "Rec");
+    CHECK(t.album == "Rec" && t.year == 2024);
 }
 
 void testId3v1Fallback(const QDir &d)
@@ -181,9 +181,9 @@ void testTitleOnlyAndGarbage(const QDir &d)
 void testFlac(const QDir &d)
 {
     LocalTrack t = readLocalTrack(write(d, "f.flac", flac(vorbisBlock({"title=Song", "ARTIST=Singer", "Album=Disc", "date=2001"}))));
-    CHECK(t.title == "Song" && t.artist == "Singer" && t.album == "Disc");
-    t = readLocalTrack(write(d, "g.flac", flac(vorbisBlock({"GENRE=x"}))));
-    CHECK(t.title == "g" && t.artist.isEmpty());
+    CHECK(t.title == "Song" && t.artist == "Singer" && t.album == "Disc" && t.year == 2001);
+    t = readLocalTrack(write(d, "g.flac", flac(vorbisBlock({"GENRE=x", "DATE=not a date"}))));
+    CHECK(t.title == "g" && t.artist.isEmpty() && t.year == 0);
     // Vorbis comment count larger than data must be rejected safely.
     QByteArray block = vorbisBlock({"TITLE=X"});
     block.replace(8, 4, le32(0x7fffffff));
@@ -251,10 +251,10 @@ void testTrackNumbers(const QDir &d)
 void testMp4(const QDir &d)
 {
     const QByteArray trkn = mp4Box("trkn", mp4Box("data", be32(0) + be32(0) + QByteArray("\0\0\0\5\0\x0c\0\0", 8)));
-    const QByteArray items = mp4Text("\xa9" "nam", "M4A Song") + mp4Text("\xa9" "ART", "M4A Artist") + mp4Text("\xa9" "alb", QString::fromUtf8("\xc3\xa4lbum").toUtf8()) + trkn;
+    const QByteArray items = mp4Text("\xa9" "nam", "M4A Song") + mp4Text("\xa9" "ART", "M4A Artist") + mp4Text("\xa9" "alb", QString::fromUtf8("\xc3\xa4lbum").toUtf8()) + mp4Text("\xa9" "day", "2012-01-19") + trkn;
     for (bool moovFirst : {true, false}) {
         const LocalTrack t = readLocalTrack(write(d, moovFirst ? "first.m4a" : "last.m4a", mp4(items, moovFirst)));
-        CHECK(t.title == "M4A Song" && t.artist == "M4A Artist" && t.album == QString::fromUtf8("\xc3\xa4lbum") && t.number == 5);
+        CHECK(t.title == "M4A Song" && t.artist == "M4A Artist" && t.album == QString::fromUtf8("\xc3\xa4lbum") && t.number == 5 && t.year == 2012);
     }
     // album-artist is used when there is no (c)ART
     LocalTrack t = readLocalTrack(write(d, "aa.m4a", mp4(mp4Text("aART", "Album Artist"), true)));

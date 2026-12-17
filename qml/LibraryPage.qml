@@ -29,7 +29,7 @@ Page {
                 rows.push({
                     kind: 1, title: albums[i].label, cover: albums[i].cover, artist: albums[i].artist, album: albums[i].name,
                     artistLabel: albums[i].artistLabel,
-                    subtitle: albums[i].artistLabel + " · " + qsTr("%n track(s)", "", albums[i].tracks)
+                    subtitle: albums[i].artistLabel + " · " + (albums[i].year > 0 ? albums[i].year : qsTr("%n track(s)", "", albums[i].tracks))
                 })
             }
         } else {
@@ -188,13 +188,13 @@ Page {
                 id: thumb
                 x: Theme.horizontalPageMargin
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.itemSizeMedium
+                width: Theme.itemSizeMedium - Theme.paddingSmall
                 source: modelData.cover
                 label: modelData.title
                 visible: modelData.kind !== 2
             }
             Icon {
-                x: Theme.horizontalPageMargin + (Theme.itemSizeMedium - width) / 2
+                x: thumb.x + (thumb.width - width) / 2
                 anchors.verticalCenter: parent.verticalCenter
                 source: "image://theme/icon-m-media-playlists"
                 visible: modelData.kind === 2

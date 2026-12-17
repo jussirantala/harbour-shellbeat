@@ -17,6 +17,8 @@ Page {
 
     SilicaFlickable {
         anchors.fill: parent
+        anchors.bottomMargin: miniPlayer.height
+        clip: true
         contentHeight: content.height + Theme.paddingLarge
         PullDownMenu {
             MenuItem {
@@ -53,12 +55,19 @@ Page {
                 delegate: BackgroundItem {
                     id: serverItem
                     width: content.width
-                    height: serverColumn.height + 2 * Theme.paddingMedium
+                    height: serverColumn.height + 2 * Theme.paddingLarge + Theme.paddingSmall
+                    Rectangle {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        height: parent.height - Theme.paddingSmall
+                        radius: Theme.paddingSmall
+                        color: Theme.rgba(Theme.highlightBackgroundColor, serverItem.highlighted ? Theme.opacityLow : Theme.opacityFaint)
+                    }
                     onClicked: pageStack.push(Qt.resolvedUrl("SftpSourcePage.qml"), { sourceId: modelData.id })
                     Column {
                         id: serverColumn
-                        x: Theme.horizontalPageMargin
-                        y: Theme.paddingMedium
+                        x: Theme.horizontalPageMargin + Theme.paddingMedium
+                        y: Theme.paddingLarge
                         width: parent.width - 2 * x
                         Label {
                             width: parent.width
@@ -113,7 +122,14 @@ Page {
                 delegate: ListItem {
                     id: folderItem
                     width: content.width
-                    contentHeight: Theme.itemSizeMedium
+                    contentHeight: Theme.itemSizeLarge
+                    Rectangle {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        height: parent.height - Theme.paddingSmall
+                        radius: Theme.paddingSmall
+                        color: Theme.rgba(Theme.highlightBackgroundColor, folderItem.highlighted ? Theme.opacityLow : Theme.opacityFaint)
+                    }
                     menu: ContextMenu {
                         MenuItem {
                             text: qsTr("Remove")
@@ -121,7 +137,7 @@ Page {
                         }
                     }
                     Column {
-                        x: Theme.horizontalPageMargin
+                        x: Theme.horizontalPageMargin + Theme.paddingMedium
                         width: parent.width - 2 * x
                         anchors.verticalCenter: parent.verticalCenter
                         Label {
@@ -142,4 +158,5 @@ Page {
         }
         VerticalScrollDecorator {}
     }
+    MiniPlayer { id: miniPlayer }
 }

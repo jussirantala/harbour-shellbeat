@@ -31,17 +31,17 @@ void testProbeParsing()
 {
     LocalTrack t;
     CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/a b/Example Artist - Example Song.mp3\",\"duration\":\"213.46\","
-                         "\"tags\":{\"TITLE\":\"Example Song\",\"artist\":\"Example Artist\",\"Album\":\"Example Album\",\"track\":\"3/12\"}}}\n", &t));
+                         "\"tags\":{\"TITLE\":\"Example Song\",\"artist\":\"Example Artist\",\"Album\":\"Example Album\",\"track\":\"3/12\",\"DATE\":\"2010-03-15\"}}}\n", &t));
     CHECK(t.path == "/m/a b/Example Artist - Example Song.mp3");
     CHECK(t.title == "Example Song" && t.artist == "Example Artist" && t.album == "Example Album");
-    CHECK(t.number == 3);
+    CHECK(t.number == 3 && t.year == 2010);
     CHECK(t.durationSeconds == 213);
     CHECK(parseProbeLine(R"({"streams":[{"codec_name":"alac","sample_rate":"48000"}],"format":{"filename":"/m/track.m4a","bit_rate":"784000"}})", &t));
     CHECK(t.bitrate == 784000 && t.sampleRate == 48000 && t.lossless && t.hasAudioProperties);
 
     LocalTrack u;
     CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/no tags.flac\"}}", &u));
-    CHECK(u.title == "no tags" && u.artist.isEmpty() && u.number == 0);
+    CHECK(u.title == "no tags" && u.artist.isEmpty() && u.number == 0 && u.year == 0);
 
     LocalTrack v;
     CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/x.ogg\",\"tags\":{\"album_artist\":\"Band\",\"track\":\"x\"}}}", &v));
@@ -122,13 +122,16 @@ void testCache()
     CHECK(cache.isOpen());
     LocalTrack a;
     a.path = "/m/a.mp3"; a.title = "A"; a.artist = "X"; a.album = "Y"; a.number = 2; a.size = 10; a.mtime = 20; a.durationSeconds = 33;
+    a.year = 2002;
     a.bitrate = 160000; a.sampleRate = 44100; a.hasAudioProperties = true;
     LocalTrack b = a;
-    b.path = "/m/b.mp3"; b.title = "B";
+    b.path = "/m/b.mp3"; b.title = "B"; b.year = 0;
     CHECK(cache.store("s1", {a, b}));
     CHECK(cache.store("s2", {a}));
     QHash<QString, LocalTrack> loaded = cache.load("s1");
     CHECK(loaded.size() == 2);
+    CHECK(loaded.value(a.path).year == 2002 && !loaded.value(a.path).needsMetadataRefresh);
+    CHECK(loaded.value(b.path).year == 0 && !loaded.value(b.path).needsMetadataRefresh);
     CHECK(loaded.value("/m/a.mp3").title == "A" && loaded.value("/m/a.mp3").size == 10 && loaded.value("/m/a.mp3").mtime == 20);
     CHECK(loaded.value("/m/a.mp3").number == 2 && loaded.value("/m/a.mp3").durationSeconds == 33);
     CHECK(loaded.value(a.path).bitrate == 160000 && loaded.value(a.path).sampleRate == 44100 && loaded.value(a.path).hasAudioProperties);
@@ -159,6 +162,12 @@ void testCacheMigration()
     CHECK(cache.isOpen());
     const LocalTrack t = cache.load("s1").value("/t.mp3");
     CHECK(t.title == "Title" && t.bitrate == 160000 && !t.hasAudioProperties);
+    CHECK(t.year == 0 && t.needsMetadataRefresh && t.mtime == 10);
+    LocalTrack refreshed = t;
+    refreshed.year = 2017;
+    CHECK(cache.store("s1", {refreshed}));
+    CHECK(cache.load("s1").value(t.path).year == 2017);
+    CHECK(!cache.load("s1").value(t.path).needsMetadataRefresh);
 }
 
 void testTagsFromGenericDevice()

@@ -43,7 +43,7 @@ Page {
                 id: thumb
                 x: Theme.horizontalPageMargin
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.itemSizeMedium
+                width: Theme.itemSizeMedium - Theme.paddingSmall
                 source: modelData.cover
                 label: modelData.label
             }
@@ -66,7 +66,7 @@ Page {
                     width: parent.width
                     color: Theme.secondaryColor
                     font.pixelSize: Theme.fontSizeExtraSmall
-                    text: qsTr("%n track(s)", "", modelData.tracks)
+                    text: (modelData.year > 0 ? modelData.year + " · " : "") + qsTr("%n track(s)", "", modelData.tracks)
                 }
             }
         }
