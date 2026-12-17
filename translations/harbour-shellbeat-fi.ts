@@ -356,7 +356,7 @@
     </message>
     <message>
         <source>All sources are switched off</source>
-        <translation type="unfinished"></translation>
+        <translation>Kaikki lähteet ovat pois päältä</translation>
     </message>
     <message>
         <location line="+1" />
@@ -1071,7 +1071,7 @@
     </message>
     <message>
         <source>Switched off</source>
-        <translation type="unfinished"></translation>
+        <translation>Pois päältä</translation>
     </message>
     <message numerus="yes">
         <location line="+1" />
