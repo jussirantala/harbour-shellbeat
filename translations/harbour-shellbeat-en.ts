@@ -550,12 +550,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+5"/>
-        <source>Data saver preset</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+4"/>
+        <location line="+9"/>
         <source>Low · 64 kbps · about 29 MB/h</source>
         <translation type="unfinished"></translation>
     </message>
@@ -570,8 +565,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Data saver: the server sends a smaller audio stream while you listen (Opus, 64–128 kbps). Your music files are only read, never changed, and nothing is saved on the server. Needs ffmpeg on the server. It applies from the next track you play and never affects local tracks. Data estimates exclude protocol overhead.</source>
+        <location line="-6"/>
+        <source>Data saver sound quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>A smaller audio stream for SFTP tracks. Nothing is saved on the server. Needs ffmpeg on the server.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

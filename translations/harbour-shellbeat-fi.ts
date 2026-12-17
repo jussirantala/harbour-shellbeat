@@ -519,8 +519,8 @@
     </message>
     <message>
         <location line="+5" />
-        <source>Data saver preset</source>
-        <translation>Datansäästön taso</translation>
+        <source>Data saver sound quality</source>
+        <translation>Datansäästön äänenlaatu</translation>
     </message>
     <message>
         <location line="+4" />
@@ -538,7 +538,12 @@
         <translation>Korkea · 128 kbps · noin 58 Mt/h</translation>
     </message>
     <message>
-        <location line="+54" />
+        <location line="+8" />
+        <source>A smaller audio stream for SFTP tracks. Nothing is saved on the server. Needs ffmpeg on the server.</source>
+        <translation>Pienempi äänivirta SFTP-kappaleille. Palvelimelle ei tallenneta mitään. Palvelimelle on asennettava ffmpeg.</translation>
+    </message>
+    <message>
+        <location line="+46" />
         <source>Now playing shows</source>
         <translation>Nyt soi -näkymässä</translation>
     </message>
@@ -608,12 +613,7 @@
         <translation>Laatu</translation>
     </message>
     <message>
-        <location line="+23" />
-        <source>Data saver: the server sends a smaller audio stream while you listen (Opus, 64–128 kbps). Your music files are only read, never changed, and nothing is saved on the server. Needs ffmpeg on the server. It applies from the next track you play and never affects local tracks. Data estimates exclude protocol overhead.</source>
-        <translation>Datansäästö: palvelin lähettää kuunnellessasi pienemmän äänivirran (Opus, 64–128 kbps). Musiikkitiedostojasi vain luetaan, niitä ei koskaan muuteta, eikä palvelimelle tallenneta mitään. Palvelimelle on asennettava ffmpeg. Muutos tulee voimaan seuraavasta toistettavasta kappaleesta, eikä se koske paikallisia kappaleita. Datamääräarviot eivät sisällä protokollan omaa liikennettä.</translation>
-    </message>
-    <message>
-        <location line="+2" />
+        <location line="+25" />
         <source>Data saver per server</source>
         <translation>Datansäästö palvelimittain</translation>
     </message>

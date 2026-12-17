@@ -28,7 +28,7 @@ Page {
             }
             ComboBox {
                 width: parent.width
-                label: qsTr("Data saver preset")
+                label: qsTr("Data saver sound quality")
                 enabled: library.qualityMode === 1
                 currentIndex: library.qualityPreset
                 menu: ContextMenu {
@@ -42,7 +42,7 @@ Page {
                 width: parent.width - 2 * x
                 color: Theme.secondaryColor
                 wrapMode: Text.Wrap
-                text: qsTr("Data saver: the server sends a smaller audio stream while you listen (Opus, 64–128 kbps). Your music files are only read, never changed, and nothing is saved on the server. Needs ffmpeg on the server. It applies from the next track you play and never affects local tracks. Data estimates exclude protocol overhead.")
+                text: qsTr("A smaller audio stream for SFTP tracks. Nothing is saved on the server. Needs ffmpeg on the server.")
             }
             SectionHeader { text: qsTr("Data saver per server") }
             Label {
