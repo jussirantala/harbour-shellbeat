@@ -121,17 +121,28 @@ void localCover(const QString &path, QImage *image)
     if (track.open(QIODevice::ReadOnly)) *image = scaled(embeddedPicture(track, path));
 }
 
+// A server that could not be reached is not tried again for a minute. Every try can block the single image reader
+// thread for the connect timeout, and with an unreachable server each album would otherwise wait its own turn, which
+// kept the covers of reachable sources on the note for minutes after a rescan.
+QHash<QString, qint64> connectFailures; // source id -> time of the last failed connection (ms since epoch); under remoteMutex
+constexpr qint64 connectRetryMs = 60 * 1000;
+
 bool remoteSession(const QString &sourceId, SshClient **client)
 {
     if (!remoteClient || remoteClientSource != sourceId) {
         remoteClient.reset();
         SftpSource source;
         if (!SourceStore::findSource(sourceId, &source) || !source.enabled) return false;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (now - connectFailures.value(sourceId, 0) < connectRetryMs) return false;
         std::unique_ptr<SshClient> fresh(new SshClient);
         QString error;
         if (fresh->open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok
-            || !fresh->openSftp(&error))
+            || !fresh->openSftp(&error)) {
+            connectFailures.insert(sourceId, QDateTime::currentMSecsSinceEpoch());
             return false;
+        }
+        connectFailures.remove(sourceId);
         remoteClient = std::move(fresh);
         remoteClientSource = sourceId;
     }
