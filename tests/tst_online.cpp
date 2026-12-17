@@ -1,11 +1,15 @@
 // Plain Qt test of the lyrics and online-lookup helpers that need no network: LRC parsing, embedded lyrics in
 // ID3/FLAC/MP4, sidecar names, LRCLIB and MusicBrainz request URLs and JSON parsing (fixtures are inline and fictional).
 
-#include "lyrics.h"
+#include "lyricslookup.h"
 #include "onlinemeta.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <QUrlQuery>
 #include <cstdio>
@@ -132,6 +136,40 @@ void testSidecars()
     CHECK(lyricsSidecarPaths("/m/.hidden") == (QStringList{"/m/.hidden.lrc", "/m/.hidden.txt"}));
 }
 
+void testLyricsLookupPrecedence()
+{
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    if (!dir.isValid()) return;
+    const QString cache = dir.path() + QStringLiteral("/cache");
+    qputenv("XDG_CACHE_HOME", QFile::encodeName(cache));
+    const QString lyricsCache = cache + QStringLiteral("/tst_online/lyrics/");
+    CHECK(QDir().mkpath(lyricsCache));
+    const QString key = QString::fromLatin1(QCryptographicHash::hash("Artist\nSong\nAlbum\n231", QCryptographicHash::Sha1).toHex());
+    auto write = [](const QString &path, const QByteArray &data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    };
+    CHECK(write(lyricsCache + key + ".json", "{\"plainLyrics\":\"Cached lyrics\"}"));
+    const QString base = dir.path() + QStringLiteral("/Artist - Song");
+    const TrackRef track{{}, base + ".mp3", "Song", "Artist", 0};
+    CHECK(write(base + ".lrc", "[00:02.00]Sidecar lyrics"));
+    const QByteArray frame = id3Frame("USLT", QByteArray("\x03" "eng\0", 5) + "Embedded lyrics");
+    CHECK(write(track.path, QByteArray("ID3\x04\0\0", 6) + syncSafe(frame.size()) + frame));
+    auto lookup = [&](const char *origin, const char *text, const char *extension) {
+        LyricsThread worker(track, "Album", 231, true);
+        worker.start();
+        worker.wait();
+        CHECK(!worker.askedOnline);
+        CHECK(worker.origin == origin && worker.result.plain == text && worker.sidecarExtension == extension);
+    };
+    lookup("embedded", "Embedded lyrics", "");
+    CHECK(write(track.path, "no tags"));
+    lookup("sidecar", "Sidecar lyrics", ".lrc");
+    CHECK(QFile::remove(base + ".lrc"));
+    lookup("online", "Cached lyrics", "");
+}
+
 void testLrclib()
 {
     const QUrl url = QUrl::fromEncoded(lrclibGetUrl("A & B", "Song: \"x\"", "Album", 215));
@@ -189,6 +227,7 @@ int main(int argc, char **argv)
     testLrc();
     testEmbedded();
     testSidecars();
+    testLyricsLookupPrecedence();
     testLrclib();
     testMusicBrainz();
     if (failures) {

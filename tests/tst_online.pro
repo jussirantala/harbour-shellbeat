@@ -7,3 +7,7 @@ QT = core network
 SOURCES += tst_online.cpp ../src/lyrics.cpp ../src/onlinemeta.cpp
 HEADERS += ../src/lyrics.h ../src/onlinemeta.h
 INCLUDEPATH += ../src
+
+SOURCES += ../src/lyricslookup.cpp ../src/sources.cpp ../src/sshclient.cpp
+HEADERS += ../src/lyricslookup.h ../src/sources.h ../src/sshclient.h
+include(../3rdparty/libssh2.pri)
