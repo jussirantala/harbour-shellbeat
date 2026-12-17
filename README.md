@@ -8,6 +8,8 @@ browse, filter and search. No server software is needed: just music files on a m
 over SSH. Version **0.4.0** is the first public release. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
+<p align="center"><img src="docs/screenshots/now-playing.png" width="270" alt="Now playing"></p>
+
 ## Features
 
 ### Sources and scanning
@@ -111,13 +113,22 @@ Declared in the Sailjail profile (`harbour-shellbeat.desktop`):
 
 ## Install
 
-Download `harbour-shellbeat-0.4.3-2.aarch64.rpm` (or the zip with checksums) from the
+Download the latest release RPM for your architecture (or the zip with checksums) from the
 [Releases](https://github.com/jussirantala/harbour-shellbeat/releases) page and install it with
-`devel-su pkcon install-local harbour-shellbeat-0.4.3-2.aarch64.rpm` or open it in a file manager. Only
-**aarch64** is built for now; armv7hl is not available yet. The first launch asks you to approve the
-permissions. Verify the download with `SHA256SUMS`.
+`devel-su pkcon install-local <file>.rpm` or open it in a file manager. Verify the download with
+`SHA256SUMS`. The first launch asks you to approve the permissions.
+
+Supported architectures: **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built with the
+Sailfish SDK and passes the Harbour validator, but has not been tested on a 32-bit device yet.
 
 How to set up a server: see [docs/server-setup.md](docs/server-setup.md).
+
+## Uninstall
+
+Remove the app with `devel-su pkcon remove harbour-shellbeat`, or long-press its icon in the app grid.
+The app's data (settings, library cache, imported keys) stays in
+`~/.local/share/io.github.jussirantala/harbour-shellbeat` and
+`~/.config/io.github.jussirantala/harbour-shellbeat`; delete those folders to remove it too.
 
 ## Build
 
@@ -139,6 +150,9 @@ rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```
 
+On an x86_64 Linux host with Docker, `tools/build-docker.sh armv7hl` (or `aarch64`) builds the RPM with the
+Sailfish SDK image; see [docs/development.md](docs/development.md).
+
 Tests live in `tests/` (`qmake tests/tests.pro && make && ` run the `tst_*` binaries). Fixtures are
 generated at test time.
 
@@ -152,12 +166,18 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
 ## Known limitations
 
 - The Finnish translation is unfinished; untranslated strings appear in English.
-- Only aarch64 is built; armv7hl and i486 are not.
+- aarch64 and armv7hl are built (armv7hl untested on a device); i486 is not.
 - Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
   UI, and the Data saver “play original?” fallback dialog.
 - M4A files need a `moov` box (see above). WAV is scanned, but formats beyond those listed are untested.
 - Data saver needs server-side `ffmpeg` with libopus and command access; plain SFTP-only servers play
   original quality only.
+
+## Contributing
+
+Pull requests go to `main`. Use [Conventional Commits](https://www.conventionalcommits.org) for commit
+messages, enable the hooks with `git config core.hooksPath .githooks`, and run `tools/check.sh` before
+pushing.
 
 ## Documentation
 

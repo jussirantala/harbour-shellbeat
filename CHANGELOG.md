@@ -11,6 +11,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - If the source of the playing track is switched off, that track finishes and is then skipped.
 - RPM release 2: Finnish translation of the source switch texts ("Pois päältä", "Kaikki lähteet ovat pois päältä").
 - RPM release 3: fix the bright separator bars between every Queue and playlist row (the drag drop indicator was always visible).
+- RPM release 3 is also built for armv7hl (32-bit ARM) with the Sailfish SDK Docker image (`tools/build-docker.sh`); it passes the Harbour validator but is untested on a 32-bit device.
 
 ## 0.4.2 - 2026-12-17
 

@@ -13,8 +13,9 @@ artists and albums that you can browse, filter and search.
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
-**Current version: 0.4.3** (aarch64). Build it from source as described in [Development](development/);
-earlier aarch64 RPMs are on the
+**Current version: 0.4.3**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
+with the Sailfish SDK and checked by the Harbour validator, but has not been tested on a 32-bit device yet.
+Build it from source as described in [Development](development/); earlier aarch64 RPMs are on the
 [Releases page](https://github.com/jussirantala/harbour-shellbeat/releases).
 
 ## Screenshots
@@ -76,7 +77,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
 
 ## Limitations
 
-Only aarch64 is built. Seeking in a Data saver stream restarts the stream at the new position, so it can
+The armv7hl build is untested on a device (i486 is not built). Seeking in a Data saver stream restarts the stream at the new position, so it can
 take a moment.
 
 ## Pages
