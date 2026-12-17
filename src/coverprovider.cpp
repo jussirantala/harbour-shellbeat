@@ -67,18 +67,32 @@ bool onlineCoversEnabled()
     return settings.value(QStringLiteral("online/covers"), false).toBool();
 }
 
+// Online lookups that failed without an answer (timeout, no network), by album; not retried for an hour.
+QMutex onlineFailuresMutex;
+QHash<QString, QDateTime> onlineFailures;
+constexpr int onlineFailureRetrySeconds = 3600;
+
 // Online lookup (opt-in) with a disk cache of misses: an album without a cover is not asked for again for a week.
 QImage onlineCover(const QString &artist, const QString &album, QImage (*decode)(const QByteArray &))
 {
-    const QString miss = cachePath(QStringLiteral("online-miss\n") + artist + QLatin1Char('\n') + album) + QStringLiteral(".miss");
+    const QString albumText = artist + QLatin1Char('\n') + album;
+    const QString miss = cachePath(QStringLiteral("online-miss\n") + albumText) + QStringLiteral(".miss");
     const QFileInfo missInfo(miss);
     if (missInfo.exists() && missInfo.lastModified().secsTo(QDateTime::currentDateTime()) < 7 * 24 * 3600) return {};
+    {
+        QMutexLocker lock(&onlineFailuresMutex);
+        const auto failure = onlineFailures.constFind(albumText);
+        if (failure != onlineFailures.constEnd() && failure.value().secsTo(QDateTime::currentDateTime()) < onlineFailureRetrySeconds) return {};
+    }
     bool definitive = false;
     const QByteArray bytes = fetchOnlineCover(artist, album, &definitive);
     const QImage image = bytes.isEmpty() ? QImage() : decode(bytes);
     if (image.isNull() && definitive) {
         QFile f(miss);
         if (f.open(QIODevice::WriteOnly)) f.write("-");
+    } else if (image.isNull()) {
+        QMutexLocker lock(&onlineFailuresMutex);
+        onlineFailures.insert(albumText, QDateTime::currentDateTime());
     }
     return image;
 }

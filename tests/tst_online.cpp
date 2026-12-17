@@ -1,4 +1,4 @@
-// Plain Qt test of the lyrics and online-lookup helpers that need no network: LRC parsing, embedded lyrics in
+// Plain Qt test of the lyrics and online-lookup helpers that need no internet access: LRC parsing, embedded lyrics in
 // ID3/FLAC/MP4, sidecar names, LRCLIB and MusicBrainz request URLs and JSON parsing (fixtures are inline and fictional).
 
 #include "lyricslookup.h"
@@ -8,7 +8,10 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEvent>
 #include <QFile>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QUrlQuery>
@@ -25,6 +28,36 @@ void check(bool ok, const char *what, int line)
     }
 }
 #define CHECK(cond) check((cond), #cond, __LINE__)
+
+class EventRecorder : public QObject
+{
+public:
+    bool received = false;
+
+protected:
+    void customEvent(QEvent *) override { received = true; }
+};
+
+// The Qt Quick image reader thread calls httpsGet. Queued events must not run inside the call: a nested event loop
+// there ran the next queued cover request inside the online cover lookup, which then waited for itself forever.
+// The local server accepts the connection and never answers, so this also checks the timeout.
+void testHttpsGetRunsNoQueuedEventsAndTimesOut()
+{
+    QTcpServer silentServer;
+    CHECK(silentServer.listen(QHostAddress::LocalHost));
+    EventRecorder recorder;
+    QCoreApplication::postEvent(&recorder, new QEvent(QEvent::User));
+    QElapsedTimer clock;
+    clock.start();
+    int status = -1;
+    const QByteArray url = "https://127.0.0.1:" + QByteArray::number(silentServer.serverPort()) + "/";
+    CHECK(httpsGet(url, &status, 300).isEmpty());
+    CHECK(status == 0);
+    CHECK(clock.elapsed() < 5000);
+    CHECK(!recorder.received);
+    QCoreApplication::sendPostedEvents(&recorder);
+    CHECK(recorder.received);
+}
 
 void testLrc()
 {
@@ -224,12 +257,16 @@ void testMusicBrainz()
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    // No bearer plugins: Qt's connman bearer thread is still making D-Bus calls when a short test exits, which hung
+    // or crashed the exit (QDBusConnection teardown) in about one run of six.
+    QCoreApplication::setLibraryPaths(QStringList());
     testLrc();
     testEmbedded();
     testSidecars();
     testLyricsLookupPrecedence();
     testLrclib();
     testMusicBrainz();
+    testHttpsGetRunsNoQueuedEventsAndTimesOut();
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;
