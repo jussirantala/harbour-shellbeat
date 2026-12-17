@@ -21,6 +21,14 @@ Sailjail sandbox) but is not in the store yet.
 - **Server-side scan:** when `ffprobe` is available on the server (also found in `~/.local/bin` and
   `~/bin`), tags are read there and only metadata travels over the network. Without it, Shellbeat falls
   back to SFTP and reads tags from parts of each file. Unchanged files are skipped on rescans.
+- **Per-source switch:** every folder and server on the Sources page has an on/off switch (on by
+  default, kept across restarts and upgrades). A source that is off disappears from the library, search,
+  counts and the app cover, and is never scanned or connected to (no ffprobe, cover or lyrics lookups).
+  Its cached index is kept, so switching it on again is instant, with no rescan. Its queue and playlist
+  entries stay but are greyed out and skipped like unavailable tracks (also by the lock screen and
+  headset buttons). The duplicate filter only looks at sources that are on. If you switch off the source
+  of the playing track, that track keeps playing and is skipped afterwards; seeking inside a Data saver
+  stream of it is not possible once the source is off.
 - Tags are read from ID3 (MP3), Vorbis comments (FLAC, Ogg, Opus) and MP4 atoms (M4A/AAC);
   the library also scans WAV files.
 
@@ -103,9 +111,9 @@ Declared in the Sailjail profile (`harbour-shellbeat.desktop`):
 
 ## Install
 
-Download `harbour-shellbeat-0.4.0-2.aarch64.rpm` (or the zip with checksums) from the
+Download `harbour-shellbeat-0.4.3-2.aarch64.rpm` (or the zip with checksums) from the
 [Releases](https://github.com/jussirantala/harbour-shellbeat/releases) page and install it with
-`devel-su pkcon install-local harbour-shellbeat-0.4.0-2.aarch64.rpm` or open it in a file manager. Only
+`devel-su pkcon install-local harbour-shellbeat-0.4.3-2.aarch64.rpm` or open it in a file manager. Only
 **aarch64** is built for now; armv7hl is not available yet. The first launch asks you to approve the
 permissions. Verify the download with `SHA256SUMS`.
 
@@ -126,7 +134,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.4.0/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.4.0.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.4.3/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.4.3.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```

@@ -2,6 +2,14 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.4.3 - 2026-12-17
+
+- Add an on/off switch for every local folder and SFTP server on the Sources page. A source that is off is hidden
+  from the library, search, counts and the app cover, is never scanned or connected to, and its queue and playlist
+  entries are greyed out and skipped (also by media keys). Its cached index is kept, so switching it on again is
+  instant. Sources stay on after upgrading. The duplicate filter only considers sources that are on.
+- If the source of the playing track is switched off, that track finishes and is then skipped.
+
 ## 0.4.2 - 2026-12-17
 
 - Show album years from file tags in the library and album header when available.

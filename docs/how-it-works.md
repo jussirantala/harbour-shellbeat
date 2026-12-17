@@ -73,6 +73,9 @@ remain available offline and are refreshed on the next successful scan.
 
 If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
 
+- A source that is switched off on the Sources page is skipped everywhere: no scan, connection, ffprobe,
+  cover or lyrics lookup. Its queue entries are treated as unavailable and skipped. The track that is playing
+  when its source is switched off plays to the end.
 - **Local files** are handed to the player directly. Duplicate copies of a track are hidden by default
   (local first, then lossless, bitrate, sample rate).
 - **SFTP files** are not downloaded first. They are streamed through a small

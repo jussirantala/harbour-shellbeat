@@ -33,6 +33,9 @@ It is built for the Jolla Store but is not in the store yet.
 - **Lyrics** from tags, `.lrc` / `.txt` files or (optionally) LRCLIB, with synced highlighting and a
   Cover/Lyrics toggle on Now playing.
 - **Tab search** (optional): opens Songsterr in the browser.
+- **Sources on/off:** a switch per folder and server hides it from the library and stops all scanning and
+  connecting for it; the cached index stays, so turning it on is instant. Its queue and playlist entries are
+  greyed out and skipped.
 - **Hide duplicates:** local copies first, then lossless, then bitrate, then sample rate. The toggle is
   in Settings; the library header does not display a hidden-copy count.
 - **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps) made with
