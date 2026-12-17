@@ -49,9 +49,10 @@ ApplicationWindow {
     function toRef(item) {
         return { source: item.source || "", path: item.path, title: item.title || "", artist: item.artist || "", orig: item.orig || 0 }
     }
+    // Plain objects: ListModel items passed to C++ arrive as empty maps (advance() and saveQueue() would see no paths).
     function queueArray() {
         var result = []
-        for (var i = 0; i < queueData.count; ++i) result.push(queueData.get(i))
+        for (var i = 0; i < queueData.count; ++i) result.push(toRef(queueData.get(i)))
         return result
     }
     // Key of the playing queue item as a plain string, set together with nowPlaying. List delegates compare against it

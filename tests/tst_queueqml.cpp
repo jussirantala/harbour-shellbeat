@@ -25,7 +25,11 @@ public:
     Q_INVOKABLE QUrl urlFor(const QString &, const QString &path) { attempts.append(path); return {}; }
     Q_INVOKABLE int advance(const QVariantList &items, int index, int step, int repeat, bool) const
     {
-        return index + step < items.size() ? index + step : repeat ? 0 : -1;
+        // Like the real library: an item without a path (a ListModel object that did not convert) is unavailable.
+        const int target = index + step;
+        if (target >= 0 && target < items.size() && !items.at(target).toMap().value(QStringLiteral("path")).toString().isEmpty())
+            return target;
+        return repeat ? 0 : -1;
     }
     Q_INVOKABLE QVariantList artists(const QString &) const { return {}; }
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
