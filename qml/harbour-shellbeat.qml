@@ -323,7 +323,7 @@ ApplicationWindow {
         saveSoon()
     }
     function seek(milliseconds) {
-        mpris.position = Math.max(0, milliseconds) * 1000
+        mpris.position = Math.max(0, milliseconds)
         mpris.seeked(mpris.position)
         if (!sourceLoaded) {
             restoredPosition = milliseconds
@@ -401,10 +401,11 @@ ApplicationWindow {
         target: Qt.application
         onStateChanged: if (Qt.application.state !== Qt.ApplicationActive) app.saveNow()
     }
-    onPlayingChanged: { saveNow(); mpris.position = position * 1000 }
+    onPlayingChanged: { saveNow(); mpris.position = position }
     Component.onCompleted: tryRestore()
 
     // ---- system media controls (lock screen, headset and Bluetooth buttons) via MPRIS
+    // Amber.Mpris takes and reports durations, positions and seek offsets in milliseconds and converts to D-Bus microseconds.
     property int trackSerial: 0
     onCurrentKeyChanged: { trackSerial = trackSerial + 1; updateMprisMetadata() }
     function updateMprisMetadata() {
@@ -413,9 +414,9 @@ ApplicationWindow {
         mpris.metaData.title = track.title || ""
         mpris.metaData.contributingArtist = track.artistLabel ? [track.artistLabel] : []
         mpris.metaData.albumTitle = track.albumLabel || ""
-        mpris.metaData.duration = duration * 1000
+        mpris.metaData.duration = duration
         mpris.metaData.artUrl = track.cover ? library.coverFileUrl(track.cover) : ""
-        mpris.position = position * 1000
+        mpris.position = position
     }
     onNowPlayingChanged: updateMprisMetadata()
     onDurationChanged: updateMprisMetadata()
@@ -439,9 +440,9 @@ ApplicationWindow {
         onStopRequested: if (app.playing) app.togglePlayback()
         onNextRequested: app.next()
         onPreviousRequested: app.previous()
-        onSeekRequested: if (app.hasTrack) app.seek(Math.min(Math.max(0, app.position + offset / 1000), app.duration))
+        onSeekRequested: if (app.hasTrack) app.seek(Math.min(Math.max(0, app.position + offset), app.duration))
         onSetPositionRequested: {
-            if (app.hasTrack && trackId === mpris.metaData.trackId) app.seek(Math.min(Math.max(0, position / 1000), app.duration))
+            if (app.hasTrack && trackId === mpris.metaData.trackId) app.seek(Math.min(Math.max(0, position), app.duration))
         }
     }
     // The cover file for MPRIS only exists once the cover provider has loaded the image, so load it invisibly.
@@ -458,7 +459,7 @@ ApplicationWindow {
         interval: 1000
         repeat: true
         running: app.playing
-        onTriggered: mpris.position = app.position * 1000
+        onTriggered: mpris.position = app.position
     }
 
     MediaPlayer {
