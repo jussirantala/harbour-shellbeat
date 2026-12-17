@@ -28,6 +28,11 @@ earlier aarch64 RPMs are on the
   <tr>
     <td><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" width="270" alt="Now playing with lyrics (text blurred)"><br>Now playing with lyrics (blurred here)</td>
     <td><img src="{{ '/screenshots/queue.png' | relative_url }}" width="270" alt="Queue"><br>Queue</td>
+    <td><img src="{{ '/screenshots/sources.png' | relative_url }}" width="270" alt="Sources with on/off switches"><br>Sources with on/off switches (details hidden)</td>
+  </tr>
+  <tr>
+    <td><img src="{{ '/screenshots/settings.png' | relative_url }}" width="270" alt="Playback preferences"><br>Playback preferences</td>
+    <td><img src="{{ '/screenshots/cover.png' | relative_url }}" width="270" alt="App cover with Play and Next actions"><br>App cover</td>
   </tr>
 </table>
 
