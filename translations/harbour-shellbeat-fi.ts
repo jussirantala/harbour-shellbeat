@@ -1205,7 +1205,7 @@
     <message>
         <location filename="../qml/harbour-shellbeat.qml" line="33" />
         <source>Buffering… %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Puskuroidaan… %1 %</translation>
     </message>
 </context>
 </TS>
