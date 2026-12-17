@@ -2,6 +2,12 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.4.2 - 2026-12-17
+
+- Show album years from file tags in the library and album header when available.
+- Refine artwork spacing, group Now playing controls, and show playback details in a source card.
+- Give Sources inset cards and a mini player; place SFTP host and port side by side.
+
 ## 0.4.1 - 2026-12-17
 
 ### Added
