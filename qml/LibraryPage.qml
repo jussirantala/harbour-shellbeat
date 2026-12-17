@@ -48,6 +48,16 @@ Page {
         if (row.kind === 1) return library.albumItems(row.artist, row.album)
         return window.playlistItems(row.id, false)
     }
+    // An artist with a single album opens that album directly; the artist page would only list it.
+    function openArtist(row) {
+        var albums = library.albums(row.artist)
+        if (albums.length === 1)
+            pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
+                artist: row.artist, album: albums[0].name, albumLabel: albums[0].label, artistLabel: row.title
+            })
+        else
+            pageStack.push(Qt.resolvedUrl("AlbumsPage.qml"), { artist: row.artist, artistLabel: row.title })
+    }
     function countText() {
         var n = rows.length
         if (tab === 0) return qsTr("%n artist(s)", "", n)
@@ -167,7 +177,7 @@ Page {
             contentHeight: Theme.itemSizeLarge
             onClicked: {
                 if (modelData.kind === 0)
-                    pageStack.push(Qt.resolvedUrl("AlbumsPage.qml"), { artist: modelData.artist, artistLabel: modelData.title })
+                    page.openArtist(modelData)
                 else if (modelData.kind === 1)
                     pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
                         artist: modelData.artist, album: modelData.album, albumLabel: modelData.title, artistLabel: modelData.artistLabel
