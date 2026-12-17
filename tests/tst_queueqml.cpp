@@ -2,6 +2,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QScopedPointer>
 #include <QGuiApplication>
 #include <QTimer>
@@ -35,6 +36,7 @@ public:
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
     void scanChanged();
+    void lyricsReady(const QString &source, const QString &path, const QVariantMap &result);
 };
 
 class QueueQmlTest : public QObject
@@ -132,6 +134,21 @@ int mprisFollowsAndControlsPlayback()
     CHECK(mpris);
     CHECK(mpris->property("identity").toString() == QStringLiteral("Shellbeat"));
     CHECK(mpris->property("desktopEntry").toString() == QStringLiteral("harbour-shellbeat"));
+    CHECK(mpris->property("canControl").toBool());
+    CHECK(mpris->property("hasLoopStatus").toBool());
+    CHECK(mpris->property("hasShuffle").toBool());
+    CHECK(QMetaObject::invokeMethod(window.data(), "cycleRepeat"));
+    CHECK(mpris->property("loopStatus").toInt() == 2); // Playlist
+    CHECK(QMetaObject::invokeMethod(mpris, "loopStatusRequested", Q_ARG(int, 1))); // Track
+    CHECK(window->property("repeatMode").toInt() == 2);
+    CHECK(mpris->property("loopStatus").toInt() == 1);
+    CHECK(QMetaObject::invokeMethod(mpris, "loopStatusRequested", Q_ARG(int, 0))); // None
+    CHECK(window->property("repeatMode").toInt() == 0);
+    CHECK(QMetaObject::invokeMethod(window.data(), "setShuffle", Q_ARG(QVariant, true)));
+    CHECK(mpris->property("shuffle").toBool());
+    CHECK(QMetaObject::invokeMethod(mpris, "shuffleRequested", Q_ARG(bool, false)));
+    CHECK(!window->property("shuffle").toBool());
+    CHECK(!mpris->property("shuffle").toBool());
     CHECK(!mpris->property("canPlay").toBool()); // empty queue
     CHECK(mpris->property("playbackStatus").toInt() == 0); // Stopped
 
@@ -213,12 +230,58 @@ int stopAndSingleTrackNext()
     return 0;
 }
 
+static QQuickItem *findLyric(QQuickItem *item, const QString &text)
+{
+    if (item->property("text").toString() == text) return item;
+    for (QQuickItem *child : item->childItems()) {
+        if (QQuickItem *match = findLyric(child, text)) return match;
+    }
+    return nullptr;
+}
+
+int lyricsViewCentresPlainAndSyncedLyrics()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent appComponent(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(appComponent.create());
+    CHECK(window);
+    CHECK(window->setProperty("currentKey", QStringLiteral("\nlyrics.mp3")));
+    QQmlContext context(engine.rootContext());
+    context.setContextProperty(QStringLiteral("__silica_applicationwindow_instance"), window.data());
+    QQmlComponent lyricsComponent(&engine, QUrl(QStringLiteral("qrc:/qml/LyricsView.qml")));
+    QScopedPointer<QObject> lyrics(lyricsComponent.create(&context));
+    if (!lyrics) std::fprintf(stderr, "%s\n", qPrintable(lyricsComponent.errorString()));
+    auto *view = qobject_cast<QQuickItem *>(lyrics.data());
+    CHECK(view);
+    view->setWidth(400);
+    view->setHeight(440);
+    CHECK(view->setProperty("centerLyrics", true));
+    emit library.lyricsReady(QString(), QStringLiteral("lyrics.mp3"), {{"found", true}, {"synced", false}, {"plain", "Plain lyric"}});
+    auto centred = [&](const QString &text) {
+        auto *line = findLyric(view, text);
+        return line && qAbs(line->mapToItem(view, QPointF(0, line->height() / 2)).y() - view->height() / 2) <= 1;
+    };
+    CHECK(centred(QStringLiteral("Plain lyric")));
+
+    QVariantList lines{QVariantMap{{"t", 0}, {"text", "First lyric"}},
+                       QVariantMap{{"t", 1000}, {"text", "Last lyric"}}};
+    emit library.lyricsReady(QString(), QStringLiteral("lyrics.mp3"), {{"found", true}, {"synced", true}, {"lines", lines}});
+    CHECK(centred(QStringLiteral("First lyric")));
+    CHECK(QMetaObject::invokeMethod(window.data(), "seek", Q_ARG(QVariant, 1000)));
+    CHECK(view->property("activeLine").toInt() == 1);
+    CHECK(centred(QStringLiteral("Last lyric")));
+    std::puts("Artwork lyrics centre the plain text and the first and last timed lines");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
-        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext();
+        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics();
 }
 
 #include "tst_queueqml.moc"

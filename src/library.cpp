@@ -70,7 +70,11 @@ void LyricsThread::run()
             for (const QString &sidecar : lyricsSidecarPaths(ref.path)) {
                 QFile f(sidecar);
                 if (f.open(QIODevice::ReadOnly) && f.size() <= maxSidecarBytes) text = QString::fromUtf8(f.readAll());
-                if (!text.trimmed().isEmpty()) { origin = QStringLiteral("sidecar"); break; }
+                if (!text.trimmed().isEmpty()) {
+                    origin = QStringLiteral("sidecar");
+                    sidecarExtension = QLatin1Char('.') + QFileInfo(sidecar).suffix();
+                    break;
+                }
             }
         }
     } else {
@@ -99,7 +103,11 @@ void LyricsThread::run()
                         got += n;
                     }
                     if (got == data.size()) text = QString::fromUtf8(data);
-                    if (!text.trimmed().isEmpty()) { origin = QStringLiteral("sidecar"); break; }
+                    if (!text.trimmed().isEmpty()) {
+                        origin = QStringLiteral("sidecar");
+                        sidecarExtension = QLatin1Char('.') + QFileInfo(sidecar).suffix();
+                        break;
+                    }
                 }
             }
         }
@@ -108,6 +116,7 @@ void LyricsThread::run()
         result = parseLyricsText(text);
         if (!result.isEmpty()) return;
         origin.clear();
+        sidecarExtension.clear();
     }
     if (!online) return;
     // LRCLIB, cached on disk: hits forever, misses for three days.
@@ -149,7 +158,8 @@ void Library::requestLyrics(const QString &source, const QString &path)
         for (const LyricLine &line : thread->result.lines)
             lines.append(QVariantMap{{QStringLiteral("t"), double(line.timeMs)}, {QStringLiteral("text"), line.text}});
         answer(QVariantMap{{QStringLiteral("found"), !thread->result.isEmpty()}, {QStringLiteral("synced"), thread->result.synced},
-                           {QStringLiteral("origin"), thread->origin}, {QStringLiteral("lines"), lines},
+                           {QStringLiteral("origin"), thread->origin}, {QStringLiteral("sidecarExtension"), thread->sidecarExtension},
+                           {QStringLiteral("lines"), lines},
                            {QStringLiteral("plain"), thread->result.plain}, {QStringLiteral("askedOnline"), thread->askedOnline}});
         m_lyricsThreads.removeOne(thread);
         thread->deleteLater();

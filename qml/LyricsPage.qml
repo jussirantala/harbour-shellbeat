@@ -6,6 +6,15 @@ import Sailfish.Silica 1.0
 Page {
     id: page
     readonly property var window: __silica_applicationwindow_instance
+    function sourceLabel(result) {
+        switch (result.origin) {
+        case "embedded": return qsTr("File tags")
+        case "sidecar": return qsTr("%1 file next to the track").arg(result.sidecarExtension)
+        case "online": return "LRCLIB"
+        default: return ""
+        }
+    }
+
     LyricsView {
         id: lyrics
         anchors.fill: parent
@@ -16,13 +25,14 @@ Page {
                 description: window.nowPlaying.title || ""
             }
             Label {
-                visible: !!lyrics.result.found && !!lyrics.result.origin
+                visible: !!lyrics.result.found && !!source
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeExtraSmall
                 wrapMode: Text.Wrap
-                text: qsTr("Source: %1").arg(lyrics.result.origin || "")
+                readonly property string source: page.sourceLabel(lyrics.result)
+                text: qsTr("Source: %1").arg(source)
             }
         }
         BusyIndicator {

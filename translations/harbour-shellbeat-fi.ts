@@ -98,8 +98,8 @@
         <translation>Ei muutoksia edellisen skannauksen jälkeen</translation>
     </message>
     <message>
-        <location line="+138" />
-        <source>The server's host key is not known yet.</source>
+        <location line="+148" />
+        <source>The server&apos;s host key is not known yet.</source>
         <translation>Palvelimen isäntäavain ei ole vielä tiedossa.</translation>
     </message>
     <message>
@@ -411,12 +411,22 @@
 <context>
     <name>LyricsPage</name>
     <message>
-        <location filename="../qml/LyricsPage.qml" line="+15" />
+        <location filename="../qml/LyricsPage.qml" line="+11" />
+        <source>File tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 file next to the track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+12" />
         <source>Lyrics</source>
         <translation>Sanat</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+11" />
         <source>Source: %1</source>
         <translation>Lähde: %1</translation>
     </message>
@@ -463,7 +473,7 @@
     <name>MiniPlayer</name>
     <message>
         <location filename="../qml/MiniPlayer.qml" line="+49" />
-        <source>Can't play this file</source>
+        <source>Can&apos;t play this file</source>
         <translation>Tiedostoa ei voi toistaa</translation>
     </message>
 </context>
@@ -676,8 +686,8 @@
         <translation>Nyt soi</translation>
     </message>
     <message>
-        <location line="+51" />
-        <source>Can't play this file</source>
+        <location line="+52" />
+        <source>Can&apos;t play this file</source>
         <translation>Tiedostoa ei voi toistaa</translation>
     </message>
     <message>
@@ -954,7 +964,7 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Pick a key file from Documents or Downloads. It is copied into the app's private storage.</source>
+        <source>Pick a key file from Documents or Downloads. It is copied into the app&apos;s private storage.</source>
         <translation>Valitse avaintiedosto Asiakirjoista tai Latauksista. Se kopioidaan sovelluksen yksityiseen tallennustilaan.</translation>
     </message>
     <message>

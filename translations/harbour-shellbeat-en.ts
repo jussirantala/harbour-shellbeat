@@ -108,7 +108,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+138"/>
+        <location line="+148"/>
         <source>The server&apos;s host key is not known yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -436,12 +436,22 @@
 <context>
     <name>LyricsPage</name>
     <message>
-        <location filename="../qml/LyricsPage.qml" line="+15"/>
+        <location filename="../qml/LyricsPage.qml" line="+11"/>
+        <source>File tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 file next to the track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Lyrics</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>Source: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -701,7 +711,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+40"/>
         <source>Show cover</source>
         <translation type="unfinished"></translation>
     </message>

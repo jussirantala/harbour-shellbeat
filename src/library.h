@@ -54,6 +54,7 @@ public:
     const bool online;
     Lyrics result;
     QString origin; // "embedded", "sidecar" or "online" when found
+    QString sidecarExtension;
     bool askedOnline = false;
 
 protected:
@@ -193,7 +194,7 @@ public:
     // Writes ~/Documents/Shellbeat/<name>.m3u8; returns {ok, path} or {ok:false, error}.
     Q_INVOKABLE QVariantMap exportPlaylist(double id);
 
-    // Lyrics of a track; the answer arrives with lyricsReady: {found, synced, origin, lines:[{t, text}], plain, askedOnline}
+    // Lyrics of a track; the answer arrives with lyricsReady: {found, synced, origin, sidecarExtension, lines:[{t, text}], plain, askedOnline}
     Q_INVOKABLE void requestLyrics(const QString &source, const QString &path);
     // {title, artist, album, artistLabel, albumLabel, number, duration, format, source, cover}
     Q_INVOKABLE QVariantMap trackInfo(int row) const;

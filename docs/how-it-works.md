@@ -92,7 +92,8 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
 - Playlists live in the library SQLite cache database; they can be exported to
   `~/Documents/Shellbeat/*.m3u8`.
 - Lyrics are read from embedded tags, then `.lrc`/`.txt` beside the file, and
-  only if you enable it from LRCLIB. Online cover, lyrics and tab features are
+  only if you enable it from LRCLIB. The Lyrics page labels the source. Now playing centres short plain lyrics
+  or follows the current synced line in the middle of the artwork area. Online cover, lyrics and tab features are
   off by default; no music files or credentials are ever sent.
 
 ## UI
@@ -101,7 +102,8 @@ The interface is built with Silica QML pages: artist, album and track browsing,
 search, cover art, Now playing (cover or lyrics), queue, playlists and settings.
 See the [UI mockups](mockups/) for the design concept. Lock screen and media key
 controls use MPRIS (`Amber.Mpris`): the app publishes title, artist, album, duration, position and a cached cover
-file, and handles play, pause, next, previous, stop and seek requests.
+file, and handles play, pause, next, previous, stop and seek requests. Repeat and shuffle are shared
+with MPRIS clients: changes from either the app or a client update the same queue settings.
 
 ## Next
 

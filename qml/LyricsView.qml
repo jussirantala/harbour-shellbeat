@@ -6,6 +6,7 @@ SilicaListView {
     readonly property var window: __silica_applicationwindow_instance
     property bool requested: true
     property bool tapEnabled: false
+    property bool centerLyrics: false
     signal tapped
     property var result: ({ found: false })
     property bool loading: false
@@ -32,6 +33,7 @@ SilicaListView {
 
     onActiveLineChanged: followLine()
     onVisibleChanged: followLine()
+    onHeightChanged: if (centerLyrics) followLine()
     onRequestedChanged: reload()
     Component.onCompleted: reload()
     Timer {
@@ -61,17 +63,32 @@ SilicaListView {
     }
     clip: true
     model: result.synced ? result.lines : []
-    header: Column {
+    header: Item {
         width: list.width
-        Loader { width: parent.width; sourceComponent: list.heading }
-        Label {
-            visible: !list.result.synced && !!list.result.found
-            x: Theme.horizontalPageMargin
-            width: parent.width - 2 * x
-            wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            text: list.result.plain || ""
+        // The extra space lets the first and last timed lines reach the centre.
+        height: headingLoader.height + (list.result.synced ? (list.centerLyrics ? list.height / 2 : 0) : plainArea.height)
+        Loader { id: headingLoader; width: parent.width; sourceComponent: list.heading }
+        Item {
+            id: plainArea
+            y: headingLoader.height
+            width: parent.width
+            height: list.result.synced || !list.result.found ? 0
+                    : list.centerLyrics ? Math.max(list.height, plainLyrics.height) : plainLyrics.height
+            Label {
+                id: plainLyrics
+                visible: !list.result.synced && !!list.result.found
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: list.centerLyrics ? Text.AlignHCenter : Text.AlignLeft
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: list.result.plain || ""
+            }
         }
+    }
+    footer: Item {
+        height: list.centerLyrics && list.result.synced ? list.height / 2 : 0
     }
     delegate: Label {
         x: Theme.horizontalPageMargin
@@ -80,7 +97,7 @@ SilicaListView {
         textFormat: Text.PlainText
         horizontalAlignment: Text.AlignHCenter
         color: index === list.activeLine ? Theme.highlightColor : Theme.secondaryColor
-        font.pixelSize: index === list.activeLine ? Theme.fontSizeMedium : Theme.fontSizeSmall
+        font.pixelSize: list.centerLyrics || index === list.activeLine ? Theme.fontSizeMedium : Theme.fontSizeSmall
         text: modelData.text
     }
     MouseArea {

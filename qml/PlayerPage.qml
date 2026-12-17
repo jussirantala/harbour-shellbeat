@@ -75,6 +75,7 @@ Page {
                     anchors.fill: parent
                     requested: page.status === PageStatus.Active
                     visible: library.nowPlayingLyrics && !!result.found
+                    centerLyrics: true
                     tapEnabled: true
                     onTapped: library.nowPlayingLyrics = false
                 }

@@ -12,6 +12,9 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Finnish translation.
 
 ### Fixed
+- Show readable lyrics source labels, including whether a sidecar is `.lrc` or `.txt`.
+- Centre lyrics in the Now playing artwork area and scroll synced lyrics to the current line.
+- Synchronise repeat and shuffle with MPRIS clients in both directions.
 - Stop (lock screen, headset, MPRIS) now really stops: playback ends, the track rewinds and the status is
   Stopped; Play then restarts the current track from the beginning. Next at the end of the queue with
   Repeat off stops the same way.

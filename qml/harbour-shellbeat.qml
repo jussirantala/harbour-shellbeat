@@ -157,7 +157,12 @@ ApplicationWindow {
         }
         saveSoon()
     }
-    function cycleRepeat() { repeatMode = (repeatMode + 1) % 3; saveSoon() }
+    function setRepeatMode(mode) {
+        if (mode === repeatMode) return
+        repeatMode = mode
+        saveSoon()
+    }
+    function cycleRepeat() { setRepeatMode((repeatMode + 1) % 3) }
     function removeAt(index) {
         if (index < 0 || index >= queueData.count) return
         var wasCurrent = index === queueIndex
@@ -448,6 +453,16 @@ ApplicationWindow {
         identity: "Shellbeat"
         desktopEntry: "harbour-shellbeat"
         canControl: true
+        hasLoopStatus: true
+        hasShuffle: true
+        loopStatus: app.repeatMode === 2 ? Mpris.LoopTrack : app.repeatMode === 1 ? Mpris.LoopPlaylist : Mpris.LoopNone
+        shuffle: app.shuffle
+        onLoopStatusRequested: {
+            if (loopStatus === Mpris.LoopTrack) app.setRepeatMode(2)
+            else if (loopStatus === Mpris.LoopPlaylist) app.setRepeatMode(1)
+            else if (loopStatus === Mpris.LoopNone) app.setRepeatMode(0)
+        }
+        onShuffleRequested: app.setShuffle(shuffle)
         canPlay: app.hasTrack
         canPause: app.hasTrack
         canGoNext: app.hasNext

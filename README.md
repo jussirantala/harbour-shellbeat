@@ -61,12 +61,12 @@ Sailjail sandbox) but is not in the store yet.
 - Covers: folder artwork (`cover.jpg`, `folder.jpg`, `front.jpg`), then embedded pictures, then optionally
   MusicBrainz / Cover Art Archive. Rescan to retry missing covers.
 - Lyrics: embedded tags, `.lrc` or `.txt` next to the file, then optionally LRCLIB. Synced lyrics
-  highlight and follow the current line; plain lyrics scroll.
+  highlight and follow the current line; plain lyrics scroll. The Lyrics page identifies where the lyrics came from.
 - Now playing shows the cover or the lyrics. Switch with the **Show lyrics** / **Show cover** button or by
   tapping the artwork; the choice is saved (and also set in Settings, **Now playing shows**). Tracks
-  without lyrics fall back to the cover.
+  without lyrics fall back to the cover. Short plain lyrics and the current synced line are centred in the artwork area.
 - Lock screen, headset and Bluetooth media controls through MPRIS (`Amber.Mpris`): title, artist, album,
-  cover, progress, play/pause, next/previous and seeking.
+  cover, progress, play/pause, next/previous and seeking. MPRIS clients can also read and set repeat and shuffle.
 - App cover on the Sailfish home screen: dimmed album art, title, artist, progress bar and previous /
   play-pause / next actions; with an empty queue it shows the logo, library statistics and a
   shuffle-all action.
