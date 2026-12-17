@@ -10,6 +10,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
   instant. Sources stay on after upgrading. The duplicate filter only considers sources that are on.
 - If the source of the playing track is switched off, that track finishes and is then skipped.
 - RPM release 2: Finnish translation of the source switch texts ("Pois päältä", "Kaikki lähteet ovat pois päältä").
+- RPM release 3: fix the bright separator bars between every Queue and playlist row (the drag drop indicator was always visible).
 
 ## 0.4.2 - 2026-12-17
 
