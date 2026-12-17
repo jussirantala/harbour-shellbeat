@@ -39,6 +39,7 @@ void ScanThread::run()
     TrackCache cache(m_cachePath);
     for (const SftpSource &source : m_sources) {
         if (m_cancel) break;
+        if (!SourceStore::isSourceEnabled(source.id)) continue; // switched off while this scan was running
         const QString id = source.id;
         remote.append(scanSftpSource(source, SourceStore::targetFor(source),
                                      SourceStore::trustedFingerprint(source.host, source.port), cache,
@@ -105,6 +106,7 @@ void ConnectionTestThread::run()
 Library::Library(QObject *parent)
     : QObject(parent),
       m_folders(m_settings.value(QStringLiteral("localFolders")).toStringList()),
+      m_disabledFolders(SourceStore::disabledFolders()),
       m_sources(SourceStore::loadSources())
 {
     SourceStore::removeOrphanKeys();
@@ -150,7 +152,12 @@ void Library::loadCachedRemoteTracks()
 
 void Library::mergeScan()
 {
-    const QVector<LocalTrack> all = m_localScan.tracks + m_remoteTracks;
+    QSet<QString> disabledSources;
+    for (const SftpSource &s : m_sources) {
+        if (!s.enabled) disabledSources.insert(s.id);
+    }
+    const QVector<LocalTrack> all = enabledTracks(m_localScan.tracks + m_remoteTracks, m_disabledFolders, disabledSources);
+    m_enabledTrackCount = all.size();
     const QVector<int> winners = hideDuplicates() ? duplicateWinners(all) : QVector<int>();
     m_scan.unavailableFolders = m_localScan.unavailableFolders;
     m_scan.tracks.clear();
@@ -235,10 +242,11 @@ QVariantList Library::localFolders() const
     for (const QString &folder : m_folders) {
         int count = 0;
         for (const LocalTrack &t : m_scan.tracks) {
-            if (t.sourceId.isEmpty() && (t.path.startsWith(folder + QLatin1Char('/')))) ++count;
+            if (t.sourceId.isEmpty() && isInFolder(t.path, folder)) ++count;
         }
         const uint time = m_settings.value(QStringLiteral("localScanTime"), 0).toUInt();
         result.append(QVariantMap{{QStringLiteral("path"), folder}, {QStringLiteral("available"), allowedFolder(folder) == folder},
+                                  {QStringLiteral("enabled"), folderEnabled(folder)},
                                   {QStringLiteral("tracks"), count},
                                   {QStringLiteral("lastScan"), time ? QDateTime::fromTime_t(time).toString(QStringLiteral("yyyy-MM-dd HH:mm")) : QString()}});
     }
@@ -249,31 +257,102 @@ void Library::removeFolder(const QString &path)
 {
     if (scanning() || !m_folders.removeOne(path)) return;
     m_settings.setValue(QStringLiteral("localFolders"), m_folders);
-    m_localScan = LocalScan();
+    SourceStore::setFolderEnabled(path, true); // forget the switch
+    m_disabledFolders.removeAll(path);
+    QVector<LocalTrack> kept;
+    for (const LocalTrack &t : m_localScan.tracks) {
+        if (!t.sourceId.isEmpty() || !isInFolder(t.path, path)) kept.append(t);
+    }
+    m_localScan.tracks = kept;
     emit sourcesChanged();
     rescan();
     if (!scanning()) { mergeScan(); emit scanChanged(); }
 }
 
-void Library::rescan()
+void Library::setFolderEnabled(const QString &path, bool enabled)
 {
-    if (scanning() || (m_folders.isEmpty() && m_sources.isEmpty())) return;
-    QStringList available;
+    if (!m_folders.contains(path) || enabled == folderEnabled(path)) return;
+    SourceStore::setFolderEnabled(path, enabled);
+    if (enabled) m_disabledFolders.removeAll(path);
+    else m_disabledFolders.append(path);
+    bool known = false;
+    for (const LocalTrack &t : m_localScan.tracks) known = known || (t.sourceId.isEmpty() && isInFolder(t.path, path));
+    mergeScan();
+    emit scanChanged();
+    emit sourcesChanged();
+    if (enabled && !known) startScan(false); // nothing remembered since the app started: read this folder (local only)
+}
+
+void Library::setSourceEnabled(const QString &id, bool enabled)
+{
+    bool known = false;
+    for (SftpSource &s : m_sources) {
+        if (s.id != id) continue;
+        if (s.enabled == enabled) return;
+        s.enabled = enabled;
+        known = true;
+    }
+    if (!known) return;
+    SourceStore::setSourceEnabled(id, enabled);
+    bool cached = false;
+    for (const LocalTrack &t : m_remoteTracks) cached = cached || t.sourceId == id;
+    mergeScan();
+    emit scanChanged();
+    emit sourcesChanged();
+    if (enabled && !cached) rescan(); // never indexed: there is nothing to show yet
+}
+
+int Library::activeSourceCount() const
+{
+    int count = 0;
+    for (const QString &folder : m_folders) count += folderEnabled(folder) ? 1 : 0;
+    for (const SftpSource &s : m_sources) count += s.enabled ? 1 : 0;
+    return count;
+}
+
+void Library::rescan() { startScan(true); }
+
+// Scans the sources that are switched on. Sources that are off are never touched.
+void Library::startScan(bool includeServers)
+{
+    QVector<SftpSource> servers;
+    if (includeServers) {
+        for (const SftpSource &s : m_sources) {
+            if (s.enabled) servers.append(s);
+        }
+    }
+    QStringList enabledFolders;
     for (const auto &folder : m_folders) {
+        if (folderEnabled(folder)) enabledFolders.append(folder);
+    }
+    if (scanning() || (enabledFolders.isEmpty() && servers.isEmpty())) return;
+    QStringList available;
+    for (const auto &folder : enabledFolders) {
         if (allowedFolder(folder) == folder) available.append(folder);
     }
-    const int unavailable = m_folders.size() - available.size();
+    const int unavailable = enabledFolders.size() - available.size();
     m_progress.clear();
-    auto *worker = new ScanThread(available, m_sources, cacheFilePath());
+    auto *worker = new ScanThread(available, servers, cacheFilePath());
     m_worker = worker;
     connect(worker, &ScanThread::sourceProgress, this, [this](const QString &id, const QString &text) {
         m_progress.insert(id, text);
         emit sourcesChanged();
     });
-    connect(worker, &QThread::finished, this, [this, worker, unavailable] {
-        m_localScan = std::move(worker->local);
+    connect(worker, &QThread::finished, this, [this, worker, unavailable, available] {
+        LocalScan fresh = std::move(worker->local);
+        // Folders that are off were not scanned: keep what an earlier scan found so that switching them on is instant.
+        for (const LocalTrack &t : m_localScan.tracks) {
+            bool scanned = false;
+            for (const QString &folder : available) scanned = scanned || isInFolder(t.path, folder);
+            if (t.sourceId.isEmpty() && !scanned) {
+                for (const QString &folder : m_disabledFolders) {
+                    if (isInFolder(t.path, folder)) { fresh.tracks.append(t); break; }
+                }
+            }
+        }
+        m_localScan = std::move(fresh);
         m_localScan.unavailableFolders += unavailable;
-        if (!m_folders.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
+        if (!available.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
         for (const SourceScanResult &result : worker->remote) {
             AppSettings status;
             status.beginGroup(QStringLiteral("sourceStatus/") + result.sourceId);
@@ -529,7 +608,7 @@ void Library::checkEncoder(const QString &source)
 {
     if (m_encoders.value(source).state == EncoderChecking) return;
     for (const SftpSource &s : m_sources) {
-        if (s.id != source) continue;
+        if (s.id != source || !s.enabled) continue;
         m_encoders[source].state = EncoderChecking;
         auto *thread = new EncoderCheckThread(s);
         m_encoderThreads.append(thread);
@@ -827,6 +906,7 @@ QVariantList Library::sftpSources() const
         map.insert(QStringLiteral("root"), s.root);
         map.insert(QStringLiteral("useKey"), s.useKey);
         map.insert(QStringLiteral("scanMode"), s.scanMode);
+        map.insert(QStringLiteral("enabled"), s.enabled);
         const EncoderInfo encoder = m_encoders.value(s.id);
         map.insert(QStringLiteral("encoderState"), encoder.state);
         map.insert(QStringLiteral("encoderDetail"), encoder.detail);
@@ -888,7 +968,11 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     if (source.useKey && !SourceStore::hasKey(source.id)) return tr("Import a private key file");
     bool replaced = false;
     for (SftpSource &existing : m_sources) {
-        if (existing.id == source.id) { existing = source; replaced = true; }
+        if (existing.id != source.id) continue;
+        const bool wasEnabled = existing.enabled; // editing does not switch a source on or off
+        existing = source;
+        existing.enabled = wasEnabled;
+        replaced = true;
     }
     if (!replaced) m_sources.append(source);
     const QString password = fields.value(QStringLiteral("password")).toString();

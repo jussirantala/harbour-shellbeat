@@ -84,6 +84,7 @@ class Library : public QObject
     Q_PROPERTY(int duplicatesHidden READ duplicatesHidden NOTIFY scanChanged)
     Q_PROPERTY(int trackCount READ trackCount NOTIFY scanChanged)
     Q_PROPERTY(int sourceCount READ sourceCount NOTIFY sourcesChanged)
+    Q_PROPERTY(int activeSourceCount READ activeSourceCount NOTIFY sourcesChanged) // sources that are switched on
     Q_PROPERTY(int unavailableFolders READ unavailableFolders NOTIFY scanChanged)
     Q_PROPERTY(int qualityMode READ qualityMode WRITE setQualityMode NOTIFY qualityChanged)
     Q_PROPERTY(int qualityPreset READ qualityPreset WRITE setQualityPreset NOTIFY qualityChanged)
@@ -101,10 +102,11 @@ public:
     bool scanning() const { return m_worker != nullptr; }
     bool testing() const { return m_test != nullptr; }
     int trackCount() const { return m_scan.tracks.size(); }
-    int duplicatesHidden() const { return m_localScan.tracks.size() + m_remoteTracks.size() - trackCount(); }
+    int duplicatesHidden() const { return m_enabledTrackCount - trackCount(); }
     bool hideDuplicates() const;
     void setHideDuplicates(bool hide);
     int sourceCount() const { return m_folders.size() + m_sources.size(); }
+    int activeSourceCount() const;
     int unavailableFolders() const { return m_scan.unavailableFolders; }
     int qualityMode() const;
     void setQualityMode(int mode);
@@ -186,7 +188,11 @@ public:
     // Sources page
     Q_INVOKABLE QVariantList localFolders() const;
     Q_INVOKABLE void removeFolder(const QString &path);
-    // List of {id, name, host, port, user, root, useKey, scanMode, tracks, scanning, modeLabel, lastScan, error, progress,
+    // Per-source on/off. Off hides the source's tracks everywhere and stops all scanning and connecting for it; the cached
+    // index stays, so switching on again is instant. Queue and playlist entries of an off source stay but are unavailable.
+    Q_INVOKABLE void setFolderEnabled(const QString &path, bool enabled);
+    Q_INVOKABLE void setSourceEnabled(const QString &id, bool enabled);
+    // List of {id, name, host, port, user, root, useKey, scanMode, enabled, tracks, scanning, modeLabel, lastScan, error, progress,
     // encoderState (Library::EncoderState), encoderDetail}
     Q_INVOKABLE QVariantList sftpSources() const;
     // Values for the Add/Edit page; an empty id creates a fresh id.
@@ -227,9 +233,13 @@ private:
     SftpSource sourceFromFields(const QVariantMap &fields, QString *error) const;
     QVariantMap sourceStatus(const SftpSource &source) const;
     void mergeScan();
+    void startScan(bool includeServers);
+    bool folderEnabled(const QString &path) const { return !m_disabledFolders.contains(path); }
     void loadCachedRemoteTracks();
     AppSettings m_settings;
     QStringList m_folders;
+    QStringList m_disabledFolders;
+    int m_enabledTrackCount = 0; // tracks of enabled sources before duplicate hiding
     QVector<SftpSource> m_sources;
     LocalScan m_localScan;
     QVector<LocalTrack> m_remoteTracks;

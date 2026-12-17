@@ -77,6 +77,7 @@ QVector<SftpSource> loadSources()
         s.root = settings.value(QStringLiteral("root")).toString();
         s.useKey = settings.value(QStringLiteral("useKey")).toBool();
         s.scanMode = settings.value(QStringLiteral("scanMode")).toInt() == 1 ? 1 : 0;
+        s.enabled = settings.value(QStringLiteral("enabled"), true).toBool(); // sources saved before 0.4.3 stay on
         result.append(s);
     }
     settings.endArray();
@@ -99,6 +100,7 @@ void saveSources(const QVector<SftpSource> &sources)
         settings.setValue(QStringLiteral("root"), s.root);
         settings.setValue(QStringLiteral("useKey"), s.useKey);
         settings.setValue(QStringLiteral("scanMode"), s.scanMode);
+        settings.setValue(QStringLiteral("enabled"), s.enabled);
     }
     settings.endArray();
     settings.sync();
@@ -110,6 +112,36 @@ bool findSource(const QString &id, SftpSource *source)
         if (s.id == id) { *source = s; return true; }
     }
     return false;
+}
+
+bool isSourceEnabled(const QString &id)
+{
+    SftpSource source;
+    return findSource(id, &source) && source.enabled;
+}
+
+void setSourceEnabled(const QString &id, bool enabled)
+{
+    QVector<SftpSource> sources = loadSources();
+    for (SftpSource &s : sources) {
+        if (s.id == id) s.enabled = enabled;
+    }
+    saveSources(sources);
+}
+
+QStringList disabledFolders()
+{
+    return AppSettings().value(QStringLiteral("disabledLocalFolders")).toStringList();
+}
+
+void setFolderEnabled(const QString &path, bool enabled)
+{
+    AppSettings settings;
+    QStringList off = settings.value(QStringLiteral("disabledLocalFolders")).toStringList();
+    off.removeAll(path);
+    if (!enabled) off.append(path);
+    settings.setValue(QStringLiteral("disabledLocalFolders"), off);
+    settings.sync();
 }
 
 void removeSourceData(const QString &id)

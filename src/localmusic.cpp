@@ -518,3 +518,24 @@ QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
     }
     return winners;
 }
+
+bool isInFolder(const QString &path, const QString &folder)
+{
+    return path.startsWith(folder + QLatin1Char('/'));
+}
+
+QVector<LocalTrack> enabledTracks(const QVector<LocalTrack> &tracks, const QStringList &disabledFolders, const QSet<QString> &disabledSources)
+{
+    QVector<LocalTrack> result;
+    for (const LocalTrack &t : tracks) {
+        if (t.sourceId.isEmpty()) {
+            bool off = false;
+            for (const QString &folder : disabledFolders) off = off || isInFolder(t.path, folder);
+            if (off) continue;
+        } else if (disabledSources.contains(t.sourceId)) {
+            continue;
+        }
+        result.append(t);
+    }
+    return result;
+}

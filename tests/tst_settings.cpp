@@ -57,6 +57,33 @@ int main(int argc, char **argv)
     SourceStore::saveSources({source});
     CHECK(SourceStore::loadSources().size() == 1);
 
+    // On/off persistence: existing configurations (no "enabled" key) stay on; the switch survives a reload.
+    CHECK(SourceStore::loadSources().at(0).enabled);
+    CHECK(SourceStore::isSourceEnabled(source.id));
+    SourceStore::setSourceEnabled(source.id, false);
+    CHECK(!SourceStore::loadSources().at(0).enabled);
+    CHECK(!SourceStore::isSourceEnabled(source.id));
+    CHECK(!SourceStore::isSourceEnabled(SourceStore::newId())); // unknown source
+    SourceStore::setSourceEnabled(source.id, true);
+    CHECK(SourceStore::isSourceEnabled(source.id));
+    SourceStore::setSourceEnabled(source.id, false);
+    {
+        AppSettings legacy; // a configuration written before the switch existed has no "enabled" key
+        legacy.remove("sftpSources/1/enabled");
+        legacy.sync();
+    }
+    CHECK(SourceStore::loadSources().at(0).enabled);
+    CHECK(SourceStore::disabledFolders().isEmpty());
+    SourceStore::setFolderEnabled("/music/a", false);
+    SourceStore::setFolderEnabled("/music/b", false);
+    SourceStore::setFolderEnabled("/music/a", false); // no duplicate entry
+    CHECK((SourceStore::disabledFolders() == QStringList{"/music/b", "/music/a"}));
+    SourceStore::setFolderEnabled("/music/b", true);
+    CHECK((SourceStore::disabledFolders() == QStringList{"/music/a"}));
+    CHECK(SourceStore::loadSources().size() == 1); // saving another source keeps the folder switches
+    SourceStore::saveSources(SourceStore::loadSources());
+    CHECK((SourceStore::disabledFolders() == QStringList{"/music/a"}));
+
     const QString kept = SourceStore::keyFilePath(source.id);
     const QString orphan = SourceStore::keyFilePath(SourceStore::newId());
     const QString foreign = QFileInfo(kept).dir().filePath("not-a-uuid");

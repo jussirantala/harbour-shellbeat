@@ -15,6 +15,7 @@ struct SftpSource {
     QString root; // remote music folder
     bool useKey = false;
     int scanMode = 0; // 0 automatic (server ffprobe, SFTP fallback), 1 SFTP only
+    bool enabled = true; // off: hidden from the library, never contacted; the cached index is kept
 };
 
 // Persistent source configuration, trusted host keys and credentials.
@@ -37,6 +38,11 @@ QString newId();
 QVector<SftpSource> loadSources();
 void saveSources(const QVector<SftpSource> &sources);
 bool findSource(const QString &id, SftpSource *source);
+// Per-source on/off. Sources and folders are on unless switched off; an unknown id counts as off.
+bool isSourceEnabled(const QString &id);
+void setSourceEnabled(const QString &id, bool enabled);
+QStringList disabledFolders(); // local folders that are switched off
+void setFolderEnabled(const QString &path, bool enabled);
 void removeSourceData(const QString &id); // secrets, key copy, cache status
 void removeOrphanKeys(); // deletes keys/<uuid> files that no saved source references
 

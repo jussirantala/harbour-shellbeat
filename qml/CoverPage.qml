@@ -87,7 +87,7 @@ CoverBackground {
             color: Theme.secondaryColor
             font.pixelSize: Theme.fontSizeExtraSmall
             text: library.scanning ? qsTr("Scanning sources…")
-                  : library.trackCount > 0 ? qsTr("%1 tracks · %2 sources").arg(library.trackCount).arg(library.sourceCount)
+                  : library.trackCount > 0 ? qsTr("%1 tracks · %2 sources").arg(library.trackCount).arg(library.activeSourceCount)
                   : qsTr("No music yet")
         }
     }

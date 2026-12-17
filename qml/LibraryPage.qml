@@ -78,7 +78,7 @@ Page {
             }
             MenuItem {
                 text: qsTr("Rescan sources")
-                enabled: !library.scanning && library.sourceCount > 0
+                enabled: !library.scanning && library.activeSourceCount > 0
                 onClicked: library.rescan()
             }
             MenuItem {
@@ -97,7 +97,7 @@ Page {
             PageHeader {
                 title: qsTr("Library")
                 description: library.scanning ? qsTr("Scanning sources…")
-                             : qsTr("%1 tracks · %2 sources").arg(library.trackCount).arg(library.sourceCount)
+                             : qsTr("%1 tracks · %2 sources").arg(library.trackCount).arg(library.activeSourceCount)
                 BusyIndicator {
                     anchors {
                         left: parent.left
@@ -160,7 +160,8 @@ Page {
             enabled: !library.scanning && list.count === 0
             text: page.tab === 2 ? qsTr("No playlists yet")
                   : library.trackCount > 0 ? qsTr("Nothing matches")
-                  : library.sourceCount ? qsTr("No supported music files found") : qsTr("No music sources yet")
+                  : library.activeSourceCount ? qsTr("No supported music files found")
+                  : library.sourceCount ? qsTr("All sources are switched off") : qsTr("No music sources yet")
             hintText: page.tab === 2 ? qsTr("Pull down to create one")
                       : library.trackCount > 0 ? "" : qsTr("Pull down and open Sources")
         }

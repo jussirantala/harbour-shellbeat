@@ -4,6 +4,7 @@
 //        tst_localmusic scan DIR   print what the scanner finds below DIR (read-only)
 
 #include "localmusic.h"
+#include "queuestate.h"
 #include "coverart.h"
 #include "lyrics.h"
 #include "mp4boxes.h"
@@ -390,6 +391,66 @@ void testDuplicateWinners()
     CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
 }
 
+LocalTrack sourceTrack(const QString &source, const QString &path, const QString &title = "Song")
+{
+    LocalTrack t;
+    t.sourceId = source; t.path = path; t.title = title; t.artist = "Artist"; t.durationSeconds = 200;
+    t.bitrate = 128000; t.sampleRate = 44100;
+    return t;
+}
+
+void testEnabledTracks()
+{
+    const LocalTrack local = sourceTrack("", "/home/u/Music/a/one.mp3", "One");
+    const LocalTrack localOther = sourceTrack("", "/home/u/Music/ab/two.mp3", "Two");
+    const LocalTrack serverA = sourceTrack("A", "/m/three.mp3", "Three");
+    const LocalTrack serverB = sourceTrack("B", "/m/four.mp3", "Four");
+    const QVector<LocalTrack> all{local, localOther, serverA, serverB};
+
+    CHECK(enabledTracks(all, {}, {}).size() == 4);
+    // A disabled folder matches by whole path component: /a does not hide /ab.
+    QVector<LocalTrack> shown = enabledTracks(all, {"/home/u/Music/a"}, {});
+    CHECK(shown.size() == 3 && shown.at(0).title == "Two");
+    shown = enabledTracks(all, {}, {"A"});
+    CHECK(shown.size() == 3 && shown.at(2).title == "Four");
+    shown = enabledTracks(all, {"/home/u/Music/a", "/home/u/Music/ab"}, {"A", "B"});
+    CHECK(shown.isEmpty());
+    // An unknown or empty source id never hides local tracks.
+    CHECK(enabledTracks(all, {}, {"/home"}).size() == 4);
+
+    // Duplicate selection only sees enabled sources: the same song on two servers shows the enabled copy.
+    LocalTrack copyA = sourceTrack("A", "/m/song.mp3");
+    copyA.lossless = true; copyA.bitrate = 900000; // would win against B's copy
+    const LocalTrack copyB = sourceTrack("B", "/m/song.mp3");
+    const QVector<LocalTrack> both{copyA, copyB};
+    CHECK(duplicateWinners(enabledTracks(both, {}, {})) == (QVector<int>{0, 0}));
+    const QVector<LocalTrack> onlyB = enabledTracks(both, {}, {"A"});
+    CHECK(onlyB.size() == 1 && onlyB.at(0).sourceId == "B");
+    CHECK(duplicateWinners(onlyB) == (QVector<int>{0}));
+}
+
+// Queue and playlist entries of a source that is off are unavailable and get skipped like missing tracks.
+void testQueueSkipsDisabledSources()
+{
+    const QVector<LocalTrack> library{sourceTrack("", "/m/one.mp3", "One"), sourceTrack("B", "/m/two.mp3", "Two"),
+                                      sourceTrack("", "/m/three.mp3", "Three")};
+    const QVector<LocalTrack> shown = enabledTracks(library, {}, {"B"});
+    QVector<bool> available;
+    for (const LocalTrack &queued : library) {
+        bool found = false;
+        for (const LocalTrack &t : shown) found = found || (t.sourceId == queued.sourceId && t.path == queued.path);
+        available.append(found);
+    }
+    CHECK((available == QVector<bool>{true, false, true}));
+    CHECK(advanceIndex(available, 0, 1, 0, true) == 2);
+    CHECK(advanceIndex(available, 2, -1, 0, true) == 0);
+    CHECK(advanceIndex(available, 2, 1, 0, false) == -1);
+    CHECK(advanceIndex(available, 2, 1, 1, false) == 0);
+    // The playing track of a source that was just switched off ends; repeat one then moves on instead of repeating it.
+    CHECK(advanceIndex(available, 1, 1, 2, false) == 2);
+    CHECK(advanceIndex({false, false}, 0, 1, 1, true) == -1);
+}
+
 int scanReport(const QString &dir)
 {
     QTextStream out(stdout);
@@ -431,6 +492,8 @@ int main(int argc, char **argv)
     testOgg(d);
     testAlbumOrderAndExtensions(d);
     testDuplicateWinners();
+    testEnabledTracks();
+    testQueueSkipsDisabledSources();
     std::puts(failures ? "FAILED" : "all tests passed");
     return failures ? 1 : 0;
 }

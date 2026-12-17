@@ -23,7 +23,7 @@ Page {
         PullDownMenu {
             MenuItem {
                 text: qsTr("Scan all sources")
-                enabled: !library.scanning && library.sourceCount > 0
+                enabled: !library.scanning && library.activeSourceCount > 0
                 onClicked: library.rescan()
             }
             MenuItem {
@@ -64,11 +64,23 @@ Page {
                         color: Theme.rgba(Theme.highlightBackgroundColor, serverItem.highlighted ? Theme.opacityLow : Theme.opacityFaint)
                     }
                     onClicked: pageStack.push(Qt.resolvedUrl("SftpSourcePage.qml"), { sourceId: modelData.id })
+                    Switch {
+                        id: serverSwitch
+                        anchors {
+                            right: parent.right
+                            rightMargin: Theme.horizontalPageMargin
+                            verticalCenter: parent.verticalCenter
+                        }
+                        automaticCheck: false
+                        checked: modelData.enabled
+                        onClicked: library.setSourceEnabled(modelData.id, !modelData.enabled)
+                    }
                     Column {
                         id: serverColumn
                         x: Theme.horizontalPageMargin + Theme.paddingMedium
                         y: Theme.paddingLarge
-                        width: parent.width - 2 * x
+                        width: parent.width - 2 * x - serverSwitch.width
+                        opacity: modelData.enabled ? 1.0 : Theme.opacityHigh
                         Label {
                             width: parent.width
                             truncationMode: TruncationMode.Fade
@@ -90,7 +102,8 @@ Page {
                             font.pixelSize: Theme.fontSizeExtraSmall
                             textFormat: Text.PlainText
                             visible: text !== ""
-                            text: modelData.progress !== "" ? modelData.progress
+                            text: !modelData.enabled ? qsTr("Switched off")
+                                  : modelData.progress !== "" ? modelData.progress
                                   : modelData.scanning ? qsTr("Waiting to scan…")
                                   : modelData.modeLabel !== "" ? modelData.modeLabel + " · " + qsTr("%n track(s)", "", modelData.tracks)
                                                                  + (modelData.lastScan !== "" ? " · " + modelData.lastScan : "")
@@ -102,7 +115,7 @@ Page {
                             color: Theme.secondaryHighlightColor
                             font.pixelSize: Theme.fontSizeExtraSmall
                             textFormat: Text.PlainText
-                            visible: modelData.error !== "" && modelData.progress === ""
+                            visible: modelData.enabled && modelData.error !== "" && modelData.progress === ""
                             text: qsTr("Error: %1").arg(modelData.error)
                         }
                     }
@@ -136,9 +149,21 @@ Page {
                             onClicked: folderItem.remorseAction(qsTr("Removing"), function() { library.removeFolder(modelData.path) })
                         }
                     }
+                    Switch {
+                        id: folderSwitch
+                        anchors {
+                            right: parent.right
+                            rightMargin: Theme.horizontalPageMargin
+                            verticalCenter: parent.verticalCenter
+                        }
+                        automaticCheck: false
+                        checked: modelData.enabled
+                        onClicked: library.setFolderEnabled(modelData.path, !modelData.enabled)
+                    }
                     Column {
                         x: Theme.horizontalPageMargin + Theme.paddingMedium
-                        width: parent.width - 2 * x
+                        width: parent.width - 2 * x - folderSwitch.width
+                        opacity: modelData.enabled ? 1.0 : Theme.opacityHigh
                         anchors.verticalCenter: parent.verticalCenter
                         Label {
                             width: parent.width
@@ -150,7 +175,7 @@ Page {
                             width: parent.width
                             color: Theme.secondaryColor
                             font.pixelSize: Theme.fontSizeExtraSmall
-                            text: modelData.available ? qsTr("Local") : qsTr("Unavailable")
+                            text: !modelData.enabled ? qsTr("Switched off") : modelData.available ? qsTr("Local") : qsTr("Unavailable")
                         }
                     }
                 }

@@ -126,7 +126,7 @@ bool remoteSession(const QString &sourceId, SshClient **client)
     if (!remoteClient || remoteClientSource != sourceId) {
         remoteClient.reset();
         SftpSource source;
-        if (!SourceStore::findSource(sourceId, &source)) return false;
+        if (!SourceStore::findSource(sourceId, &source) || !source.enabled) return false;
         std::unique_ptr<SshClient> fresh(new SshClient);
         QString error;
         if (fresh->open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok

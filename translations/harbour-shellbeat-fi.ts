@@ -355,6 +355,10 @@
         <translation>Ei vielä musiikkilähteitä</translation>
     </message>
     <message>
+        <source>All sources are switched off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>Pull down to create one</source>
         <translation>Luo vetämällä alas</translation>
@@ -1064,6 +1068,10 @@
         <location line="+43" />
         <source>Waiting to scan…</source>
         <translation>Odottaa skannausta…</translation>
+    </message>
+    <message>
+        <source>Switched off</source>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <location line="+1" />

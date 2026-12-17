@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QIODevice>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 
@@ -46,6 +47,11 @@ bool nameLess(const QString &a, const QString &b);
 QStringList artistNames(const LocalScan &scan);
 QStringList albumNames(const LocalScan &scan, const QString &artist);
 QVector<int> trackRows(const LocalScan &scan, const QString &artist, const QString &album);
+
+// The tracks of sources that are switched on: drops remote tracks of the disabled source ids and local tracks inside a
+// disabled folder. Run this before duplicateWinners so only enabled copies compete.
+QVector<LocalTrack> enabledTracks(const QVector<LocalTrack> &tracks, const QStringList &disabledFolders, const QSet<QString> &disabledSources);
+bool isInFolder(const QString &path, const QString &folder);
 
 // Maps every row to its best directly matching copy, or itself.
 QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks);

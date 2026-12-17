@@ -22,15 +22,27 @@ class QueueLibraryStub : public QObject
     Q_OBJECT
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanChanged)
 public:
-    bool scanning() const { return true; }
+    bool scanning() const { return busy; }
+    bool busy = true;
     QStringList attempts;
-    Q_INVOKABLE bool isAvailable(const QString &, const QString &) const { return true; }
-    Q_INVOKABLE QVariantMap infoFor(const QString &, const QString &path) const { return {{QStringLiteral("title"), path}}; }
+    QSet<QString> offSources; // sources that are switched off: their tracks are not in the library
+    Q_INVOKABLE bool isAvailable(const QString &source, const QString &) const { return !offSources.contains(source); }
+    Q_INVOKABLE QVariantMap infoFor(const QString &source, const QString &path) const
+    {
+        return offSources.contains(source) ? QVariantMap() : QVariantMap{{QStringLiteral("title"), path}};
+    }
     Q_INVOKABLE QVariantMap playbackPlan(const QString &) const { return {{QStringLiteral("mode"), QStringLiteral("original")}}; }
     Q_INVOKABLE QUrl urlFor(const QString &, const QString &path) { attempts.append(path); return {}; }
     Q_INVOKABLE int advance(const QVariantList &items, int index, int step, int repeat, bool) const
     {
         // Like the real library: an item without a path (a ListModel object that did not convert) is unavailable.
+        if (!offSources.isEmpty()) {
+            for (int target = index + step; target >= 0 && target < items.size(); target += step) {
+                const QVariantMap item = items.at(target).toMap();
+                if (isAvailable(item.value(QStringLiteral("source")).toString(), QString())) return target;
+            }
+            return -1;
+        }
         const int target = index + step;
         if (target >= 0 && target < items.size() && !items.at(target).toMap().value(QStringLiteral("path")).toString().isEmpty())
             return target;
@@ -419,13 +431,57 @@ int coverActionsFollowPlayback()
     return 0;
 }
 
+int sourceSwitchedOffSkipsItsQueueEntries()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    auto entry = [](const char *source, const char *path) {
+        return QVariantMap{{QStringLiteral("source"), QString::fromLatin1(source)}, {QStringLiteral("path"), QString::fromLatin1(path)}};
+    };
+    const QVariantList refs{entry("A", "a.mp3"), entry("B", "b.mp3"), entry("A", "c.mp3")};
+    library.offSources.insert(QStringLiteral("B"));
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 0));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+
+    // Next skips the entry of the source that is off, without an error dialog or a load attempt.
+    CHECK(QMetaObject::invokeMethod(window.data(), "next"));
+    CHECK(window->property("queueIndex").toInt() == 2);
+    CHECK(library.attempts == (QStringList() << "c.mp3"));
+    // Previous skips it too.
+    library.attempts.clear();
+    CHECK(QMetaObject::invokeMethod(window.data(), "previous"));
+    CHECK(window->property("queueIndex").toInt() == 0);
+    CHECK(library.attempts == (QStringList() << "a.mp3"));
+    // Choosing the entry directly moves on to the next playable one.
+    library.attempts.clear();
+    CHECK(QMetaObject::invokeMethod(window.data(), "jumpTo", Q_ARG(QVariant, 1)));
+    CHECK(window->property("queueIndex").toInt() == 2);
+    CHECK(library.attempts == (QStringList() << "c.mp3"));
+
+    // Switching off the source of the track that is loaded keeps showing that track (it plays on; only later entries skip it).
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(window->setProperty("sourceLoaded", true));
+    library.offSources.insert(QStringLiteral("A"));
+    library.busy = false;
+    emit library.scanChanged();
+    CHECK(window->property("nowPlaying").value<QVariantMap>().value(QStringLiteral("title")).toString() == QStringLiteral("c.mp3"));
+    CHECK(window->property("queueIndex").toInt() == 2);
+    std::puts("Entries of a source that is off are skipped; the loaded track stays shown");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
-        || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady();
+        || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady();
 }
 
 #include "tst_queueqml.moc"

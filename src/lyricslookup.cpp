@@ -44,7 +44,7 @@ void LyricsThread::run()
         SftpSource source;
         SshClient client;
         QString error;
-        if (SourceStore::findSource(ref.sourceId, &source)
+        if (SourceStore::findSource(ref.sourceId, &source) && source.enabled
             && client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) == SshClient::Ok
             && client.openSftp(&error)) {
             SshClient::File file;

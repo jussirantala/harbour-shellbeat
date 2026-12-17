@@ -410,8 +410,11 @@ ApplicationWindow {
         target: library
         onScanChanged: {
             app.tryRestore()
-            if (!library.scanning && app.hasTrack)
-                app.nowPlaying = app.infoOf(queueData.get(app.queueIndex))
+            if (!library.scanning && app.hasTrack) {
+                // A track that is still loaded keeps its details when its source was just switched off.
+                var info = app.infoOf(queueData.get(app.queueIndex))
+                if (!info.missing || !app.sourceLoaded) app.nowPlaying = info
+            }
         }
     }
     Connections {
