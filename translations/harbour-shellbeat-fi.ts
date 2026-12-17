@@ -413,12 +413,12 @@
     <message>
         <location filename="../qml/LyricsPage.qml" line="+11" />
         <source>File tags</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiedoston tagit</translation>
     </message>
     <message>
         <location line="+1" />
         <source>%1 file next to the track</source>
-        <translation type="unfinished"></translation>
+        <translation>%1-tiedosto kappaleen vieressä</translation>
     </message>
     <message>
         <location line="+12" />
