@@ -1,86 +1,76 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="fi">
 <context>
     <name>AddToPlaylistPage</name>
     <message>
-        <location filename="../qml/AddToPlaylistPage.qml" line="+24"/>
+        <location filename="../qml/AddToPlaylistPage.qml" line="+24" />
         <source>Add to playlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää soittolistaan</translation>
     </message>
     <message numerus="yes">
-        <location line="+1"/>
-        <location line="+53"/>
+        <location line="+1" />
+        <location line="+53" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
     <message>
-        <location line="-27"/>
+        <location line="-27" />
         <source>New playlist…</source>
-        <translation type="unfinished"></translation>
+        <translation>Uusi soittolista…</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>No playlists yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei vielä soittolistoja</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Create the first one above</source>
-        <translation type="unfinished"></translation>
+        <translation>Luo ensimmäinen yläpuolelta</translation>
     </message>
 </context>
 <context>
     <name>AlbumsPage</name>
     <message numerus="yes">
-        <location filename="../qml/AlbumsPage.qml" line="+20"/>
+        <location filename="../qml/AlbumsPage.qml" line="+20" />
         <source>%n album(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n albumi</numerusform><numerusform>%n albumia</numerusform></translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Shuffle all</source>
-        <translation type="unfinished"></translation>
+        <translation>Sekoita kaikki</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Play all</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista kaikki</translation>
     </message>
     <message numerus="yes">
-        <location line="+41"/>
+        <location line="+41" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>No albums</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei albumeita</translation>
     </message>
 </context>
 <context>
     <name>CoverPage</name>
     <message>
-        <location filename="../qml/CoverPage.qml" line="+84"/>
+        <location filename="../qml/CoverPage.qml" line="+90" />
         <source>Scanning sources…</source>
         <translation>Skannataan lähteitä…</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>%1 tracks · %2 sources</source>
         <translation>%1 kappaletta · %2 lähdettä</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>No music yet</source>
         <translation>Ei vielä musiikkia</translation>
     </message>
@@ -88,1042 +78,1116 @@
 <context>
     <name>Library</name>
     <message>
-        <location filename="../src/library.cpp" line="+26"/>
+        <location filename="../src/library.cpp" line="+28" />
         <source>Server scan (ffprobe)</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelinskannaus (ffprobe)</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>SFTP fallback (partial reads)</source>
-        <translation type="unfinished"></translation>
+        <translation>SFTP-varatapa (osittaiset luvut)</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Server scan + SFTP fallback</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelinskannaus + SFTP-varatapa</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>No changes since last scan</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei muutoksia edellisen skannauksen jälkeen</translation>
     </message>
     <message>
-        <location line="+138"/>
-        <source>The server&apos;s host key is not known yet.</source>
-        <translation type="unfinished"></translation>
+        <location line="+138" />
+        <source>The server's host key is not known yet.</source>
+        <translation>Palvelimen isäntäavain ei ole vielä tiedossa.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>WARNING: the host key of this server has CHANGED. Someone may be intercepting the connection. Nothing was sent.</source>
-        <translation type="unfinished"></translation>
+        <translation>VAROITUS: tämän palvelimen isäntäavain on MUUTTUNUT. Joku voi kaapata yhteyden. Mitään ei lähetetty.</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+9" />
         <source>Connected, but the music folder was not found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Yhteys toimii, mutta musiikkikansiota ei löytynyt.</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>Connected. Music folder found. Server scan: %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Yhteys toimii. Musiikkikansio löytyi. Palvelinskannaus: %1.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>ffprobe available</source>
-        <translation type="unfinished"></translation>
+        <translation>ffprobe käytettävissä</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>not available, SFTP fallback will be used</source>
-        <translation type="unfinished"></translation>
+        <translation>ei käytettävissä, käytetään SFTP-varatapaa</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+102" />
         <source>Music</source>
-        <translation type="unfinished"></translation>
+        <translation>Musiikki</translation>
     </message>
     <message>
-        <location line="+143"/>
-        <location line="+9"/>
-        <location line="+314"/>
+        <location line="+156" />
+        <location line="+9" />
+        <location line="+398" />
         <source>Unknown artist</source>
-        <translation type="unfinished"></translation>
+        <translation>Tuntematon artisti</translation>
     </message>
     <message>
-        <location line="-313"/>
-        <location line="+314"/>
+        <location line="-397" />
+        <location line="+398" />
         <source>Unknown album</source>
-        <translation type="unfinished"></translation>
+        <translation>Tuntematon albumi</translation>
     </message>
     <message>
-        <location line="-44"/>
+        <location line="-319" />
+        <source>cannot connect to the server</source>
+        <translation>palvelimeen ei saada yhteyttä</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>the server does not allow running commands: %1</source>
+        <translation>palvelin ei salli komentojen suorittamista: %1</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>ffmpeg not found</source>
+        <translation>ffmpegiä ei löydy</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>ffmpeg has no Opus encoder</source>
+        <translation>ffmpegissä ei ole Opus-kooderia</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>ffmpeg failed, status %1</source>
+        <translation>ffmpeg epäonnistui, tila %1</translation>
+    </message>
+    <message>
+        <location line="+17" />
+        <source>Opus %1 kbps · Data saver</source>
+        <translation>Opus %1 kbps · Datansäästö</translation>
+    </message>
+    <message>
+        <location line="+243" />
         <source>Playlist not found</source>
-        <translation type="unfinished"></translation>
+        <translation>Soittolistaa ei löydy</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+22" />
         <source>Could not create the folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Kansiota %1 ei voitu luoda</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <location line="+2"/>
+        <location line="+3" />
+        <location line="+2" />
         <source>Could not write the file</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiedostoa ei voitu kirjoittaa</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+8" />
         <source>Local</source>
-        <translation type="unfinished"></translation>
+        <translation>Paikallinen</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <location line="+2"/>
+        <location line="+2" />
+        <location line="+2" />
         <source>SFTP</source>
-        <translation type="unfinished"></translation>
+        <translation>SFTP</translation>
     </message>
     <message>
-        <location line="+65"/>
+        <location line="+68" />
         <source>Key import failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Avaimen tuonti epäonnistui: %1</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+14" />
         <source>Invalid source</source>
-        <translation type="unfinished"></translation>
+        <translation>Virheellinen lähde</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Enter a host name</source>
-        <translation type="unfinished"></translation>
+        <translation>Anna palvelimen nimi</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>The port must be between 1 and 65535</source>
-        <translation type="unfinished"></translation>
+        <translation>Portin on oltava välillä 1–65535</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Enter a user name</source>
-        <translation type="unfinished"></translation>
+        <translation>Anna käyttäjätunnus</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Enter the remote music folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Anna palvelimen musiikkikansio</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>Wait for the scan to finish</source>
-        <translation type="unfinished"></translation>
+        <translation>Odota, että skannaus valmistuu</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <location line="+52"/>
+        <location line="+4" />
+        <location line="+56" />
         <source>Import a private key file</source>
-        <translation type="unfinished"></translation>
+        <translation>Tuo yksityisen avaimen tiedosto</translation>
     </message>
 </context>
 <context>
     <name>LibraryPage</name>
     <message numerus="yes">
-        <location filename="../qml/LibraryPage.qml" line="+23"/>
-        <location line="+31"/>
+        <location filename="../qml/LibraryPage.qml" line="+23" />
+        <location line="+31" />
         <source>%n album(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n albumi</numerusform><numerusform>%n albumia</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location line="-31"/>
-        <location line="+9"/>
-        <location line="+7"/>
+        <location line="-31" />
+        <location line="+9" />
+        <location line="+7" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location line="+14"/>
+        <location line="+14" />
         <source>%n artist(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n artisti</numerusform><numerusform>%n artistia</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location line="+2"/>
+        <location line="+2" />
         <source>%n playlist(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n soittolista</numerusform><numerusform>%n soittolistaa</numerusform></translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+21" />
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Asetukset</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Rescan sources</source>
-        <translation type="unfinished"></translation>
+        <translation>Skannaa lähteet uudelleen</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Sources</source>
-        <translation type="unfinished"></translation>
+        <translation>Lähteet</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>New playlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Uusi soittolista</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+8" />
         <source>Library</source>
-        <translation type="unfinished"></translation>
+        <translation>Kirjasto</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Scanning sources…</source>
-        <translation type="unfinished"></translation>
+        <translation>Skannataan lähteitä…</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>%1 tracks · %2 sources</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 kappaletta · %2 lähdettä</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+24" />
         <source>Artist, album or track</source>
-        <translation type="unfinished"></translation>
+        <translation>Artisti, albumi tai kappale</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+9" />
         <source>Artists</source>
-        <translation type="unfinished"></translation>
+        <translation>Artistit</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Albums</source>
-        <translation type="unfinished"></translation>
+        <translation>Albumit</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Playlists</source>
-        <translation type="unfinished"></translation>
+        <translation>Soittolistat</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+30" />
         <source>matching “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>haulla ”%1”</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Unavailable folders: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Kansiot eivät käytettävissä: %1</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>No playlists yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei vielä soittolistoja</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Nothing matches</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei osumia</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>No supported music files found</source>
-        <translation type="unfinished"></translation>
+        <translation>Tuettuja musiikkitiedostoja ei löytynyt</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>No music sources yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei vielä musiikkilähteitä</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Pull down to create one</source>
-        <translation type="unfinished"></translation>
+        <translation>Luo vetämällä alas</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Pull down and open Sources</source>
-        <translation type="unfinished"></translation>
+        <translation>Vedä alas ja avaa Lähteet</translation>
     </message>
     <message numerus="yes">
+        <location line="-56" />
         <source>%n duplicate(s) hidden</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation><numerusform>%n kaksoiskappale piilotettu</numerusform><numerusform>%n kaksoiskappaletta piilotettu</numerusform></translation>
     </message>
 </context>
 <context>
     <name>LocalFolderPage</name>
     <message>
-        <location filename="../qml/LocalFolderPage.qml" line="+17"/>
+        <location filename="../qml/LocalFolderPage.qml" line="+17" />
         <source>Choose location</source>
-        <translation type="unfinished"></translation>
+        <translation>Valitse sijainti</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Add this folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää tämä kansio</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+11" />
         <source>This folder could not be added.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tätä kansiota ei voitu lisätä.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Subfolders are included when scanning.</source>
-        <translation type="unfinished"></translation>
+        <translation>Alikansiot skannataan mukaan.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Browse Music or a mounted memory card.</source>
-        <translation type="unfinished"></translation>
+        <translation>Selaa Musiikki-kansiota tai liitettyä muistikorttia.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>No subfolders</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei alikansioita</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>No accessible music locations</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei käytettävissä olevia musiikkisijainteja</translation>
     </message>
 </context>
 <context>
     <name>LyricsPage</name>
     <message>
-        <location filename="../qml/LyricsPage.qml" line="+15"/>
+        <location filename="../qml/LyricsPage.qml" line="+15" />
         <source>Lyrics</source>
-        <translation type="unfinished"></translation>
+        <translation>Sanat</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>Source: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Lähde: %1</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>No lyrics found</source>
-        <translation type="unfinished"></translation>
+        <translation>Sanoja ei löytynyt</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Nothing embedded, no .lrc or .txt next to the file, and nothing online</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei tiedostoon upotettuja sanoja, ei .lrc- tai .txt-tiedostoa vieressä eikä mitään verkosta</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Etsittiin tiedoston tageista ja sen vierestä. Haku verkosta on pois päältä asetuksissa.</translation>
     </message>
 </context>
 <context>
     <name>MediaMenu</name>
     <message>
-        <location filename="../qml/MediaMenu.qml" line="+14"/>
+        <location filename="../qml/MediaMenu.qml" line="+14" />
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Play next</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista seuraavaksi</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Add to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää jonoon</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Add to playlist…</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää soittolistaan…</translation>
     </message>
 </context>
 <context>
     <name>MiniPlayer</name>
     <message>
-        <location filename="../qml/MiniPlayer.qml" line="+49"/>
+        <location filename="../qml/MiniPlayer.qml" line="+49" />
         <source>Can't play this file</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiedostoa ei voi toistaa</translation>
     </message>
 </context>
 <context>
     <name>NewPlaylistDialog</name>
     <message>
-        <location filename="../qml/NewPlaylistDialog.qml" line="+8"/>
+        <location filename="../qml/NewPlaylistDialog.qml" line="+8" />
         <source>New playlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Uusi soittolista</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>Save</source>
-        <translation type="unfinished"></translation>
+        <translation>Tallenna</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Name</source>
-        <translation type="unfinished"></translation>
+        <translation>Nimi</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Playlist name</source>
-        <translation type="unfinished"></translation>
+        <translation>Soittolistan nimi</translation>
     </message>
 </context>
 <context>
     <name>PlaybackPreferences</name>
     <message>
-        <location filename="../qml/PlaybackPreferences.qml" line="+12"/>
+        <location filename="../qml/PlaybackPreferences.qml" line="+18" />
         <source>Playback preferences</source>
-        <translation type="unfinished"></translation>
+        <translation>Toistoasetukset</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>Mode</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+3"/>
+        <location line="+7" />
         <source>Original</source>
-        <translation type="unfinished"></translation>
+        <translation>Alkuperäinen</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Data saver</source>
-        <translation type="unfinished"></translation>
+        <translation>Datansäästö</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Data saver preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Datansäästön taso</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Low · 64 kbps · about 29 MB/h</source>
-        <translation type="unfinished"></translation>
+        <translation>Matala · 64 kbps · noin 29 Mt/h</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Balanced · 96 kbps · about 43 MB/h</source>
-        <translation type="unfinished"></translation>
+        <translation>Tasapainoinen · 96 kbps · noin 43 Mt/h</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>High · 128 kbps · about 58 MB/h</source>
-        <translation type="unfinished"></translation>
+        <translation>Korkea · 128 kbps · noin 58 Mt/h</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Remote transcoding is not available yet. These preferences are saved but never affect local tracks. Data estimates exclude protocol overhead.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+4"/>
+        <location line="+54" />
         <source>Now playing shows</source>
-        <translation type="unfinished"></translation>
+        <translation>Nyt soi -näkymässä</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Cover art</source>
-        <translation type="unfinished"></translation>
+        <translation>Kansikuva</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Lyrics</source>
-        <translation type="unfinished"></translation>
+        <translation>Sanat</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+10" />
         <source>Online features</source>
-        <translation type="unfinished"></translation>
+        <translation>Verkko-ominaisuudet</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>All off by default. Your music files and sources are never uploaded; only the text named below is sent, and only when you use the feature.</source>
-        <translation type="unfinished"></translation>
+        <translation>Kaikki oletuksena pois päältä. Musiikkitiedostojasi tai lähteitäsi ei koskaan lähetetä; vain alla mainitut tekstit lähetetään, ja vain kun käytät ominaisuutta.</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Cover art lookup</source>
-        <translation type="unfinished"></translation>
+        <translation>Kansikuvien haku</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Sends artist and album names to MusicBrainz and the Cover Art Archive for albums without a cover.</source>
-        <translation type="unfinished"></translation>
+        <translation>Lähettää artistin ja albumin nimen MusicBrainziin ja Cover Art Archiveen albumeista, joilla ei ole kansikuvaa.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>Online lyrics</source>
-        <translation type="unfinished"></translation>
+        <translation>Sanat verkosta</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Sends title, artist, album and length to LRCLIB when a track has no embedded or sidecar lyrics.</source>
-        <translation type="unfinished"></translation>
+        <translation>Lähettää kappaleen nimen, artistin, albumin ja keston LRCLIBiin, kun kappaleella ei ole upotettuja sanoja eikä sanatiedostoa vieressä.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>Tab search</source>
-        <translation type="unfinished"></translation>
+        <translation>Tabulatuurihaku</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Shows “Find guitar or bass tabs” on Now playing. It opens Songsterr in the browser with the artist and title.</source>
-        <translation type="unfinished"></translation>
+        <translation>Näyttää Nyt soi -näkymässä toiminnon ”Etsi kitara- tai bassotabit”. Se avaa Songsterrin selaimessa artistin ja kappaleen nimellä.</translation>
     </message>
     <message>
+        <location line="-31" />
         <source>Hide duplicates</source>
-        <translation type="unfinished"></translation>
+        <translation>Piilota kaksoiskappaleet</translation>
     </message>
     <message>
+        <location line="-80" />
+        <source>Streaming quality</source>
+        <translation>Suoratoiston laatu</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Quality</source>
+        <translation>Laatu</translation>
+    </message>
+    <message>
+        <location line="+23" />
+        <source>Data saver: the server sends a smaller audio stream while you listen (Opus, 64–128 kbps). Your music files are only read, never changed, and nothing is saved on the server. Needs ffmpeg on the server. It applies from the next track you play and never affects local tracks. Data estimates exclude protocol overhead.</source>
+        <translation>Datansäästö: palvelin lähettää kuunnellessasi pienemmän äänivirran (Opus, 64–128 kbps). Musiikkitiedostojasi vain luetaan, niitä ei koskaan muuteta, eikä palvelimelle tallenneta mitään. Vaatii palvelimelle ffmpegin. Muutos tulee voimaan seuraavasta toistettavasta kappaleesta, eikä se koske paikallisia kappaleita. Datamääräarviot eivät sisällä protokollan omaa liikennettä.</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Data saver per server</source>
+        <translation>Datansäästö palvelimittain</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>No SFTP servers yet.</source>
+        <translation>Ei vielä SFTP-palvelimia.</translation>
+    </message>
+    <message>
+        <location line="+26" />
+        <source>Checking…</source>
+        <translation>Tarkistetaan…</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Data saver available</source>
+        <translation>Datansäästö käytettävissä</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Not available (%1)</source>
+        <translation>Ei käytettävissä (%1)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Could not check (%1)</source>
+        <translation>Tarkistus ei onnistunut (%1)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Not checked yet · tap to check</source>
+        <translation>Ei vielä tarkistettu · tarkista napauttamalla</translation>
+    </message>
+    <message>
+        <location line="+16" />
         <source>Local copies always win over SFTP copies. Otherwise, prefer lossless audio, then higher bitrate, then higher sample rate.</source>
-        <translation type="unfinished"></translation>
+        <translation>Paikallinen kopio voittaa aina SFTP-kopion. Muuten etusijalla on häviötön ääni, sitten suurempi bittinopeus ja sitten suurempi näytteenottotaajuus.</translation>
     </message>
 </context>
 <context>
     <name>PlayerPage</name>
     <message>
-        <location filename="../qml/PlayerPage.qml" line="+18"/>
+        <location filename="../qml/PlayerPage.qml" line="+20" />
         <source>Find guitar or bass tabs…</source>
-        <translation type="unfinished"></translation>
+        <translation>Etsi kitara- tai bassotabit…</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+2" />
         <source>Find tabs</source>
-        <translation type="unfinished"></translation>
+        <translation>Etsi tabit</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+8" />
         <source>Lyrics</source>
-        <translation type="unfinished"></translation>
+        <translation>Sanat</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Go to album</source>
-        <translation type="unfinished"></translation>
+        <translation>Siirry albumiin</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>Show queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Näytä jono</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+13" />
         <source>Now playing</source>
-        <translation type="unfinished"></translation>
+        <translation>Nyt soi</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+51" />
         <source>Can't play this file</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiedostoa ei voi toistaa</translation>
     </message>
     <message>
-        <location line="+92"/>
+        <location line="+102" />
         <source>Shuffle</source>
-        <translation type="unfinished"></translation>
+        <translation>Sekoita</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Repeat all</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista kaikki uudelleen</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Repeat one</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista yksi uudelleen</translation>
     </message>
     <message>
+        <location line="-115" />
         <source>Show cover</source>
-        <translation type="unfinished"></translation>
+        <translation>Näytä kansikuva</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Show lyrics</source>
-        <translation type="unfinished"></translation>
+        <translation>Näytä sanat</translation>
     </message>
 </context>
 <context>
     <name>PlaylistPage</name>
     <message numerus="yes">
-        <location filename="../qml/PlaylistPage.qml" line="+32"/>
+        <location filename="../qml/PlaylistPage.qml" line="+35" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+14" />
         <source>Delete playlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Poista soittolista</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Deleting playlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Poistetaan soittolistaa</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>Export as M3U8</source>
-        <translation type="unfinished"></translation>
+        <translation>Vie M3U8-tiedostoksi</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Exported to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Viety: %1</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Export failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Vienti epäonnistui: %1</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Nimeä uudelleen</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+2" />
         <source>Rename playlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Nimeä soittolista uudelleen</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Shuffle</source>
-        <translation type="unfinished"></translation>
+        <translation>Sekoita</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>This playlist is empty</source>
-        <translation type="unfinished"></translation>
+        <translation>Soittolista on tyhjä</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Add tracks from a track, album or artist menu</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää kappaleita kappaleen, albumin tai artistin valikosta</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+19" />
         <source>Move up</source>
-        <translation type="unfinished"></translation>
+        <translation>Siirrä ylös</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Move down</source>
-        <translation type="unfinished"></translation>
+        <translation>Siirrä alas</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Remove</source>
-        <translation type="unfinished"></translation>
+        <translation>Poista</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+3" />
         <source>Removing</source>
-        <translation type="unfinished"></translation>
+        <translation>Poistetaan</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+57" />
         <source>Not in the library</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei kirjastossa</translation>
     </message>
 </context>
 <context>
     <name>QueuePage</name>
     <message>
-        <location filename="../qml/QueuePage.qml" line="+18"/>
+        <location filename="../qml/QueuePage.qml" line="+26" />
         <source>Queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Jono</translation>
     </message>
     <message numerus="yes">
-        <location line="+1"/>
+        <location line="+1" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Clear queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Tyhjennä jono</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+2" />
         <source>Clearing queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Tyhjennetään jonoa</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Save as playlist…</source>
-        <translation type="unfinished"></translation>
+        <translation>Tallenna soittolistaksi…</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+13" />
         <source>The queue is empty</source>
-        <translation type="unfinished"></translation>
+        <translation>Jono on tyhjä</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Use Play next or Add to queue from a track, album or artist</source>
-        <translation type="unfinished"></translation>
+        <translation>Valitse kappaleen, albumin tai artistin valikosta Toista seuraavaksi tai Lisää jonoon</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+12" />
         <source>Play next</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista seuraavaksi</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Move up</source>
-        <translation type="unfinished"></translation>
+        <translation>Siirrä ylös</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Move down</source>
-        <translation type="unfinished"></translation>
+        <translation>Siirrä alas</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Remove</source>
-        <translation type="unfinished"></translation>
+        <translation>Poista</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+3" />
         <source>Removing</source>
-        <translation type="unfinished"></translation>
+        <translation>Poistetaan</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+58" />
         <source>Not in the library</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei kirjastossa</translation>
     </message>
 </context>
 <context>
     <name>SftpSourcePage</name>
     <message>
-        <location filename="../qml/SftpSourcePage.qml" line="+47"/>
+        <location filename="../qml/SftpSourcePage.qml" line="+47" />
         <source>Remove server</source>
-        <translation type="unfinished"></translation>
+        <translation>Poista palvelin</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Removing server</source>
-        <translation type="unfinished"></translation>
+        <translation>Poistetaan palvelinta</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Save</source>
-        <translation type="unfinished"></translation>
+        <translation>Tallenna</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+11" />
         <source>Edit SFTP server</source>
-        <translation type="unfinished"></translation>
+        <translation>Muokkaa SFTP-palvelinta</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Add SFTP server</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää SFTP-palvelin</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Name</source>
-        <translation type="unfinished"></translation>
+        <translation>Nimi</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+9" />
         <source>Host</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelin</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>Port</source>
-        <translation type="unfinished"></translation>
+        <translation>Portti</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>User name</source>
-        <translation type="unfinished"></translation>
+        <translation>Käyttäjätunnus</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>Remote music folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Musiikkikansio palvelimella</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>Sign in with</source>
-        <translation type="unfinished"></translation>
+        <translation>Kirjautumistapa</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <location line="+8"/>
-        <location line="+1"/>
+        <location line="+3" />
+        <location line="+8" />
+        <location line="+1" />
         <source>Password</source>
-        <translation type="unfinished"></translation>
+        <translation>Salasana</translation>
     </message>
     <message>
-        <location line="-8"/>
+        <location line="-8" />
         <source>Private key</source>
-        <translation type="unfinished"></translation>
+        <translation>Yksityinen avain</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <location line="+26"/>
+        <location line="+8" />
+        <location line="+26" />
         <source>Saved (leave empty to keep)</source>
-        <translation type="unfinished"></translation>
+        <translation>Tallennettu (jätä tyhjäksi, niin se säilyy)</translation>
     </message>
     <message>
-        <location line="-19"/>
+        <location line="-19" />
         <source>Replace private key…</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihda yksityinen avain…</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Import private key…</source>
-        <translation type="unfinished"></translation>
+        <translation>Tuo yksityinen avain…</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+11" />
         <source>A key is stored privately in the app.</source>
-        <translation type="unfinished"></translation>
+        <translation>Avain on tallennettu sovelluksen yksityiseen tallennustilaan.</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Pick a key file from Documents or Downloads. It is copied into the app&apos;s private storage.</source>
-        <translation type="unfinished"></translation>
+        <location line="+1" />
+        <source>Pick a key file from Documents or Downloads. It is copied into the app's private storage.</source>
+        <translation>Valitse avaintiedosto Asiakirjoista tai Latauksista. Se kopioidaan sovelluksen yksityiseen tallennustilaan.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>Key passphrase (optional)</source>
-        <translation type="unfinished"></translation>
+        <translation>Avaimen tunnuslause (valinnainen)</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+8" />
         <source>Scan mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Skannaustapa</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Use ffprobe on the server when available, otherwise read tags over SFTP.</source>
-        <translation type="unfinished"></translation>
+        <translation>Käytä palvelimen ffprobea, jos se on saatavilla, muuten lue tagit SFTP:n kautta.</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Never run commands on the server; read tags over SFTP.</source>
-        <translation type="unfinished"></translation>
+        <translation>Älä koskaan suorita komentoja palvelimella; lue tagit SFTP:n kautta.</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Automatic</source>
-        <translation type="unfinished"></translation>
+        <translation>Automaattinen</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>SFTP only</source>
-        <translation type="unfinished"></translation>
+        <translation>Vain SFTP</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Testing…</source>
-        <translation type="unfinished"></translation>
+        <translation>Testataan…</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Test connection</source>
-        <translation type="unfinished"></translation>
+        <translation>Testaa yhteys</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+28" />
         <source>Host key fingerprint:</source>
-        <translation type="unfinished"></translation>
+        <translation>Isäntäavaimen sormenjälki:</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Trust this host key</source>
-        <translation type="unfinished"></translation>
+        <translation>Luota tähän isäntäavaimeen</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+25" />
         <source>Choose private key</source>
-        <translation type="unfinished"></translation>
+        <translation>Valitse yksityinen avain</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Key imported into private storage.</source>
-        <translation type="unfinished"></translation>
+        <translation>Avain tuotiin yksityiseen tallennustilaan.</translation>
     </message>
 </context>
 <context>
     <name>SourcesPage</name>
     <message>
-        <location filename="../qml/SourcesPage.qml" line="+23"/>
+        <location filename="../qml/SourcesPage.qml" line="+23" />
         <source>Scan all sources</source>
-        <translation type="unfinished"></translation>
+        <translation>Skannaa kaikki lähteet</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Add local folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää paikallinen kansio</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Add SFTP server</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää SFTP-palvelin</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+8" />
         <source>Sources</source>
-        <translation type="unfinished"></translation>
+        <translation>Lähteet</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>SFTP servers</source>
-        <translation type="unfinished"></translation>
+        <translation>SFTP-palvelimet</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>No servers yet. Pull down to add one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei vielä palvelimia. Lisää vetämällä alas.</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+36" />
         <source>Waiting to scan…</source>
-        <translation type="unfinished"></translation>
+        <translation>Odottaa skannausta…</translation>
     </message>
     <message numerus="yes">
-        <location line="+1"/>
+        <location line="+1" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+2" />
         <source>Not scanned yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei vielä skannattu</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+9" />
         <source>Error: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Virhe: %1</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Local folders</source>
-        <translation type="unfinished"></translation>
+        <translation>Paikalliset kansiot</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>No local folders yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei vielä paikallisia kansioita.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+10" />
         <source>Remove</source>
-        <translation type="unfinished"></translation>
+        <translation>Poista</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Removing</source>
-        <translation type="unfinished"></translation>
+        <translation>Poistetaan</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+17" />
         <source>Local</source>
-        <translation type="unfinished"></translation>
+        <translation>Paikallinen</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+0" />
         <source>Unavailable</source>
-        <translation type="unfinished"></translation>
+        <translation>Ei käytettävissä</translation>
     </message>
 </context>
 <context>
     <name>TracksPage</name>
     <message>
-        <location filename="../qml/TracksPage.qml" line="+29"/>
+        <location filename="../qml/TracksPage.qml" line="+29" />
         <source>Add to playlist…</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää soittolistaan…</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Add to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Lisää jonoon</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Shuffle album</source>
-        <translation type="unfinished"></translation>
+        <translation>Sekoita albumi</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+5" />
         <source>Play album</source>
-        <translation type="unfinished"></translation>
+        <translation>Toista albumi</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+7" />
         <source>Album</source>
-        <translation type="unfinished"></translation>
+        <translation>Albumi</translation>
     </message>
     <message numerus="yes">
-        <location line="+33"/>
+        <location line="+33" />
         <source>%n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
+    </message>
+</context>
+<context>
+    <name>TranscodeFallbackDialog</name>
+    <message>
+        <location filename="../qml/TranscodeFallbackDialog.qml" line="+11" />
+        <source>Play original</source>
+        <translation>Toista alkuperäinen</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Cancel</source>
+        <translation>Peruuta</translation>
+    </message>
+    <message>
+        <location line="+12" />
+        <source>Data saver is not available on %1</source>
+        <translation>Datansäästö ei ole käytettävissä palvelimella %1</translation>
+    </message>
+    <message>
+        <location line="+15" />
+        <source>Play the original file instead? It uses more data. Shellbeat will not ask again for this server until it is restarted.</source>
+        <translation>Toistetaanko alkuperäinen tiedosto? Se kuluttaa enemmän dataa. Shellbeat ei kysy tätä uudelleen tästä palvelimesta ennen kuin sovellus käynnistetään uudelleen.</translation>
     </message>
 </context>
 <context>
     <name>WebSearchDialog</name>
     <message>
-        <location filename="../qml/WebSearchDialog.qml" line="+19"/>
+        <location filename="../qml/WebSearchDialog.qml" line="+19" />
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>Avaa</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+4" />
         <source>Instrument</source>
-        <translation type="unfinished"></translation>
+        <translation>Soitin</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+3" />
         <source>Guitar</source>
-        <translation type="unfinished"></translation>
+        <translation>Kitara</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+1" />
         <source>Bass</source>
-        <translation type="unfinished"></translation>
+        <translation>Basso</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+6" />
         <source>Search for</source>
-        <translation type="unfinished"></translation>
+        <translation>Hakusanat</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+11" />
         <source>This opens %1 in the browser and sends it the text “%2”. Nothing else leaves the device.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tämä avaa palvelun %1 selaimessa ja lähettää sille tekstin ”%2”. Mitään muuta ei lähetetä laitteelta.</translation>
     </message>
 </context>
 </TS>
