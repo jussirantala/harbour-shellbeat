@@ -89,4 +89,4 @@ remembered, and later connections must present the same host key; a changed
 fingerprint is treated as a problem to look at, not something to connect
 through silently.
 
-[Security and privacy](security-privacy/) covers where the credentials are kept.
+[Security and privacy](../security-privacy/) covers where the credentials are kept.

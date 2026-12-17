@@ -13,13 +13,30 @@ artists and albums that you can browse, filter and search.
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
-**Version 0.4.0** is available from the
-[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases) (aarch64 RPM).
-It is built for the Jolla Store but is not in the store yet.
+**Current version: 0.4.3** (aarch64). Build it from source as described in [Development](development/);
+earlier aarch64 RPMs are on the
+[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="{{ '/screenshots/library-albums.png' | relative_url }}" width="270" alt="Library, Albums tab"><br>Library: albums with artist and year</td>
+    <td><img src="{{ '/screenshots/album.png' | relative_url }}" width="270" alt="Album page"><br>Album page</td>
+    <td><img src="{{ '/screenshots/now-playing.png' | relative_url }}" width="270" alt="Now playing with cover art"><br>Now playing</td>
+  </tr>
+  <tr>
+    <td><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" width="270" alt="Now playing with lyrics (text blurred)"><br>Now playing with lyrics (blurred here)</td>
+    <td><img src="{{ '/screenshots/queue.png' | relative_url }}" width="270" alt="Queue"><br>Queue</td>
+  </tr>
+</table>
+
+Screenshots show music stored on the phone and in the cache; server details are removed.
 
 ## Features
 
 - **Sources:** SFTP servers and local folders (home Music folder, SD card), merged into one library.
+  Album headers and lists show the album year when the tags have one.
 - **Login:** a private key (with optional passphrase), or a username and password.
 - **Host key pinning:** the first connection shows the fingerprint and waits for your approval;
   a changed key stops the connection.
@@ -30,23 +47,32 @@ It is built for the Jolla Store but is not in the store yet.
 - **Queue** with drag-to-reorder, **shuffle** and **repeat** (off / all / one); it survives restarts.
 - **Playlists** that can be exported as M3U8.
 - **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive.
-- **Lyrics** from tags, `.lrc` / `.txt` files or (optionally) LRCLIB, with synced highlighting and a
-  Cover/Lyrics toggle on Now playing.
+- **Lyrics**, in this order: tags embedded in the file, then a `.lrc` / `.txt` file next to the track, then
+  (only if you enable it) LRCLIB. Timed lyrics are highlighted while playing; Now playing can show the cover or
+  the lyrics and says where the lyrics came from.
+- **Lock screen, headset and Bluetooth controls** through MPRIS (play, pause, next, previous, stop, seek,
+  repeat and shuffle), plus a home-screen cover with the current track and play/pause and next.
 - **Tab search** (optional): opens Songsterr in the browser.
 - **Sources on/off:** a switch per folder and server hides it from the library and stops all scanning and
   connecting for it; the cached index stays, so turning it on is instant. Its queue and playlist entries are
   greyed out and skipped.
-- **Hide duplicates:** local copies first, then lossless, then bitrate, then sample rate. The toggle is
-  in Settings; the library header does not display a hidden-copy count.
+- **Hide duplicates:** on by default; the copy that stays visible is the local one, then lossless, then the
+  higher bitrate, then the higher sample rate. Only sources that are switched on count. The toggle is in Settings.
 - **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps) made with
   `ffmpeg`. It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
   [Server setup](server-setup/).
-- **Online features are all off by default.** See [Security and privacy](security-privacy/).
-- English and Finnish (the Finnish translation is unfinished).
+- **Online lookups (covers, lyrics, tab search) are opt-in and off by default.** See
+  [Security and privacy](security-privacy/).
+- **Tags** are read by Shellbeat's own parsers (ID3, Vorbis comments, MP4) or by `ffprobe` on the server;
+  no tag library is bundled.
+- **Languages:** English and Finnish.
+- A refreshed design: inset cards for the playback source and Sources, a docked mini player and a
+  dimmed music note where artwork is missing.
 
-## Not yet
+## Limitations
 
-Lock screen, headset and Bluetooth media controls (MPRIS) are available from version 0.4.1. Only aarch64 is built.
+Only aarch64 is built. Seeking in a Data saver stream restarts the stream at the new position, so it can
+take a moment.
 
 ## Pages
 

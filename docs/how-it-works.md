@@ -5,7 +5,7 @@ layout: default
 
 # How it works
 
-This page describes the design as of version 0.4.0.
+This page describes the design as of version 0.4.3.
 
 Shellbeat is a C++/QML (Qt 5.6, Silica) application. It has four moving parts:
 Sources, Scanner, Library and Playback, behind a thin UI.
@@ -109,7 +109,7 @@ The interface is built with Silica QML pages: artist, album and track browsing,
 search, cover art, Now playing (cover or lyrics), queue, playlists and settings.
 Album headers and thumbnails share the same artwork and use a dimmed note while artwork loads or when none is available.
 Now playing reserves the same space for cover art and lyrics, using more of tall displays and scrolling on short ones.
-See the [UI mockups](mockups/) for the design concept. Lock screen and media key
+See the [UI mockups](../mockups/) for the design concept. Lock screen and media key
 controls use MPRIS (`Amber.Mpris`): the app publishes title, artist, album, duration, position and a cached cover
 file, and handles play, pause, next, previous, stop and seek requests. Repeat and shuffle are shared
 with MPRIS clients: changes from either the app or a client update the same queue settings. The Sailfish
@@ -118,6 +118,6 @@ play/pause), or shuffle all when no track is selected and the library contains m
 
 ## Next
 
-Start at [Server setup](server-setup/) to connect to your own machine, or read
-[Security and privacy](security-privacy/) for how credentials and network access
+Start at [Server setup](../server-setup/) to connect to your own machine, or read
+[Security and privacy](../security-privacy/) for how credentials and network access
 are handled.

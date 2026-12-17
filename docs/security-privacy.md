@@ -8,7 +8,7 @@ layout: default
 ## Credentials
 
 - Passwords, key passphrases and imported private keys are stored in the app's private data
-  directory, in files readable only by the app's user, inside the Sailjail sandbox. Sailfish Secrets is
+  directory with file mode 0600 (directory 0700), inside the Sailjail sandbox. Sailfish Secrets is
   not used yet. Secrets are never written to logs.
 - The app cannot read `~/.ssh`. You pick a key file from Documents or Downloads; it is copied into
   private storage. Delete the original afterwards.
@@ -21,7 +21,7 @@ Later connections must present the same key; a changed key is refused.
 
 ## Network access
 
-Shellbeat connects to the SFTP servers you add. Playback of SFTP tracks goes through a small HTTP
+Shellbeat connects to the SFTP servers you add. A server that is switched off on the Sources page is never contacted. Playback of SFTP tracks goes through a small HTTP
 server inside the app that listens on 127.0.0.1 only. With Data saver, a command runs over SSH on
 your server (`ffmpeg ... -f ogg -`); nothing is written there.
 
