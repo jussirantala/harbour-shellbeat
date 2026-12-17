@@ -12,6 +12,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - "Buffering… N %" in Now playing, the mini player and the app cover when the player runs out of data; playback
   resumes after about 10 seconds are buffered. Media controls keep reporting Playing.
 - Not yet: automatic SSH reconnect, prefetching the next track and cache settings (planned).
+- RPM release 2: "Rescan sources" is gone from the Library pull-down menu so it cannot be triggered by accident; scanning stays under Sources → "Scan all sources".
 
 ## 0.4.3 - 2026-12-17
 

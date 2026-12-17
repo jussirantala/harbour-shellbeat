@@ -77,11 +77,6 @@ Page {
                 onClicked: pageStack.push(Qt.resolvedUrl("PlaybackPreferences.qml"))
             }
             MenuItem {
-                text: qsTr("Rescan sources")
-                enabled: !library.scanning && library.activeSourceCount > 0
-                onClicked: library.rescan()
-            }
-            MenuItem {
                 text: qsTr("Sources")
                 onClicked: pageStack.push(Qt.resolvedUrl("SourcesPage.qml"))
             }
