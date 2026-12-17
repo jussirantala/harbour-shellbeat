@@ -160,6 +160,13 @@ Page {
                         text: window.formatTime(positionSlider.down ? positionSlider.value : window.position)
                     }
                     Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: window.buffering
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: window.bufferingText
+                    }
+                    Label {
                         anchors {
                             right: parent.right
                             rightMargin: Theme.horizontalPageMargin

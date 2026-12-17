@@ -1250,4 +1250,12 @@
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>harbour-shellbeat</name>
+    <message>
+        <location filename="../qml/harbour-shellbeat.qml" line="33"/>
+        <source>Buffering… %1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

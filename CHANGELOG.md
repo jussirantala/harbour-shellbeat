@@ -2,6 +2,17 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.5.0 - 2026-12-17
+
+- Read-ahead for SFTP tracks (always on): the playing track is downloaded in full over one SSH/SFTP session into the
+  app's private cache (`stream/`, capped at 500 MB, removed on track change and exit) and the loopback server plays
+  from that growing file, waiting for bytes that have not arrived yet. Seeking beyond the downloaded part moves the
+  download there. Data saver writes the Opus output to the cache and ffmpeg runs ahead of the player. Files over the
+  cap or without free space are streamed directly as before. Nothing is written on the server.
+- "Buffering… N %" in Now playing, the mini player and the app cover when the player runs out of data; playback
+  resumes after about 10 seconds are buffered. Media controls keep reporting Playing.
+- Not yet: automatic SSH reconnect, prefetching the next track and cache settings (planned).
+
 ## 0.4.3 - 2026-12-17
 
 - Add an on/off switch for every local folder and SFTP server on the Sources page. A source that is off is hidden

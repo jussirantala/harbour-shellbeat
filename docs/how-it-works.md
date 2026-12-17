@@ -5,7 +5,7 @@ layout: default
 
 # How it works
 
-This page describes the design as of version 0.4.3.
+This page describes the design as of version 0.5.0.
 
 Shellbeat is a C++/QML (Qt 5.6, Silica) application. It has four moving parts:
 Sources, Scanner, Library and Playback, behind a thin UI.
@@ -78,16 +78,27 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
   when its source is switched off plays to the end.
 - **Local files** are handed to the player directly. Duplicate copies of a track are hidden by default
   (local first, then lossless, bitrate, sample rate).
-- **SFTP files** are not downloaded first. They are streamed through a small
-  HTTP server inside the app that listens only on **127.0.0.1** and translates
-  **HTTP Range requests into SFTP reads**. QtMultimedia plays that URL, and
-  because it can seek with Range requests, seeking works for **FLAC, MP3,
-  AAC/M4A, Ogg Vorbis and Opus**.
+- **SFTP files** are played through a small HTTP server inside the app that
+  listens only on **127.0.0.1** and answers **HTTP Range requests**. QtMultimedia
+  plays that URL, and because it can seek with Range requests, seeking works for
+  **FLAC, MP3, AAC/M4A, Ogg Vorbis and Opus**.
+- **Read-ahead:** a background download fetches the playing track completely over one
+  SSH/SFTP session into a private file in the app's cache directory (`.../stream/`,
+  capped at 500 MB, deleted when the track changes or the app exits). The server
+  answers Range requests from that growing file and waits for bytes that have not
+  arrived yet. A seek beyond the downloaded part moves the download to that offset
+  and the gap is filled afterwards. The `moov` check for M4A runs on the first
+  connection. Files over the cap, or without enough free space, are read
+  directly from the server as before. No mutex is held while the network is used.
+- **Buffering:** when the player has been waiting for data, the app pauses it, shows
+  "Buffering… N %" (Now playing, mini player, cover) and resumes once about ten
+  seconds of audio (estimated from the bitrate) are buffered. MPRIS keeps reporting Playing.
 
 - **Data saver** runs `ffmpeg -ss <start> -i <quoted path> -c:a libopus -b:a <kbps> -f ogg -` on the server over
   an SSH exec channel (the file name is single-quoted for the remote shell) and relays stdout through the same
   loopback server as `audio/ogg`. The stream cannot seek, so a seek restarts it at the new time and the app adds
-  that offset to the displayed position. Nothing is written on the server (no temporary files, cache, logs or pid files); the remote process ends when the player disconnects and the channel closes.
+  that offset to the displayed position. The encoder output is written to the same kind of cache file and ffmpeg runs
+  ahead of the player. Nothing is written on the server (no temporary files, cache, logs or pid files); the remote process ends when the player disconnects and the channel closes.
 
 ## Queue, playlists and lyrics
 

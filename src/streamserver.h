@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sources.h"
+#include "streamcache.h"
 
 #include <QHash>
 #include <QMutex>
@@ -19,6 +20,7 @@ public:
         QString sourceId;
         QString path;
         int kbps; // > 0: stream a server-side Ogg Opus transcode at this bitrate instead of the file
+        qint64 bytesPerSecond; // audio data rate estimate for the buffering reserve, 0 if unknown
     };
     explicit StreamServer(QObject *parent = nullptr);
     ~StreamServer() override;
@@ -26,14 +28,19 @@ public:
     // Registers a remote file and returns the URL to hand to the player (empty if the server is not running).
     // With kbps > 0 the URL streams an Ogg Opus transcode made by the server (see transcode.h) that starts at startSeconds;
     // such a stream is not seekable, the player restarts it at another start instead.
-    QUrl urlFor(const QString &sourceId, const QString &remotePath, int kbps = 0, double startSeconds = 0);
+    // bytesPerSecond is the estimated data rate of what the player receives; it sizes the buffering reserve.
+    QUrl urlFor(const QString &sourceId, const QString &remotePath, int kbps = 0, double startSeconds = 0, qint64 bytesPerSecond = 0);
     bool lookup(const QByteArray &token, int entry, Entry *out) const;
+    // Read-ahead cache shared by the connection threads.
+    StreamCache &cache() { return m_cache; }
+    StreamCache::BufferState bufferState() const { return m_cache.bufferState(); }
 
 protected:
     void incomingConnection(qintptr handle) override;
 
 private:
     QByteArray m_token;
+    StreamCache m_cache;
     QList<QThread *> m_threads;
     mutable QMutex m_mutex;
     QHash<QString, int> m_ids; // sourceId + '\n' + path + '\n' + kbps -> entry number

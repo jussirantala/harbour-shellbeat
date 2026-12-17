@@ -27,7 +27,11 @@ ApplicationWindow {
     readonly property var queueModel: queueData
     readonly property int queueCount: queueData.count
     readonly property bool hasTrack: queueIndex >= 0 && queueIndex < queueData.count
-    readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
+    // Remote tracks: the player is paused while the read-ahead refills (see pollBuffer); the app still counts as playing.
+    property bool buffering: false
+    property real bufferProgress: 0   // 0..1 of the reserve that resumes playback
+    readonly property string bufferingText: qsTr("Buffering… %1 %").arg(Math.round(bufferProgress * 100))
+    readonly property bool playing: player.playbackState === MediaPlayer.PlayingState || buffering
     readonly property int position: sourceLoaded ? streamOffset + player.position : restoredPosition
     readonly property int duration: (sourceLoaded && transcodeKbps === 0 && player.duration > 0) ? player.duration : (nowPlaying.duration || 0) * 1000
     readonly property bool seekable: !sourceLoaded || transcodeKbps > 0 || player.seekable
@@ -326,6 +330,31 @@ ApplicationWindow {
         saveSoon()
     }
     // Next on a one-track queue with Repeat: the same track starts again from 0 (also a restarted Data saver stream).
+    // The player waited for data: pause it until about ten seconds of audio are buffered, then play on.
+    function pollBuffer() {
+        if (!sourceLoaded) { buffering = false; return }
+        var state = library.streamState()
+        var progress = state.reserve > 0 ? Math.min(1, state.ahead / state.reserve) : 1
+        if (!buffering) {
+            if (player.playbackState !== MediaPlayer.PlayingState || !state.active || state.complete || state.ahead >= state.reserve) return
+            if (!state.underrun && player.status !== MediaPlayer.Stalled) return
+            bufferProgress = progress
+            buffering = true
+            player.pause()
+        } else if (!state.active || state.complete || state.ahead >= state.reserve) {
+            buffering = false
+            player.play()
+        } else {
+            bufferProgress = progress
+        }
+    }
+    Timer {
+        interval: 400
+        repeat: true
+        running: app.sourceLoaded && app.playing
+        onTriggered: app.pollBuffer()
+    }
+    onSourceLoadedChanged: if (!sourceLoaded) buffering = false
     function restartCurrent() {
         if (!sourceLoaded) { startCurrent(true, 0); return }
         seek(0)
@@ -334,6 +363,7 @@ ApplicationWindow {
     // Stop: playback ends and the track is rewound; Play starts the current track again from 0.
     function stopPlayback() {
         if (!hasTrack) return
+        buffering = false
         player.stop()
         prepareCurrent(0)
         stopped = true
@@ -364,6 +394,7 @@ ApplicationWindow {
         var url = library.transcodedUrl(item.source, item.path, transcodeKbps, milliseconds / 1000)
         if (!url.toString()) { failPlayback(); return }
         var resume = playing
+        buffering = false
         player.stop()
         streamOffset = milliseconds
         player.source = url
@@ -373,7 +404,7 @@ ApplicationWindow {
     function togglePlayback() {
         if (!hasTrack) return
         if (!sourceLoaded) startCurrent(true, restoredPosition)
-        else if (playing) player.pause()
+        else if (playing) { buffering = false; player.pause() }
         else player.play()
     }
     function trackEnded() {

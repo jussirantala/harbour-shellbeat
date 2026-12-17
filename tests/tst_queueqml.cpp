@@ -49,6 +49,8 @@ public:
             return target;
         return repeat ? 0 : -1;
     }
+    QVariantMap stream; // what the read-ahead cache reports
+    Q_INVOKABLE QVariantMap streamState() const { return stream; }
     Q_INVOKABLE QVariantList artists(const QString &) const { return {}; }
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
@@ -490,6 +492,36 @@ int dropIndicatorReadsTheListView()
     return 0;
 }
 
+// While the read-ahead refills, the app keeps reporting Playing (also over MPRIS) and shows the buffering text with the
+// progress; pausing during buffering stops it, and the poll ends buffering when the reserve is there.
+int bufferingKeepsPlayingState()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QObject *mpris = window->findChild<QObject *>(QStringLiteral("mpris"));
+    CHECK(mpris);
+    QVariantList refs;
+    refs.append(QVariantMap{{QStringLiteral("path"), QStringLiteral("a.mp3")}});
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 0));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(!window->property("playing").toBool());
+    CHECK(mpris->property("playbackStatus").toInt() == 2); // Paused
+    CHECK(window->setProperty("buffering", true));
+    CHECK(window->setProperty("bufferProgress", 0.4));
+    CHECK(window->property("playing").toBool());
+    CHECK(mpris->property("playbackStatus").toInt() == 1); // Playing
+    CHECK(window->property("bufferingText").toString().contains(QStringLiteral("40")));
+    CHECK(QMetaObject::invokeMethod(window.data(), "stopPlayback"));
+    CHECK(!window->property("buffering").toBool());
+    std::puts("Buffering keeps the Playing state and shows the progress text");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -497,7 +529,7 @@ int main(int argc, char **argv)
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
-        || dropIndicatorReadsTheListView();
+        || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState();
 }
 
 #include "tst_queueqml.moc"

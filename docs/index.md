@@ -13,7 +13,7 @@ artists and albums that you can browse, filter and search.
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
-**Current version: 0.4.3**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
+**Current version: 0.5.0**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
 with the Sailfish SDK and checked by the Harbour validator, but has not been tested on a 32-bit device yet.
 Build it from source as described in [Development](development/); earlier aarch64 RPMs are on the
 [Releases page](https://github.com/jussirantala/harbour-shellbeat/releases).
@@ -58,6 +58,9 @@ Screenshots show music stored on the phone and in the cache; server details are 
   greyed out and skipped.
 - **Hide duplicates:** on by default; the copy that stays visible is the local one, then lossless, then the
   higher bitrate, then the higher sample rate. Only sources that are switched on count. The toggle is in Settings.
+- **Read-ahead:** SFTP tracks are downloaded in the background into a temporary file in the app's private cache
+  while they play (deleted afterwards), so weak connections cause fewer gaps. If the music still runs out,
+  Shellbeat pauses with "Buffering… N %" and continues after about 10 seconds are buffered.
 - **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps) made with
   `ffmpeg` (tracks already at or near that bitrate play unchanged). It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
   [Server setup](server-setup/).
@@ -71,7 +74,8 @@ Screenshots show music stored on the phone and in the cache; server details are 
 
 ## Limitations
 
-The armv7hl build is untested on a device (i486 is not built). Seeking in a Data saver stream restarts the stream at the new position, so it can
+The armv7hl build is untested on a device (i486 is not built). The read-ahead does not reconnect yet when the SSH
+connection drops. Seeking in a Data saver stream restarts the stream at the new position, so it can
 take a moment.
 
 ## Pages

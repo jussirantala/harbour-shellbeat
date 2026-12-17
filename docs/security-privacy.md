@@ -22,7 +22,8 @@ Later connections must present the same key; a changed key is refused.
 ## Network access
 
 Shellbeat connects to the SFTP servers you add. A server that is switched off on the Sources page is never contacted. Playback of SFTP tracks goes through a small HTTP
-server inside the app that listens on 127.0.0.1 only. With Data saver, a command runs over SSH on
+server inside the app that listens on 127.0.0.1 only; the playing track is copied into a temporary file in the app's private cache
+directory (deleted when the track changes or the app exits) so that it can be read ahead. With Data saver, a command runs over SSH on
 your server (`ffmpeg ... -f ogg -`); nothing is written there.
 
 The online features are **off by default**, each with its own switch in Settings:

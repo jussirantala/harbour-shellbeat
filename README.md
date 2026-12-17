@@ -37,8 +37,16 @@ Sailjail sandbox) but is not in the store yet.
 ### Playback
 
 - Streaming playback with seeking for FLAC, MP3, AAC/M4A, Ogg Vorbis and Opus. SFTP tracks are
-  streamed through a loopback-only (127.0.0.1) HTTP range server inside the app; nothing is downloaded
-  first.
+  played through a loopback-only (127.0.0.1) HTTP range server inside the app.
+- **Read-ahead for weak connections** (always on): while an SFTP track plays, Shellbeat downloads the
+  whole file as fast as the link allows over one SSH session into a temporary file in the app's private
+  cache (`~/.cache/io.github.jussirantala/harbour-shellbeat/stream`) and plays from that file, so a slow or
+  unstable link no longer interrupts the music as long as the download keeps ahead. A seek ahead of the
+  downloaded part moves the download there and fills the gap afterwards. The file is deleted when the
+  track changes and when the app exits (leftovers are removed at startup; the cache is capped at 500 MB).
+  If the player runs out of data, Shellbeat pauses and shows “Buffering… N %” (Now playing, mini player
+  and app cover) until about 10 seconds of audio are buffered, then resumes; media controls keep
+  reporting Playing. Files larger than 500 MB or when the phone is short of space are streamed directly as before.
 - **M4A must be a complete file** with a `moov` box. Standalone fragmented-MP4 media segments (for
   example HLS audio segments without initialization data) cannot play. Shellbeat shows
   “Can’t play this file” and skips forward without repeating or wrapping the queue.
@@ -49,7 +57,8 @@ Sailjail sandbox) but is not in the store yet.
 - **Data saver** (Settings → Playback preferences, streaming quality): your own server sends a smaller
   Ogg Opus stream (64, 96 or 128 kbps) made on the fly by `ffmpeg` with `libopus` over the same SSH
   connection. **`ffmpeg` with libopus is required on the server and the login user must be allowed to run
-  commands.** It applies from the next track; seeking restarts the stream at the new position; stopping
+  commands.** It applies from the next track; seeking restarts the stream at the new position; the server
+  encodes ahead of playback into the same temporary cache file (no backpressure); stopping
   or skipping closes the SSH channel, which ends the remote process. Local tracks are never affected.
   Tracks whose known bitrate is at most 1.25 times the target play as the original instead (no re-encode).
   **Nothing is written on the server** (no temporary files, cache, logs or pid files); files are only
@@ -146,7 +155,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.4.3/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.4.3.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.5.0/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.0.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```
@@ -171,6 +180,9 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
 - Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
   UI, and the Data saver “play original?” fallback dialog.
 - M4A files need a `moov` box (see above). WAV is scanned, but formats beyond those listed are untested.
+- Read-ahead has no reconnect yet: if the SSH connection drops mid-track, playback stops at what was
+  downloaded and the track fails (automatic reconnect with retry is planned). The cache size is fixed at
+  500 MB and the next track is not fetched in advance yet.
 - Data saver needs server-side `ffmpeg` with libopus and command access; plain SFTP-only servers play
   original quality only.
 

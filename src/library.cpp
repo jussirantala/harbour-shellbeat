@@ -390,7 +390,9 @@ QUrl Library::trackUrl(int row)
         }
         return QUrl::fromLocalFile(track.path);
     }
-    return m_stream.urlFor(track.sourceId, track.path);
+    // About 256 kbit/s when the bitrate is unknown.
+    const qint64 bytesPerSecond = track.bitrate > 0 ? track.bitrate / 8 : track.durationSeconds > 0 && track.size > 0 ? track.size / track.durationSeconds : 32000;
+    return m_stream.urlFor(track.sourceId, track.path, 0, 0, bytesPerSecond);
 }
 
 QString Library::coverUrl(int row) const
@@ -603,11 +605,21 @@ QVariantMap Library::playbackPlan(const QString &source, const QString &path) co
     return plan;
 }
 
+QVariantMap Library::streamState() const
+{
+    const StreamCache::BufferState state = m_stream.bufferState();
+    return {{QStringLiteral("active"), state.active},
+            {QStringLiteral("underrun"), state.waitingMs >= 300},
+            {QStringLiteral("complete"), state.complete},
+            {QStringLiteral("ahead"), state.ahead},
+            {QStringLiteral("reserve"), state.reserve}};
+}
+
 QUrl Library::transcodedUrl(const QString &source, const QString &path, int kbps, double startSeconds)
 {
     const int row = rowFor(source, path);
     if (row < 0 || source.isEmpty() || kbps <= 0) return QUrl();
-    return m_stream.urlFor(source, path, kbps, startSeconds);
+    return m_stream.urlFor(source, path, kbps, startSeconds, qint64(kbps) * 125);
 }
 
 void Library::checkEncoder(const QString &source)

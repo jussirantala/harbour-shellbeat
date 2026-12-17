@@ -1213,4 +1213,12 @@
         <translation>Tämä avaa palvelun %1 selaimessa ja lähettää sille tekstin ”%2”. Mitään muuta ei lähetetä laitteelta.</translation>
     </message>
 </context>
+<context>
+    <name>harbour-shellbeat</name>
+    <message>
+        <location filename="../qml/harbour-shellbeat.qml" line="33" />
+        <source>Buffering… %1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

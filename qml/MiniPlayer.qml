@@ -53,7 +53,7 @@ BackgroundItem {
             font.pixelSize: Theme.fontSizeExtraSmall
             truncationMode: TruncationMode.Fade
             textFormat: Text.PlainText
-            text: window.nowPlaying.artistLabel || ""
+            text: window.buffering ? window.bufferingText : (window.nowPlaying.artistLabel || "")
         }
     }
     IconButton {

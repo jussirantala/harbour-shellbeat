@@ -172,6 +172,17 @@ int main(int argc, char **argv)
     check(responseHead.startsWith("HTTP/1.1 416"), "unsatisfiable range -> 416");
     body = httpGet(server.serverPort(), path, "", &responseHead);
     check(responseHead.startsWith("HTTP/1.1 200") && body.size() == firstSize, "full GET returns the whole file");
+    // Data saver: the server transcodes to Ogg Opus; the cache stores the output while ffmpeg runs ahead of this reader.
+    const QUrl opusUrl = server.urlFor(source.id, firstMusic, 64, 0);
+    body = httpGet(server.serverPort(), opusUrl.path().toUtf8(), "", &responseHead);
+    if (responseHead.startsWith("HTTP/1.1 200")) {
+        check(body.startsWith("OggS") && body.size() > 10000, "transcoded stream is Ogg Opus: " + QString::number(body.size()) + " bytes");
+        const QUrl later = server.urlFor(source.id, firstMusic, 64, 100);
+        QByteArray laterBody = httpGet(server.serverPort(), later.path().toUtf8() + "?" + later.query().toUtf8(), "", &responseHead);
+        check(laterBody.startsWith("OggS") && laterBody.size() < body.size(), "transcode with a start offset is shorter");
+    } else {
+        std::printf("skip transcode check (server answered %s)\n", responseHead.left(12).constData());
+    }
     const QByteArray badPath = "/00000000000000000000000000000000/0.mp3";
     httpGet(server.serverPort(), badPath, "", &responseHead);
     check(responseHead.startsWith("HTTP/1.1 404"), "wrong token -> 404");
