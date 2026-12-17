@@ -9,6 +9,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
   album, cover, duration, position, play/pause, next/previous and seek.
 - Better app cover: dimmed album art, title, artist, progress bar and previous / play-pause / next
   actions; with an empty queue it shows the logo, library statistics and a shuffle-all action.
+- Finnish translation.
 
 ### Fixed
 - Stop (lock screen, headset, MPRIS) now really stops: playback ends, the track rewinds and the status is
