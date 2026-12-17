@@ -102,7 +102,7 @@ Page {
                 width: parent.width
                 height: Theme.paddingSmall
                 color: Theme.highlightColor
-                visible: list.reorderTarget === index
+                visible: listView.reorderTarget === index
             }
             ReorderHandle {
                 id: handle

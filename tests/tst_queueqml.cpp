@@ -5,6 +5,7 @@
 #include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QScopedPointer>
+#include <QFile>
 #include <QGuiApplication>
 #include <QSemaphore>
 #include <QThread>
@@ -475,13 +476,28 @@ int sourceSwitchedOffSkipsItsQueueEntries()
     return 0;
 }
 
+// The drop indicator must read the ListView by its id; an unresolved name left the bar visible on every row.
+int dropIndicatorReadsTheListView()
+{
+    for (const QString &name : {QStringLiteral("QueuePage"), QStringLiteral("PlaylistPage")}) {
+        QFile file(QStringLiteral(":/qml/%1.qml").arg(name));
+        CHECK(file.open(QIODevice::ReadOnly));
+        const QString source = QString::fromUtf8(file.readAll());
+        CHECK(source.contains(QStringLiteral("visible: listView.reorderTarget === index")));
+        CHECK(!source.contains(QStringLiteral(" list.reorderTarget")));
+    }
+    std::puts("Drop indicator is bound to the ListView id on the queue and playlist pages");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
-        || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady();
+        || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
+        || dropIndicatorReadsTheListView();
 }
 
 #include "tst_queueqml.moc"
