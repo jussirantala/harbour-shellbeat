@@ -8,6 +8,10 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Refine artwork spacing, group Now playing controls, and show playback details in a source card.
 - Give Sources inset cards and a mini player; place SFTP host and port side by side.
 - RPM release 2: reuse album artwork across views, show a dimmed note when artwork is missing, and fill more of tall screens in Now playing.
+- RPM release 3: fix covers that stayed blank (and all thumbnails after a rescan) while an online cover lookup was
+  running: lookups no longer re-enter the image loader, give up after about 15 seconds and remember failures. The
+  music note now shows while artwork loads. Now playing shows the lyrics source. Shorter Data saver text, and the
+  quality setting is now called "Data saver sound quality".
 
 ## 0.4.1 - 2026-12-17
 
