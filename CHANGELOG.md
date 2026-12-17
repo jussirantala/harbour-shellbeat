@@ -12,6 +12,8 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Finnish translation.
 
 ### Fixed
+- Fix Sailfish app cover actions in RPM release 7: play/pause reflects playback, Next has its own action,
+  and idle uses a shuffle icon. Show a dimmed music note instead of initials when artwork is missing.
 - Show readable lyrics source labels, including whether a sidecar is `.lrc` or `.txt`.
 - Include the Finnish translations for the embedded and sidecar lyrics source labels in RPM release 5.
 - Remove the hidden-duplicate count from the library header in RPM release 6; duplicate filtering and its setting are unchanged.

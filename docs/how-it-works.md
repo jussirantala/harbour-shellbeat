@@ -103,7 +103,9 @@ search, cover art, Now playing (cover or lyrics), queue, playlists and settings.
 See the [UI mockups](mockups/) for the design concept. Lock screen and media key
 controls use MPRIS (`Amber.Mpris`): the app publishes title, artist, album, duration, position and a cached cover
 file, and handles play, pause, next, previous, stop and seek requests. Repeat and shuffle are shared
-with MPRIS clients: changes from either the app or a client update the same queue settings.
+with MPRIS clients: changes from either the app or a client update the same queue settings. The Sailfish
+home-screen cover offers play/pause and next for the current track (small covers may show only
+play/pause), or shuffle all when no track is selected and the library contains music.
 
 ## Next
 

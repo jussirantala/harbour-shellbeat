@@ -1,7 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-// App cover. Playing or paused: dimmed album art, title, artist, progress bar and previous / play-pause / next.
+// App cover. Playing or paused: dimmed album art, title, artist, progress bar and play/pause and next actions.
 // Empty queue: logo with library statistics and an action that shuffles the whole library.
 CoverBackground {
     id: cover
@@ -14,7 +14,6 @@ CoverBackground {
         visible: window.hasTrack
         width: parent.width
         source: window.nowPlaying.cover || ""
-        label: window.nowPlaying.albumLabel || window.nowPlaying.title || ""
         opacity: 0.45
     }
     Column {
@@ -94,25 +93,21 @@ CoverBackground {
     }
 
     CoverActionList {
-        enabled: !!window.hasTrack
+        enabled: cover.window ? cover.window.hasTrack : false
         CoverAction {
-            iconSource: "image://theme/icon-cover-previous-song"
-            onTriggered: window.previous()
-        }
-        CoverAction {
-            iconSource: window.playing ? "image://theme/icon-cover-pause" : "image://theme/icon-cover-play"
-            onTriggered: window.togglePlayback()
+            iconSource: cover.window.playing ? "image://theme/icon-cover-pause" : "image://theme/icon-cover-play"
+            onTriggered: cover.window.togglePlayback()
         }
         CoverAction {
             iconSource: "image://theme/icon-cover-next-song"
-            onTriggered: window.next()
+            onTriggered: cover.window.next()
         }
     }
     CoverActionList {
-        enabled: !window.hasTrack && library.trackCount > 0
+        enabled: cover.window ? !cover.window.hasTrack && library.trackCount > 0 : false
         CoverAction {
-            iconSource: "image://theme/icon-cover-play"
-            onTriggered: window.playShuffled(window.allLibraryItems())
+            iconSource: "image://theme/icon-cover-shuffle"
+            onTriggered: cover.window.playShuffled(cover.window.allLibraryItems())
         }
     }
 }

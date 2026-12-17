@@ -276,12 +276,96 @@ int lyricsViewCentresPlainAndSyncedLyrics()
     return 0;
 }
 
+int coverActionsFollowPlayback()
+{
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData(R"qml(
+        import QtQuick 2.0
+        import "."
+        CoverPage {
+            property QtObject library: QtObject {
+                property bool scanning: false
+                property int trackCount: 2
+                property int sourceCount: 1
+            }
+            window: QtObject {
+                property bool hasTrack: false
+                property bool playing: false
+                property var nowPlaying: ({})
+                property string playingTitle: ""
+                property int position: 0
+                property int duration: 0
+                property int nextCalls: 0
+                property int shuffledItems: 0
+                function togglePlayback() { playing = !playing }
+                function next() { ++nextCalls }
+                function allLibraryItems() { return [1, 2] }
+                function playShuffled(items) { shuffledItems = items.length }
+            }
+        }
+    )qml", QUrl(QStringLiteral("qrc:/qml/CoverActionsTest.qml")));
+    QScopedPointer<QObject> cover(component.create());
+    if (!cover) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(cover);
+    auto *window = cover->property("window").value<QObject *>();
+    CHECK(window);
+    QObject *idle = nullptr;
+    QObject *playback = nullptr;
+    for (QObject *child : cover->children()) {
+        if (child->metaObject()->indexOfProperty("actions") < 0) continue;
+        if (child->property("enabled").toBool()) {
+            CHECK(!idle);
+            idle = child;
+        } else {
+            CHECK(!playback);
+            playback = child;
+        }
+    }
+    CHECK(idle && playback);
+    auto actions = [](QObject *list) {
+        QList<QObject *> result;
+        for (QObject *child : list->children()) {
+            if (child->metaObject()->indexOfProperty("iconSource") >= 0) result.append(child);
+        }
+        return result;
+    };
+    const auto idleActions = actions(idle);
+    const auto playbackActions = actions(playback);
+    CHECK(idleActions.count() == 1);
+    CHECK(playbackActions.count() == 2);
+    auto icon = [](QObject *action) { return action->property("iconSource").toUrl().toString(); };
+    CHECK(icon(idleActions.at(0)) == QStringLiteral("image://theme/icon-cover-shuffle"));
+    CHECK(QMetaObject::invokeMethod(idleActions.at(0), "triggered"));
+    CHECK(window->property("shuffledItems").toInt() == 2);
+
+    CHECK(window->setProperty("hasTrack", true));
+    CHECK(!idle->property("enabled").toBool());
+    CHECK(playback->property("enabled").toBool());
+    CHECK(icon(playbackActions.at(0)) == QStringLiteral("image://theme/icon-cover-play"));
+    CHECK(icon(playbackActions.at(1)) == QStringLiteral("image://theme/icon-cover-next-song"));
+    CHECK(window->setProperty("playing", true));
+    CHECK(icon(playbackActions.at(0)) == QStringLiteral("image://theme/icon-cover-pause"));
+    CHECK(QMetaObject::invokeMethod(playbackActions.at(0), "triggered"));
+    CHECK(!window->property("playing").toBool());
+    CHECK(icon(playbackActions.at(0)) == QStringLiteral("image://theme/icon-cover-play"));
+    CHECK(window->property("nextCalls").toInt() == 0);
+    CHECK(QMetaObject::invokeMethod(playbackActions.at(1), "triggered"));
+    CHECK(window->property("nextCalls").toInt() == 1);
+    CHECK(window->setProperty("hasTrack", false));
+    CHECK(idle->property("enabled").toBool());
+    CHECK(!playback->property("enabled").toBool());
+    std::puts("Cover actions follow the current track and playback state");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
-        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics();
+        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
+        || coverActionsFollowPlayback();
 }
 
 #include "tst_queueqml.moc"

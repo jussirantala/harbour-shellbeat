@@ -68,9 +68,9 @@ Sailjail sandbox) but is not in the store yet.
   without lyrics fall back to the cover. Short plain lyrics and the current synced line are centred in the artwork area.
 - Lock screen, headset and Bluetooth media controls through MPRIS (`Amber.Mpris`): title, artist, album,
   cover, progress, play/pause, next/previous and seeking. MPRIS clients can also read and set repeat and shuffle.
-- App cover on the Sailfish home screen: dimmed album art, title, artist, progress bar and previous /
-  play-pause / next actions; with an empty queue it shows the logo, library statistics and a
-  shuffle-all action.
+- App cover on the Sailfish home screen: dimmed album art (or a music note), title, artist, progress bar
+  and play/pause and next actions. Small covers may show only play/pause. With no current track, the
+  cover shows the logo, library statistics and a shuffle-all action when music is available.
 - English and Finnish user interface.
 
 ## Online features
