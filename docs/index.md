@@ -20,22 +20,16 @@ Build it from source as described in [Development](development/); earlier aarch6
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td><img src="{{ '/screenshots/library-albums.png' | relative_url }}" width="270" alt="Library, Albums tab"><br>Library: albums with artist and year</td>
-    <td><img src="{{ '/screenshots/album.png' | relative_url }}" width="270" alt="Album page"><br>Album page</td>
-    <td><img src="{{ '/screenshots/now-playing.png' | relative_url }}" width="270" alt="Now playing with cover art"><br>Now playing</td>
-  </tr>
-  <tr>
-    <td><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" width="270" alt="Now playing with lyrics (text blurred)"><br>Now playing with lyrics (blurred here)</td>
-    <td><img src="{{ '/screenshots/queue.png' | relative_url }}" width="270" alt="Queue"><br>Queue</td>
-    <td><img src="{{ '/screenshots/sources.png' | relative_url }}" width="270" alt="Sources with on/off switches"><br>Sources with on/off switches (details hidden)</td>
-  </tr>
-  <tr>
-    <td><img src="{{ '/screenshots/settings.png' | relative_url }}" width="270" alt="Playback preferences"><br>Playback preferences</td>
-    <td><img src="{{ '/screenshots/cover.png' | relative_url }}" width="270" alt="App cover with Play and Next actions"><br>App cover</td>
-  </tr>
-</table>
+<div class="gallery" role="region" aria-label="Screenshots" tabindex="0">
+    <figure><div class="phone"><img src="{{ '/screenshots/library-albums.png' | relative_url }}" alt="Library, Albums tab" loading="lazy"></div><figcaption>Library: albums with artist and year</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/album.png' | relative_url }}" alt="Album page" loading="lazy"></div><figcaption>Album page</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/now-playing.png' | relative_url }}" alt="Now playing with cover art" loading="lazy"></div><figcaption>Now playing</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" alt="Now playing with lyrics (text blurred)" loading="lazy"></div><figcaption>Now playing with lyrics (blurred here)</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/queue.png' | relative_url }}" alt="Queue" loading="lazy"></div><figcaption>Queue</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/sources.png' | relative_url }}" alt="Sources with on/off switches" loading="lazy"></div><figcaption>Sources with on/off switches (details hidden)</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/settings.png' | relative_url }}" alt="Playback preferences" loading="lazy"></div><figcaption>Playback preferences</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/cover.png' | relative_url }}" alt="App cover with Play and Next actions" loading="lazy"></div><figcaption>App cover</figcaption></figure>
+</div>
 
 Screenshots show music stored on the phone and in the cache; server details are removed.
 

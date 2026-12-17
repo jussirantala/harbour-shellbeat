@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#051019">
+  <title>{% if page.url == '/' %}{{ site.title }} - {{ site.description }}{% else %}{{ page.title }} - {{ site.title }}{% endif %}</title>
+  <meta name="description" content="{{ site.description }}">
+  <link rel="icon" href="{{ '/assets/img/icon.png' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="{{ '/' | relative_url }}">
+      <img src="{{ '/assets/img/icon.png' | relative_url }}" width="48" height="48" alt="">
+      <span>Shellbeat</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{{ '/how-it-works/' | relative_url }}"{% if page.url contains 'how-it-works' %} aria-current="page"{% endif %}>How it works</a>
+      <a href="{{ '/server-setup/' | relative_url }}"{% if page.url contains 'server-setup' %} aria-current="page"{% endif %}>Server setup</a>
+      <a href="{{ '/security-privacy/' | relative_url }}"{% if page.url contains 'security-privacy' %} aria-current="page"{% endif %}>Security &amp; privacy</a>
+      <a href="{{ '/development/' | relative_url }}"{% if page.url contains 'development' %} aria-current="page"{% endif %}>Development</a>
+      <a href="https://github.com/jussirantala/harbour-shellbeat">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="content" class="wrap">
+{{ content }}
+</main>
+<footer class="wrap site-footer">
+  <p>Shellbeat for Sailfish OS &middot; <a href="https://github.com/jussirantala/harbour-shellbeat">Source on GitHub</a> &middot; Own code under PolyForm Noncommercial 1.0.0</p>
+</footer>
+</body>
+</html>
