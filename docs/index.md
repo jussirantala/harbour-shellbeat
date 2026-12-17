@@ -80,7 +80,6 @@ take a moment.
 
 ## Pages
 
-- [UI mockups](mockups/) - the design concept the interface follows (mockups, not screenshots).
 - [How it works](how-it-works/) - architecture.
 - [Server setup](server-setup/) - what the server needs and how to log in with a key.
 - [Security and privacy](security-privacy/) - credentials, host keys, network access.

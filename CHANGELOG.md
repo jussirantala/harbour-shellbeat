@@ -14,6 +14,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Not yet: automatic SSH reconnect, prefetching the next track and cache settings (planned).
 - RPM release 2: "Rescan sources" is gone from the Library pull-down menu so it cannot be triggered by accident; scanning stays under Sources → "Scan all sources".
 - RPM release 2: the separate Lyrics page and its Now playing menu item are gone. "Show lyrics" on Now playing now also works for tracks without lyrics and shows "No lyrics found" with the hint about where Shellbeat looked.
+- Remove the old UI mockups from the documentation.
 
 ## 0.4.3 - 2026-12-17
 

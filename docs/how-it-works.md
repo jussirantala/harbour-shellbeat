@@ -120,7 +120,7 @@ The interface is built with Silica QML pages: artist, album and track browsing,
 search, cover art, Now playing (cover or lyrics), queue, playlists and settings.
 Album headers and thumbnails share the same artwork and use a dimmed note while artwork loads or when none is available.
 Now playing reserves the same space for cover art and lyrics, using more of tall displays and scrolling on short ones.
-See the [UI mockups](../mockups/) for the design concept. Lock screen and media key
+Lock screen and media key
 controls use MPRIS (`Amber.Mpris`): the app publishes title, artist, album, duration, position and a cached cover
 file, and handles play, pause, next, previous, stop and seek requests. Repeat and shuffle are shared
 with MPRIS clients: changes from either the app or a client update the same queue settings. The Sailfish
