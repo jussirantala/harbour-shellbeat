@@ -7,47 +7,54 @@ layout: default
 
 Shellbeat is a music player for [Sailfish OS](https://sailfishos.org). It plays your
 collection straight from an **SSH/SFTP server**, and also from local folders and
-the SD card. It reads the tags in your files and builds a proper library of
+the SD card. It reads the tags in your files and builds one library of
 artists and albums that you can browse, filter and search.
 
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
+**Version 0.4.0** is available from the
+[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases) (aarch64 RPM).
+It is built for the Jolla Store but is not in the store yet.
+
 ## Features
 
-- **Sources:** SFTP servers and local folders (home Music folder, SD card).
+- **Sources:** SFTP servers and local folders (home Music folder, SD card), merged into one library.
 - **Login:** a private key (with optional passphrase), or a username and password.
-  Credentials are kept in Sailfish Secrets.
-- **Library:** artists, albums and tracks built from file tags, with search,
-  filters and cover art.
-- **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus.
-- If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
-- Local and SFTP albums look for folder artwork such as `cover.jpg`, `folder.jpg` or `front.jpg` before embedded art. Rescan to retry missing covers. On portrait screens, Now playing uses the available space for larger art and keeps the playback controls near the bottom.
-- **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps, made on the fly with ffmpeg; your files are only read); Shellbeat asks before ever playing the original quality when the server cannot. Local tracks are never affected. See [Server setup](server-setup/).
-- **Hide duplicates** is on by default. Matching artists and titles within three seconds of each other are represented by their best-quality copy.
-- When hiding duplicates, local copies always win over SFTP copies. Otherwise, lossless wins, then higher bitrate, then higher sample rate.
-- Reorder queue and playlist entries using the drag handle or the row context menu.
-- Queue **Remove** shows an undo countdown before deleting the row and updating the track count.
-- In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. When lyrics are available, tap the artwork, lyrics or toggle button to switch and save the preference.
-- **Lock screen and media key controls** (MPRIS).
-- Built for the **Jolla Store**: sandboxed and following the Harbour rules.
-- Bundled **libssh2** and **TagLib**.
+- **Host key pinning:** the first connection shows the fingerprint and waits for your approval;
+  a changed key stops the connection.
+- **Fast scanning:** with `ffprobe` on the server (also in `~/.local/bin`) the tags are read there;
+  otherwise Shellbeat reads tags over SFTP.
+- **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus. M4A files must be
+  complete files with a `moov` box.
+- **Queue** with drag-to-reorder, **shuffle** and **repeat** (off / all / one); it survives restarts.
+- **Playlists** that can be exported as M3U8.
+- **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive.
+- **Lyrics** from tags, `.lrc` / `.txt` files or (optionally) LRCLIB, with synced highlighting and a
+  Cover/Lyrics toggle on Now playing.
+- **Tab search** (optional): opens Songsterr in the browser.
+- **Hide duplicates:** local copies first, then lossless, then bitrate, then sample rate.
+- **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps) made with
+  `ffmpeg`. It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
+  [Server setup](server-setup/).
+- **Online features are all off by default.** See [Security and privacy](security-privacy/).
+- English and Finnish (the Finnish translation is unfinished).
 
-## Status
+## Not yet
 
-Early development. The design is described in these pages; there is nothing to
-install yet.
+Lock screen and media key controls (MPRIS) are coming in a later version. Only aarch64 is built.
+
+## Pages
+
+- [UI mockups](mockups/) - the design concept the interface follows (mockups, not screenshots).
+- [How it works](how-it-works/) - architecture.
+- [Server setup](server-setup/) - what the server needs and how to log in with a key.
+- [Security and privacy](security-privacy/) - credentials, host keys, network access.
+- [Development](development/) - building, tests, releases.
 
 ## Source code
 
 The repository is public: <https://github.com/jussirantala/harbour-shellbeat>.
-
-## Pages
-
-- [How it works](how-it-works/) - the planned architecture.
-- [Server setup](server-setup/) - what the server needs and how to log in with a key.
-- [Security and privacy](security-privacy/) - credentials, host keys, network access.
-- [Development](development/) - repository layout, checks, releases, license.
 
 ## License
 

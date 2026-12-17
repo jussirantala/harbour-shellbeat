@@ -1,45 +1,158 @@
 # Shellbeat
 
-A music player for Sailfish OS that plays your music straight from an SSH/SFTP server,
-as well as from local folders and the SD card.
+A music player for Sailfish OS that plays your music straight from an SSH/SFTP server, as well as
+from local folders and the SD card.
 
-Shellbeat scans the tags of your files and builds a proper library of artists and albums
-that you can browse, filter and search. No server software is needed: just music files
-on a machine you can reach over SSH.
+Shellbeat scans the tags of your files and builds one library of artists and albums that you can
+browse, filter and search. No server software is needed: just music files on a machine you can reach
+over SSH. Version **0.4.0** is the first public release. It is built for the Jolla Store (Harbour rules,
+Sailjail sandbox) but is not in the store yet.
 
-## Planned features
+## Features
 
-- Sources: SFTP servers and local folders (home Music folder, SD card)
-- Login with a private key (with optional passphrase) or with a username and password
-- Server host key check, credentials kept in Sailfish Secrets
-- Library built from tags: artists, albums, tracks, search and filters, cover art
-- Streaming playback with seeking: FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus; the library also scans WAV files
-- Play queue that survives restarts, with shuffle (current track keeps playing, turning it off restores the order) and repeat off / all / one
-- Playlists stored on the device, exportable as M3U8 (SFTP entries use `sftp://host/path`, never a user name)
-- **Hide duplicates** is on by default. The library keeps one copy when artist and title match (ignoring case, spaces, punctuation and featured-artist credits) and lengths are within three seconds. Local copies always win over SFTP copies. Within the same storage type, lossless wins, then higher bitrate, then higher sample rate. Queued and playlist references to hidden copies play the visible copy.
-- Drag the handle on a queue or playlist row to reorder it, or use **Move up** / **Move down** in its context menu. Queue **Remove** shows an undo countdown before deleting the row and updating the track count.
-- **Data saver** (Settings → Playback preferences): your own server sends a smaller audio stream while you listen: `ffmpeg` with `libopus` on the server produces Ogg Opus (64, 96 or 128 kbps) that is streamed over the same SSH connection. It applies from the next track, seeking restarts the stream at the new position, and the Now playing source line shows e.g. “Opus 96 kbps · Data saver”. Local tracks are never affected. Shellbeat checks each server once per session and Settings shows the result. If the server has no suitable ffmpeg or does not allow commands, Shellbeat asks before playing the original quality and never switches silently. Your music files are only read, never changed, and nothing is ever written on the server (no temporary files, cache, logs or pid files; the originals are only read). Stopping or skipping closes the SSH channel, which ends the remote ffmpeg process.
-- Lyrics from file tags or .lrc/.txt next to the file, synced highlighting for LRC
-- If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
-- Local and SFTP albums look for folder artwork such as `cover.jpg`, `folder.jpg` or `front.jpg` before embedded art. Rescan to retry missing covers. On portrait screens, Now playing uses the available space for larger art and keeps the playback controls near the bottom.
-- In Settings, **Now playing shows** selects cover art (default) or lyrics. Synced lyrics highlight and follow the current line; plain lyrics scroll. Tracks without lyrics still show the cover. When lyrics are available, use **Show lyrics** / **Show cover**, or tap the artwork or lyrics to switch. This saves the same preference as Settings.
-- Optional online features, all off by default: cover art (MusicBrainz / Cover Art Archive), lyrics (LRCLIB), guitar and bass tab search (Songsterr, opened in the browser). Settings explain exactly what is sent
-- Lock screen and media key controls (MPRIS)
-- English and Finnish
-- Designed for the Jolla Store (sandboxed, Harbour rules)
+### Sources and scanning
 
-## Status
+- Local folders (the home Music folder, the SD card) and SFTP servers, all merged into one library.
+- Login with a private key (optional passphrase) or with a user name and password. Keys are imported
+  from Documents or Downloads and copied into the app's private storage.
+- **Host key pinning:** the first connection shows the server's host key fingerprint and only
+  connects after you accept it. Later connections must present the same key; a changed key stops the
+  connection.
+- **Server-side scan:** when `ffprobe` is available on the server (also found in `~/.local/bin` and
+  `~/bin`), tags are read there and only metadata travels over the network. Without it, Shellbeat falls
+  back to SFTP and reads tags from parts of each file. Unchanged files are skipped on rescans.
+- Tags are read from ID3 (MP3), Vorbis comments (FLAC, Ogg, Opus) and MP4 atoms (M4A/AAC);
+  the library also scans WAV files.
 
-Early development. Nothing to install yet.
+### Playback
+
+- Streaming playback with seeking for FLAC, MP3, AAC/M4A, Ogg Vorbis and Opus. SFTP tracks are
+  streamed through a loopback-only (127.0.0.1) HTTP range server inside the app; nothing is downloaded
+  first.
+- **M4A must be a complete file** with a `moov` box. Standalone fragmented-MP4 media segments (for
+  example HLS audio segments without initialization data) cannot play. Shellbeat shows
+  “Can’t play this file” and skips forward without repeating or wrapping the queue.
+- **Queue** that survives restarts. Drag the handle on a row to reorder, or use **Move up** / **Move down**
+  in its context menu. **Remove** shows an undo countdown.
+- **Shuffle** (the current track keeps playing; turning it off restores the order) and **repeat**
+  off / all / one.
+- **Data saver** (Settings → Playback preferences, streaming quality): your own server sends a smaller
+  Ogg Opus stream (64, 96 or 128 kbps) made on the fly by `ffmpeg` with `libopus` over the same SSH
+  connection. **`ffmpeg` with libopus is required on the server and the login user must be allowed to run
+  commands.** It applies from the next track; seeking restarts the stream at the new position; stopping
+  or skipping closes the SSH channel, which ends the remote process. Local tracks are never affected.
+  **Nothing is written on the server** (no temporary files, cache, logs or pid files); files are only
+  read. If the server cannot do it, Shellbeat asks before playing the original quality and never
+  switches silently.
+
+### Library
+
+- Artists, albums and tracks tabs, search, and album and artist pages.
+- **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
+  spaces, punctuation and featured-artist credits) and lengths are within three seconds. Ranking: local
+  first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that
+  point at a hidden copy play the visible one.
+- **Playlists** stored on the device (local and SFTP tracks can be mixed), reorderable, exportable as
+  M3U8 to `~/Documents/Shellbeat/` (SFTP entries use `sftp://host/path`, never a user name).
+- **Tab search**: opens a Songsterr guitar/bass tab search in the browser (optional).
+
+### Covers and lyrics
+
+- Covers: folder artwork (`cover.jpg`, `folder.jpg`, `front.jpg`), then embedded pictures, then optionally
+  MusicBrainz / Cover Art Archive. Rescan to retry missing covers.
+- Lyrics: embedded tags, `.lrc` or `.txt` next to the file, then optionally LRCLIB. Synced lyrics
+  highlight and follow the current line; plain lyrics scroll.
+- Now playing shows the cover or the lyrics. Switch with the **Show lyrics** / **Show cover** button or by
+  tapping the artwork; the choice is saved (and also set in Settings, **Now playing shows**). Tracks
+  without lyrics fall back to the cover.
+- App cover on the Sailfish home screen with play/pause and next actions.
+- English and Finnish user interface.
+
+## Online features
+
+Everything online is **off by default** and has its own switch in Settings. Shellbeat never uploads
+music files, file paths, server names or credentials.
+
+| Feature | Sent | To |
+|---|---|---|
+| Cover art (MusicBrainz / Cover Art Archive) | artist and album name, then a release ID | musicbrainz.org, coverartarchive.org |
+| Lyrics (LRCLIB) | artist, title, album and duration of the track | lrclib.net |
+| Tab search (Songsterr) | artist and title as a search query, in your browser after you confirm | songsterr.com |
+
+Requests carry a `Shellbeat/<version>` user agent with the project URL. Your SFTP servers are the only
+other network destination: connections go only to servers you added.
+
+## Permissions
+
+Declared in the Sailjail profile (`harbour-shellbeat.desktop`):
+
+- **Audio**: play music.
+- **Music**, **RemovableMedia**: read local music folders and the SD card.
+- **Internet**: connect to SFTP servers, and to the online features if you turn them on.
+- **Documents**, **Downloads**: pick an SSH key file to import, and write M3U8 playlist exports to
+  `~/Documents/Shellbeat/`.
+
+## Install
+
+Download `harbour-shellbeat-0.4.0-2.aarch64.rpm` (or the zip with checksums) from the
+[Releases](https://github.com/jussirantala/harbour-shellbeat/releases) page and install it with
+`devel-su pkcon install-local harbour-shellbeat-0.4.0-2.aarch64.rpm` or open it in a file manager. Only
+**aarch64** is built for now; armv7hl is not available yet. The first launch asks you to approve the
+permissions. Verify the download with `SHA256SUMS`.
+
+How to set up a server: see [docs/server-setup.md](docs/server-setup.md).
+
+## Build
+
+Build on a Sailfish OS device or in the Sailfish SDK with qmake (Qt 5.6, Silica; requires `lrelease`,
+OpenSSL 3 and zlib development files):
+
+```sh
+tools/install-hooks.sh          # once after cloning
+mkdir build && cd build
+qmake ../harbour-shellbeat.pro && make
+```
+
+libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked statically by
+`3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
+
+```sh
+git archive --prefix=harbour-shellbeat-0.4.0/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.4.0.tar.gz HEAD
+rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
+  --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
+```
+
+Tests live in `tests/` (`qmake tests/tests.pro && make && ` run the `tst_*` binaries). Fixtures are
+generated at test time.
+
+## Privacy
+
+Shellbeat has no analytics, accounts or advertising. Source settings, the library cache and the play
+queue stay in the app's private storage. SFTP passwords, key passphrases and imported keys are stored
+there in owner-only files inside the Sailjail sandbox (Sailfish Secrets is not used yet). Secrets are
+never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/security-privacy/).
+
+## Known limitations
+
+- Lock screen and notification-area media controls (MPRIS) are **not implemented yet** and are the
+  next planned feature; the app cover in the running-apps view will also get artwork and progress.
+- The Finnish translation is unfinished; untranslated strings appear in English.
+- Only aarch64 is built; armv7hl and i486 are not.
+- Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
+  UI, and the Data saver “play original?” fallback dialog.
+- M4A files need a `moov` box (see above). WAV is scanned, but formats beyond those listed are untested.
+- Data saver needs server-side `ffmpeg` with libopus and command access; plain SFTP-only servers play
+  original quality only.
 
 ## Documentation
 
-See the project pages at <https://jussirantala.github.io/harbour-shellbeat/>.
+Project pages: <https://jussirantala.github.io/harbour-shellbeat/>. Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-PolyForm Noncommercial 1.0.0, see [LICENSE.md](LICENSE.md).
-Bundled third-party libraries are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Shellbeat is licensed under the PolyForm Noncommercial License 1.0.0, see [LICENSE.md](LICENSE.md).
+The statically linked **libssh2** (BSD-3-Clause) and the system Qt, OpenSSL and zlib libraries keep
+their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Support
 

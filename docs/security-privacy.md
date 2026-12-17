@@ -1,0 +1,42 @@
+---
+title: Security and privacy
+layout: default
+---
+
+# Security and privacy
+
+## Credentials
+
+- Passwords, key passphrases and imported private keys are stored in the app's private data
+  directory, in files readable only by the app's user, inside the Sailjail sandbox. Sailfish Secrets is
+  not used yet. Secrets are never written to logs.
+- The app cannot read `~/.ssh`. You pick a key file from Documents or Downloads; it is copied into
+  private storage. Delete the original afterwards.
+- Use a dedicated key and a read-only server account (see [Server setup](../server-setup/)).
+
+## Host keys
+
+The first connection to a server shows its host key fingerprint and connects only after you accept it.
+Later connections must present the same key; a changed key is refused.
+
+## Network access
+
+Shellbeat connects to the SFTP servers you add. Playback of SFTP tracks goes through a small HTTP
+server inside the app that listens on 127.0.0.1 only. With Data saver, a command runs over SSH on
+your server (`ffmpeg ... -f ogg -`); nothing is written there.
+
+The online features are **off by default**, each with its own switch in Settings:
+
+| Feature | Sent | To |
+|---|---|---|
+| Cover art | artist and album, then a release ID | musicbrainz.org, coverartarchive.org |
+| Lyrics | artist, title, album, duration | lrclib.net |
+| Tab search | artist and title as a query, in your browser | songsterr.com |
+
+Music files, file paths, server names and credentials are never sent. There are no analytics,
+accounts or ads.
+
+## Permissions
+
+Audio and Music/RemovableMedia (play and read local music), Internet (SFTP and the optional online
+features), Documents and Downloads (import a key, export M3U8 playlists to `~/Documents/Shellbeat/`).

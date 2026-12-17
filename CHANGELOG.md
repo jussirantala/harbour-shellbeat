@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
+
+## 0.4.0 - 2026-12-17
+
+### Added
+- **Data saver** (streaming quality): the server sends Ogg Opus at 64, 96 or 128 kbps made by `ffmpeg`
+  with `libopus` over the existing SSH connection. Seeking restarts the stream, skipping ends the
+  remote process, nothing is written on the server, and Shellbeat asks before playing the original
+  quality when the server cannot transcode.
+
+### Fixed
+- Incomplete M4A files (no `moov` box) are rejected with “Can’t play this file”; playback skips to the
+  next track without repeating or wrapping the queue.
+- Crash when leaving an album page while a track was playing; track lists no longer bind to ListModel
+  items.
+- Wording of Data saver and the “nothing is written on the server” guarantee in Settings and docs.
+
+## 0.3.0 - 2026-12-17
+
+### Added
+- Play queue page with drag-to-reorder, undoable remove and restore after restart; shuffle and repeat
+  off / all / one with buttons on Now playing.
+- Playlists with context-menu add, reorder and M3U8 export to `~/Documents/Shellbeat/`.
+- App cover (home screen) with play/pause and next actions; mini player.
+- Covers from folder images, embedded pictures and optional MusicBrainz / Cover Art Archive.
+- Lyrics from tags, `.lrc` / `.txt` and optional LRCLIB, with synced highlighting; Cover/Lyrics toggle
+  on Now playing and a saved default.
+- Optional Songsterr tab search (opens the browser).
+- Online features, all off by default, with separate switches in Settings.
+- **Hide duplicates** (on by default): local first, then lossless, bitrate, sample rate.
+- Library tabs, track context menus, tab search field.
+- Finnish catalog (unfinished) and English plural forms.
+
+### Fixed
+- SFTP sidecar covers shown after a rescan; queue remove left a blank row; Now playing layout on
+  portrait screens; app cover bindings follow playback state.
+
+## 0.2.0 - 2026-12-16
+
+### Added
+- SFTP sources with libssh2 (statically linked), key or password login, host key confirmation
+  (trust on first use, changed keys refused).
+- Server-side scan with `ffprobe` (also in `~/.local/bin` and `~/bin`) and an SFTP-only fallback.
+- Streaming playback with seeking through a loopback HTTP Range server.
+- Album covers, artists and albums tabs, search, Now playing page and queue.
+
+### Fixed
+- Settings are stored inside the sandboxed config directory; orphaned imported key files are removed on
+  startup.
+- Missing `Row.bottomPadding` on older Silica and missing-cover warnings.
+
+## 0.1.0 - 2026-12-16
+
+### Added
+- First app skeleton: local folder scan, playback, quality preferences, RPM spec, desktop file and
+  icons; repository tooling (license, pre-commit checks, release and Pages workflows, UI mockups).

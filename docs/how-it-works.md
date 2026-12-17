@@ -5,8 +5,7 @@ layout: default
 
 # How it works
 
-> This page describes the **planned design**. The implementation is in early
-> development; expect it to move.
+This page describes the design as of version 0.4.0.
 
 Shellbeat is a C++/QML (Qt 5.6, Silica) application. It has four moving parts:
 Sources, Scanner, Library and Playback, behind a thin UI.
@@ -19,11 +18,11 @@ Sources, Scanner, Library and Playback, behind a thin UI.
        v
   Scanner -----------------------------------------------------------
     walk the tree, skip unchanged by size + mtime,
-    read tags with TagLib (partial SFTP reads), cache cover art
+    read tags (ffprobe on the server, or partial SFTP reads), cache covers
        |
        v
   Library -----------------------------------------------------------
-    SQLite + FTS, Qt list models for artists / albums / tracks
+    SQLite cache, Qt list models for artists / albums / tracks
        |
        +--> UI        Silica pages: browse, filter, search, cover art
        +--> Playback  local file directly, or SFTP streamed through a
@@ -52,24 +51,26 @@ The Scanner walks the source tree and turns files into library entries.
 
 - Files are **skipped when unchanged**, decided from size and modification time,
   so rescans are cheap and the library stays correct between launches.
-- Tags are read with the bundled **TagLib**. Remote files are not downloaded
-  whole: a TagLib **IOStream adapter** issues **partial SFTP reads** of the head
-  and the tail of the file, which is where the tag blocks live.
-- Cover art is fetched on demand from the track folder, falling back to embedded
-  art. Successful results are cached locally; a rescan retries missing covers.
+- **Server-side scan:** if `ffprobe` is found on the server (in `PATH`, `~/.local/bin` or `~/bin`),
+  it runs over SSH and only metadata records come back. Finished records are kept if a scan breaks.
+- **SFTP fallback:** without `ffprobe`, Shellbeat reads the head and tail of each file with partial
+  SFTP reads and parses ID3, Vorbis comments and MP4 atoms itself. Files are never downloaded whole.
+- Cover art is fetched on demand from folder images (`cover.jpg`, `folder.jpg`, `front.jpg`), falling
+  back to embedded art, then optionally MusicBrainz / Cover Art Archive. Successful results are cached locally; a rescan retries missing covers.
 
 ## Library
 
-The library is stored in **SQLite** with an FTS index, and exposed to QML through
+The library is stored in **SQLite**, and exposed to QML through
 Qt list models for artists, albums and tracks. Browsing, filtering and search run
-against that index rather than against the file tree, so it stays responsive even
+against that cache rather than against the file tree, so it stays responsive even
 with a large remote collection.
 
 ## Playback
 
 If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
 
-- **Local files** are handed to the player directly.
+- **Local files** are handed to the player directly. Duplicate copies of a track are hidden by default
+  (local first, then lossless, bitrate, sample rate).
 - **SFTP files** are not downloaded first. They are streamed through a small
   HTTP server inside the app that listens only on **127.0.0.1** and translates
   **HTTP Range requests into SFTP reads**. QtMultimedia plays that URL, and
@@ -97,8 +98,9 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
 ## UI
 
 The interface is built with Silica QML pages: artist, album and track browsing,
-search results and cover art. Playback also responds to the lock screen and
-media keys through **MPRIS (Amber.Mpris)**.
+search, cover art, Now playing (cover or lyrics), queue, playlists and settings.
+See the [UI mockups](mockups/) for the design concept. Lock screen and media key
+controls through MPRIS are planned but not implemented yet.
 
 ## Next
 
