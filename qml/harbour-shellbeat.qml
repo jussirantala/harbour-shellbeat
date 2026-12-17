@@ -23,6 +23,7 @@ ApplicationWindow {
     property int streamOffset: 0      // start of the transcoded stream within the track, in ms
     property bool waitingForEncoder: false
     property bool restored: false
+    property bool stopped: false      // Stop pressed (or the queue ended): reported as Stopped until playback starts again
     readonly property var queueModel: queueData
     readonly property int queueCount: queueData.count
     readonly property bool hasTrack: queueIndex >= 0 && queueIndex < queueData.count
@@ -214,6 +215,7 @@ ApplicationWindow {
         currentKey = keyOf(queueData.get(queueIndex))
         playingTitle = nowPlaying.title
         playbackFailed = false
+        stopped = false
         sourceLoaded = false
         restoredPosition = position
         transcodeKbps = 0
@@ -224,6 +226,7 @@ ApplicationWindow {
         skipFailedTrack.stop()
         waitingForEncoder = false
         if (!hasTrack) return
+        stopped = false
         sourceLoaded = false
         var item = queueData.get(queueIndex)
         if (!library.isAvailable(item.source, item.path)) {
@@ -310,9 +313,25 @@ ApplicationWindow {
     }
     function next() {
         var index = library.advance(queueArray(), queueIndex, 1, repeatMode, true)
-        if (index < 0) return
+        if (index < 0) { stopPlayback(); return }
+        if (index === queueIndex) { restartCurrent(); return }
         queueIndex = index
         startCurrent(true, 0)
+        saveSoon()
+    }
+    // Next on a one-track queue with Repeat: the same track starts again from 0 (also a restarted Data saver stream).
+    function restartCurrent() {
+        if (!sourceLoaded) { startCurrent(true, 0); return }
+        seek(0)
+        player.play()
+    }
+    // Stop: playback ends and the track is rewound; Play starts the current track again from 0.
+    function stopPlayback() {
+        if (!hasTrack) return
+        player.stop()
+        prepareCurrent(0)
+        stopped = true
+        mpris.position = 0
         saveSoon()
     }
     function previous() {
@@ -353,7 +372,7 @@ ApplicationWindow {
     }
     function trackEnded() {
         var index = library.advance(queueArray(), queueIndex, 1, repeatMode, false)
-        if (index < 0) { saveNow(); return }
+        if (index < 0) { stopPlayback(); saveNow(); return }
         queueIndex = index
         startCurrent(true, 0) // index may equal the current one: the track repeats
         saveSoon()
@@ -434,11 +453,11 @@ ApplicationWindow {
         canGoNext: app.hasNext
         canGoPrevious: app.hasPrevious
         canSeek: app.hasTrack && app.seekable
-        playbackStatus: !app.hasTrack ? Mpris.Stopped : (app.playing ? Mpris.Playing : Mpris.Paused)
+        playbackStatus: !app.hasTrack ? Mpris.Stopped : (app.playing ? Mpris.Playing : (app.stopped ? Mpris.Stopped : Mpris.Paused))
         onPlayRequested: if (!app.playing) app.togglePlayback()
         onPauseRequested: if (app.playing) app.togglePlayback()
         onPlayPauseRequested: app.togglePlayback()
-        onStopRequested: if (app.playing) app.togglePlayback()
+        onStopRequested: app.stopPlayback()
         onNextRequested: app.next()
         onPreviousRequested: app.previous()
         onSeekRequested: if (app.hasTrack) app.seek(Math.min(Math.max(0, app.position + offset), app.duration))

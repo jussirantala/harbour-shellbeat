@@ -164,12 +164,61 @@ int mprisFollowsAndControlsPlayback()
     return 0;
 }
 
+int stopAndSingleTrackNext()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QObject *mpris = window->findChild<QObject *>(QStringLiteral("mpris"));
+    CHECK(mpris);
+    QVariantList refs;
+    refs.append(QVariantMap{{QStringLiteral("path"), QStringLiteral("only.mp3")}});
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 0));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 5000)));
+    CHECK(mpris->property("playbackStatus").toInt() == 2); // Paused
+
+    // Stop rewinds and reports Stopped; the track stays current and playable.
+    CHECK(QMetaObject::invokeMethod(mpris, "stopRequested"));
+    CHECK(mpris->property("playbackStatus").toInt() == 0);
+    CHECK(window->property("position").toInt() == 0);
+    CHECK(window->property("hasTrack").toBool());
+    CHECK(mpris->property("canPlay").toBool());
+    // Play afterwards restarts the current track from 0.
+    CHECK(QMetaObject::invokeMethod(window.data(), "togglePlayback"));
+    CHECK(library.attempts == (QStringList() << "only.mp3"));
+    CHECK(!window->property("stopped").toBool());
+
+    // Repeat off: Next on the last track stops at the end without crashing.
+    library.attempts.clear();
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(QMetaObject::invokeMethod(mpris, "nextRequested"));
+    CHECK(mpris->property("playbackStatus").toInt() == 0);
+    CHECK(window->property("queueIndex").toInt() == 0);
+    CHECK(library.attempts.isEmpty());
+
+    // Repeat all and Repeat one: Next on a one-track queue starts the same track again.
+    for (int mode : {1, 2}) {
+        library.attempts.clear();
+        CHECK(window->setProperty("repeatMode", mode));
+        CHECK(QMetaObject::invokeMethod(mpris, "nextRequested"));
+        CHECK(window->property("queueIndex").toInt() == 0);
+        CHECK(library.attempts == (QStringList() << "only.mp3"));
+        CHECK(!window->property("stopped").toBool());
+    }
+    std::puts("Stop rewinds; Next on a one-track queue restarts or stops");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
-        || mprisFollowsAndControlsPlayback();
+        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext();
 }
 
 #include "tst_queueqml.moc"
