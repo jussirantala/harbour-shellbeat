@@ -5,6 +5,9 @@
 #   2. Tag the commit as vX.Y.Z  (git tag -a v0.1.0 -m "Shellbeat 0.1.0").
 #   3. Push the tag               (git push origin v0.1.0).
 #
+# Only aarch64 is built for now. If a release for the tag already exists (for
+# example one published by hand with extra assets), the release job leaves it alone.
+#
 # The tag (without the leading "v") must equal the Version in the spec; the
 # release job fails if they differ. Tags containing "-" (e.g. v0.1.0-beta1)
 # are published as a pre-release.
@@ -29,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [aarch64, armv7hl, i486]
+        arch: [aarch64]
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -92,6 +95,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; leaving its assets untouched."
+            exit 0
+          fi
           PRE=""
           case "$GITHUB_REF_NAME" in
             *-*) PRE="--prerelease" ;;
