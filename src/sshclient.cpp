@@ -228,7 +228,7 @@ qint64 SshClient::File::readAt(qint64 offset, char *buffer, qint64 length)
 
 bool SshClient::exec(const QByteArray &command, const QByteArray &stdinData,
                      const std::function<void(const QByteArray &)> &onOutput, int *exitStatus, QString *error,
-                     const std::atomic_bool *cancel)
+                     const std::atomic_bool *cancel, const std::atomic_bool *stop)
 {
     LIBSSH2_CHANNEL *channel = libssh2_channel_open_session(m_session);
     if (!channel) { *error = lastError("Cannot open channel"); return false; }
@@ -244,7 +244,7 @@ bool SshClient::exec(const QByteArray &command, const QByteArray &stdinData,
     int idleMs = 0;
     char buffer[32768];
     for (;;) {
-        if (cancel && cancel->load()) { ok = false; *error = QStringLiteral("Cancelled"); break; }
+        if ((cancel && cancel->load()) || (stop && stop->load())) { ok = false; *error = QStringLiteral("Cancelled"); break; }
         bool progress = false;
         if (sent < stdinData.size()) {
             const ssize_t rc = libssh2_channel_write(channel, stdinData.constData() + sent, size_t(qMin<qint64>(stdinData.size() - sent, 32768)));

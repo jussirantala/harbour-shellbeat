@@ -7,6 +7,7 @@
 #include <QMutex>
 #include <QString>
 #include <atomic>
+#include <functional>
 #include <memory>
 
 class QThread;
@@ -17,6 +18,10 @@ struct StreamJob {
     GrowingFile file;
     std::atomic<qint64> bytesPerSecond{0}; // estimated audio data rate, used to size the buffering reserve
 };
+
+// Fills out from readAt(offset, buffer, length) (returns the bytes read, <= 0 on failure) until the whole file is there
+// or out is cancelled. Starts at 0, follows the readers' focus when they wait beyond the downloaded part, then fills the gaps.
+void fillFromReader(GrowingFile &out, qint64 size, const std::function<qint64(qint64, char *, qint64)> &readAt);
 
 // Read-ahead for the playing track. The track is fetched over one SSH/SFTP session as fast as the link allows into a
 // private file in the app's cache directory, and the local HTTP server serves the player from that file. Only one job is
@@ -42,6 +47,11 @@ public:
     // Returns the job for the request, starting it if needed; null if the cache is unusable.
     std::shared_ptr<StreamJob> acquire(const Request &request);
     void shutdown(); // cancels the active job
+    // Waits up to timeoutMs for the download threads to end and frees the finished ones. Threads that are stuck in the
+    // SSH library are left running (never terminated); returns false then.
+    bool waitForJobs(int timeoutMs);
+    // Whether a job in this state is handed out again for the same request instead of starting a new one.
+    static bool canReuse(GrowingFile::State state, GrowingFile::Failure failure);
 
     struct BufferState {
         bool active = false;

@@ -178,7 +178,7 @@ ApplicationWindow {
         } else if (wasCurrent) {
             if (queueIndex >= queueData.count) queueIndex = 0
             if (wasPlaying) startCurrent(true, 0)
-            else { player.stop(); prepareCurrent(0) }
+            else { player.stop(); library.stopStreaming(); prepareCurrent(0) }
         }
         saveSoon()
     }
@@ -195,6 +195,7 @@ ApplicationWindow {
         playbackErrorNotice.stop()
         sourceLoaded = false
         player.stop()
+        library.stopStreaming()
         queueData.clear()
         queueIndex = -1
         nowPlaying = ({})
@@ -250,6 +251,7 @@ ApplicationWindow {
             item = queueData.get(queueIndex)
         }
         player.stop()
+        if (!item.source) library.stopStreaming() // a local track: nothing may keep downloading for the previous remote one
         playbackFailed = false
         nowPlaying = infoOf(item)
         currentKey = keyOf(item)
@@ -332,7 +334,7 @@ ApplicationWindow {
     // Next on a one-track queue with Repeat: the same track starts again from 0 (also a restarted Data saver stream).
     // The player waited for data: pause it until about ten seconds of audio are buffered, then play on.
     function pollBuffer() {
-        if (!sourceLoaded) { buffering = false; return }
+        if (!sourceLoaded || !hasTrack || !queueData.get(queueIndex).source) { buffering = false; return } // only remote tracks buffer
         var state = library.streamState()
         var progress = state.reserve > 0 ? Math.min(1, state.ahead / state.reserve) : 1
         if (!buffering) {
@@ -365,6 +367,7 @@ ApplicationWindow {
         if (!hasTrack) return
         buffering = false
         player.stop()
+        library.stopStreaming()
         prepareCurrent(0)
         stopped = true
         mpris.position = 0

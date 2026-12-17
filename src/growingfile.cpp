@@ -193,6 +193,7 @@ qint64 GrowingFile::read(qint64 offset, char *buffer, qint64 length, const Inter
         if (!waiting) {
             waiting = true;
             if (++m_waiters == 1) m_waitStartMs = m_clock.elapsed();
+            m_readPosition = offset; // buffered-ahead is measured from where the player is waiting
             if (m_size >= 0) m_focus = offset; // ask the download to continue here
         }
         m_changed.wait(&m_mutex, 100);

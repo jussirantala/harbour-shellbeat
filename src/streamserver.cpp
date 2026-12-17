@@ -5,6 +5,7 @@
 #include "sshclient.h"
 #include "transcode.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QHostAddress>
@@ -125,16 +126,21 @@ void serveDirect(QTcpSocket &socket, bool headOnly, const SftpSource &source, co
 {
     SshClient client;
     QString error;
-    if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok
-        || !client.openSftp(&error)) {
+    if (playerGone(socket, thread)) return;
+    if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok) {
         reply(socket, 502, "Bad Gateway");
         return;
     }
+    if (playerGone(socket, thread)) return;
+    if (!client.openSftp(&error)) { reply(socket, 502, "Bad Gateway"); return; }
+    if (playerGone(socket, thread)) return;
     SshClient::File file;
     if (!client.openFile(path, &file, &error)) { reply(socket, 404, "Not Found"); return; }
+    if (playerGone(socket, thread)) return;
     if (isMp4AudioFile(QFileInfo(path).suffix().toLower())) {
         RemoteFileDevice device(&file);
         if (!hasMp4Initialization(device)) { reply(socket, 415, "Unsupported Media Type"); return; }
+        if (playerGone(socket, thread)) return;
     }
     sendFile(socket, headOnly, path, file.size(), rangeHeader, [&](qint64 at, char *buffer, qint64 length) -> qint64 {
         if (thread->isInterruptionRequested() || socket.state() != QAbstractSocket::ConnectedState) return -2;
@@ -280,5 +286,10 @@ StreamServer::~StreamServer()
     m_cache.shutdown(); // wakes readers that wait for data
     const QList<QThread *> threads = m_threads;
     for (QThread *thread : threads) thread->requestInterruption();
-    for (QThread *thread : threads) thread->wait(35000);
+    // One shared deadline for the connection threads and the download threads; stragglers are left, never terminated.
+    QElapsedTimer deadline;
+    deadline.start();
+    constexpr int shutdownMs = 20000;
+    for (QThread *thread : threads) thread->wait(int(qMax<qint64>(0, shutdownMs - deadline.elapsed())));
+    m_cache.waitForJobs(int(qMax<qint64>(0, shutdownMs - deadline.elapsed())));
 }

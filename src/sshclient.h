@@ -71,10 +71,10 @@ public:
     bool openFile(const QString &path, File *file, QString *error);
 
     // Runs a command on the server. stdinData is sent and closed; stdout chunks are passed to onOutput.
-    // cancel (optional) aborts the run when it becomes true. Returns false on transport failure.
+    // cancel and stop (both optional) abort the run when either becomes true. Returns false on transport failure.
     bool exec(const QByteArray &command, const QByteArray &stdinData,
               const std::function<void(const QByteArray &)> &onOutput, int *exitStatus, QString *error,
-              const std::atomic_bool *cancel = nullptr);
+              const std::atomic_bool *cancel = nullptr, const std::atomic_bool *stop = nullptr);
 
 private:
     QString lastError(const char *what) const;

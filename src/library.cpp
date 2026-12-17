@@ -615,6 +615,11 @@ QVariantMap Library::streamState() const
             {QStringLiteral("reserve"), state.reserve}};
 }
 
+void Library::stopStreaming()
+{
+    m_stream.cache().shutdown();
+}
+
 QUrl Library::transcodedUrl(const QString &source, const QString &path, int kbps, double startSeconds)
 {
     const int row = rowFor(source, path);

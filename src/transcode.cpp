@@ -47,7 +47,7 @@ QByteArray ffmpegTranscodeCommand(const QString &path, double startSeconds, int 
 double parseStartSeconds(const QByteArray &query)
 {
     if (query.isEmpty()) return 0;
-    static const QRegExp pattern(QStringLiteral("^ss=([0-9]{1,6}(\\.[0-9]{1,3})?)$"));
+    const QRegExp pattern(QStringLiteral("^ss=([0-9]{1,6}(\\.[0-9]{1,3})?)$")); // local: QRegExp is not thread-safe
     if (!pattern.exactMatch(QString::fromLatin1(query))) return -1;
     return pattern.cap(1).toDouble();
 }

@@ -145,6 +145,8 @@ public:
     // Read-ahead state of the playing remote track for the buffering indicator: active, underrun (the player has
     // been waiting for data), complete, ahead and reserve (bytes buffered / needed to resume).
     Q_INVOKABLE QVariantMap streamState() const;
+    // Cancels the running read-ahead download or transcode (Stop, a local track, an empty queue).
+    Q_INVOKABLE void stopStreaming();
     // How to play a track of this source under the current quality settings: {mode, kbps, label, sourceName, reason}.
     // mode: "original" (local track, Original mode, or the user accepted the original for this session),
     // "transcode" (Data saver with a working encoder: use transcodedUrl with kbps; label e.g. "Opus 96 kbps · Data saver"),

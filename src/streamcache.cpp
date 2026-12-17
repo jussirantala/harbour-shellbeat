@@ -5,6 +5,7 @@
 #include "transcode.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QStorageInfo>
 #include <QThread>
@@ -20,27 +21,50 @@ QString jobKey(const StreamCache::Request &r)
            + QString::number(r.startSeconds, 'f', 3);
 }
 
+// True when there is room for size bytes plus the reserve. The previous track's file may still be on its way out
+// (its download thread removes it once it notices the cancel), so a short shortage is given a moment to clear.
+bool hasRoomFor(const GrowingFile &out, qint64 size, const QString &directory)
+{
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        if (QStorageInfo(directory).bytesAvailable() >= size + minimumFreeBytes) return true;
+        if (out.isCancelled()) return false;
+        QThread::msleep(100);
+    }
+    return false;
+}
+
 void downloadFile(StreamJob &job, const StreamCache::Request &request, const QString &directory)
 {
     GrowingFile &out = job.file;
     SshClient client;
     QString error;
-    if (client.open(SourceStore::targetFor(request.source), SourceStore::trustedFingerprint(request.source.host, request.source.port), &error) != SshClient::Ok
-        || !client.openSftp(&error)) {
+    if (out.isCancelled()) return;
+    if (client.open(SourceStore::targetFor(request.source), SourceStore::trustedFingerprint(request.source.host, request.source.port), &error) != SshClient::Ok) {
         out.fail(GrowingFile::ConnectFailure);
         return;
     }
+    if (out.isCancelled()) return;
+    if (!client.openSftp(&error)) { out.fail(GrowingFile::ConnectFailure); return; }
+    if (out.isCancelled()) return;
     SshClient::File file;
     if (!client.openFile(request.path, &file, &error)) { out.fail(GrowingFile::NotFound); return; }
+    if (out.isCancelled()) return;
     if (isMp4AudioFile(QFileInfo(request.path).suffix().toLower())) {
         RemoteFileDevice device(&file);
         if (!hasMp4Initialization(device)) { out.fail(GrowingFile::Unsupported); return; }
+        if (out.isCancelled()) return;
     }
     const qint64 size = file.size();
-    if (size > StreamCache::capBytes || QStorageInfo(directory).bytesAvailable() < size + minimumFreeBytes) {
+    if (size > StreamCache::capBytes || !hasRoomFor(out, size, directory)) {
         out.fail(GrowingFile::TooLarge); // the caller streams this one directly
         return;
     }
+    fillFromReader(out, size, [&](qint64 at, char *buffer, qint64 length) { return file.readAt(at, buffer, length); });
+}
+}
+
+void fillFromReader(GrowingFile &out, qint64 size, const std::function<qint64(qint64, char *, qint64)> &readAt)
+{
     out.setReady(size);
     QByteArray buffer(int(chunkBytes), Qt::Uninitialized);
     qint64 cursor = 0;
@@ -53,7 +77,7 @@ void downloadFile(StreamJob &job, const StreamCache::Request &request, const QSt
         if (gapStart != cursor) afterJump = true;
         cursor = gapStart;
         const qint64 length = qMin(gapEnd - gapStart, afterJump ? firstChunkBytes : chunkBytes);
-        const qint64 got = file.readAt(cursor, buffer.data(), length);
+        const qint64 got = readAt(cursor, buffer.data(), length);
         if (got <= 0) { out.fail(GrowingFile::TransferFailure); return; }
         if (!out.write(cursor, buffer.constData(), got)) { out.fail(GrowingFile::WriteFailure); return; }
         cursor += got;
@@ -61,6 +85,7 @@ void downloadFile(StreamJob &job, const StreamCache::Request &request, const QSt
     }
 }
 
+namespace {
 void downloadTranscode(StreamJob &job, const StreamCache::Request &request)
 {
     GrowingFile &out = job.file;
@@ -71,16 +96,18 @@ void downloadTranscode(StreamJob &job, const StreamCache::Request &request)
         out.fail(GrowingFile::ConnectFailure);
         return;
     }
+    if (out.isCancelled()) return;
     qint64 written = 0;
     bool failedWrite = false;
+    std::atomic_bool stop{false}; // ends the command as soon as its output is no longer wanted
     const auto onOutput = [&](const QByteArray &data) {
-        if (failedWrite || out.isCancelled()) return;
+        if (failedWrite || out.isCancelled()) { stop = true; return; }
         out.setReady(-1); // the first output proves the command works; a no-op afterwards
-        if (!out.write(written, data.constData(), data.size())) { failedWrite = true; return; }
+        if (!out.write(written, data.constData(), data.size())) { failedWrite = true; stop = true; return; }
         written += data.size();
     };
     int status = -1;
-    const bool ran = client.exec(command, QByteArray(), onOutput, &status, &error, out.cancelFlag());
+    const bool ran = client.exec(command, QByteArray(), onOutput, &status, &error, out.cancelFlag(), &stop);
     if (out.isCancelled()) return;
     if (failedWrite) out.fail(GrowingFile::WriteFailure);
     else if (!ran || status != 0 || written == 0) out.fail(GrowingFile::TransferFailure);
@@ -113,10 +140,34 @@ StreamCache::StreamCache() {}
 StreamCache::~StreamCache()
 {
     shutdown();
-    for (QThread *thread : m_threads) {
-        if (!thread->wait(35000)) { thread->terminate(); thread->wait(); }
-        delete thread;
+    waitForJobs(5000);
+}
+
+bool StreamCache::waitForJobs(int timeoutMs)
+{
+    QList<QThread *> threads;
+    {
+        QMutexLocker lock(&m_mutex);
+        threads = m_threads;
     }
+    QElapsedTimer clock;
+    clock.start();
+    for (QThread *thread : threads) thread->wait(int(qMax<qint64>(0, timeoutMs - clock.elapsed())));
+    QMutexLocker lock(&m_mutex);
+    for (int i = m_threads.size() - 1; i >= 0; --i) {
+        if (!m_threads.at(i)->isFinished()) continue;
+        delete m_threads.takeAt(i);
+    }
+    if (m_threads.isEmpty()) return true;
+    // A thread is stuck inside the SSH library. Killing it there is unsafe, so it is left to die with the process.
+    qWarning("Stream cache: %d download thread(s) did not stop in time", int(m_threads.size()));
+    return false;
+}
+
+bool StreamCache::canReuse(GrowingFile::State state, GrowingFile::Failure failure)
+{
+    // A too-large file stays marked so every seek goes straight to direct streaming without another SSH session.
+    return state == GrowingFile::Opening || state == GrowingFile::Ready || (state == GrowingFile::Failed && failure == GrowingFile::TooLarge);
 }
 
 bool StreamCache::setDirectory(const QString &directory)
@@ -144,8 +195,7 @@ std::shared_ptr<StreamJob> StreamCache::acquire(const Request &request)
     reapFinished();
     const QString key = jobKey(request);
     if (m_active && m_active->key == key) {
-        const GrowingFile::State state = m_active->file.snapshot().state;
-        if (state == GrowingFile::Opening || state == GrowingFile::Ready) {
+        if (canReuse(m_active->file.snapshot().state, m_active->file.failure())) {
             if (request.bytesPerSecond > 0) m_active->bytesPerSecond = request.bytesPerSecond;
             return m_active;
         }
