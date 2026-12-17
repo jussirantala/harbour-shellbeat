@@ -172,6 +172,11 @@
     </message>
     <message>
         <location line="+17" />
+        <source>%1 · Original, already small</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+0" />
         <source>Opus %1 kbps · Data saver</source>
         <translation>Opus %1 kbps · Datansäästö</translation>
     </message>

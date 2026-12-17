@@ -59,7 +59,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
 - **Hide duplicates:** on by default; the copy that stays visible is the local one, then lossless, then the
   higher bitrate, then the higher sample rate. Only sources that are switched on count. The toggle is in Settings.
 - **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps) made with
-  `ffmpeg`. It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
+  `ffmpeg` (tracks already at or near that bitrate play unchanged). It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
   [Server setup](server-setup/).
 - **Online lookups (covers, lyrics, tab search) are opt-in and off by default.** See
   [Security and privacy](security-privacy/).

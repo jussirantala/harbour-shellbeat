@@ -51,6 +51,7 @@ Sailjail sandbox) but is not in the store yet.
   connection. **`ffmpeg` with libopus is required on the server and the login user must be allowed to run
   commands.** It applies from the next track; seeking restarts the stream at the new position; stopping
   or skipping closes the SSH channel, which ends the remote process. Local tracks are never affected.
+  Tracks whose known bitrate is at most 1.25 times the target play as the original instead (no re-encode).
   **Nothing is written on the server** (no temporary files, cache, logs or pid files); files are only
   read. If the server cannot do it, Shellbeat asks before playing the original quality and never
   switches silently.

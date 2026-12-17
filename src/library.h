@@ -147,7 +147,7 @@ public:
     // "transcode" (Data saver with a working encoder: use transcodedUrl with kbps; label e.g. "Opus 96 kbps · Data saver"),
     // "check" (encoder not checked yet: call checkEncoder and wait for encoderChanged), "ask" (no encoder; reason says why;
     // never fall back to the original without allowOriginal).
-    Q_INVOKABLE QVariantMap playbackPlan(const QString &source) const;
+    Q_INVOKABLE QVariantMap playbackPlan(const QString &source, const QString &path) const;
     Q_INVOKABLE QUrl transcodedUrl(const QString &source, const QString &path, int kbps, double startSeconds);
     Q_INVOKABLE void checkEncoder(const QString &source);
     Q_INVOKABLE void allowOriginal(const QString &source); // for the rest of this session

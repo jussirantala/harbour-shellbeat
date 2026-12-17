@@ -17,6 +17,10 @@ const int opusMissingStatus = 11;
 // Opus bitrate in kbit/s for the Data saver preset 0 (low), 1 (balanced), 2 (high); 0 for an invalid preset.
 int opusKbpsForPreset(int preset);
 
+// True if the original at bitrateBps (bits per second, 0 = unknown) is at most 1.25 times the Opus target: re-encoding
+// would save little data and lose quality. An unknown bitrate is never small enough.
+bool originalSmallEnough(int bitrateBps, int opusKbps);
+
 // Decodes the first audio stream of path from startSeconds on and writes Ogg Opus to stdout; exec replaces the shell,
 // so closing the SSH channel ends ffmpeg. Returns an empty command for an unusable path (empty or containing NUL)
 // or bitrate. Paths that do not start with '/' get a "./" prefix so that a leading '-' cannot be read as an option.

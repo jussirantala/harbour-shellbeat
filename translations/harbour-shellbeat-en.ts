@@ -108,7 +108,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+52"/>
         <source>The server&apos;s host key is not known yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -138,25 +138,25 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+104"/>
+        <location line="+110"/>
         <source>Music</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+156"/>
+        <location line="+228"/>
         <location line="+35"/>
-        <location line="+398"/>
+        <location line="+404"/>
         <source>Unknown artist</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-397"/>
-        <location line="+398"/>
+        <location line="-403"/>
+        <location line="+404"/>
         <source>Unknown album</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-319"/>
+        <location line="-325"/>
         <source>cannot connect to the server</source>
         <translation type="unfinished"></translation>
     </message>
@@ -181,7 +181,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+18"/>
+        <source>%1 · Original, already small</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Opus %1 kbps · Data saver</source>
         <translation type="unfinished"></translation>
     </message>
@@ -213,7 +218,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+69"/>
         <source>Key import failed: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -249,7 +254,7 @@
     </message>
     <message>
         <location line="+4"/>
-        <location line="+56"/>
+        <location line="+60"/>
         <source>Import a private key file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -372,11 +377,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>No music sources yet</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+0"/>
         <source>All sources are switched off</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1093,16 +1099,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+56"/>
         <source>Waiting to scan…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="-2"/>
+        <location line="+73"/>
         <source>Switched off</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location line="+1"/>
+        <location line="-70"/>
         <source>%n track(s)</source>
         <translation>
             <numerusform>%n track</numerusform>
@@ -1140,7 +1148,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+29"/>
         <source>Local</source>
         <translation type="unfinished"></translation>
     </message>

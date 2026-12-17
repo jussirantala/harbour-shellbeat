@@ -12,6 +12,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - RPM release 2: Finnish translation of the source switch texts ("Pois päältä", "Kaikki lähteet ovat pois päältä").
 - RPM release 3: fix the bright separator bars between every Queue and playlist row (the drag drop indicator was always visible).
 - RPM release 3 is also built for armv7hl (32-bit ARM) with the Sailfish SDK Docker image (`tools/build-docker.sh`); it passes the Harbour validator but is untested on a 32-bit device.
+- RPM release 4: Data saver plays the original file when its known bitrate is at most 1.25 times the Opus target (re-encoding would save little data and lower quality); Now playing shows the original format with "Original, already small". Tracks with an unknown bitrate are still transcoded.
 
 ## 0.4.2 - 2026-12-17
 

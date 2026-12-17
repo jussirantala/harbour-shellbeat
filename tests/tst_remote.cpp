@@ -218,6 +218,9 @@ void testTranscodeCommand()
     CHECK(ffmpegTranscodeCommand("/a.mp3", 0, 0).isEmpty());
     CHECK(opusKbpsForPreset(0) == 64 && opusKbpsForPreset(1) == 96 && opusKbpsForPreset(2) == 128 && opusKbpsForPreset(3) == 0);
     CHECK(ffmpegCheckCommand().contains("libopus"));
+    CHECK(originalSmallEnough(64000, 96) && originalSmallEnough(96000, 96));     // below, equal
+    CHECK(originalSmallEnough(120000, 96) && !originalSmallEnough(120001, 96));  // exactly 1.25x, just above
+    CHECK(!originalSmallEnough(256000, 96) && !originalSmallEnough(0, 96) && !originalSmallEnough(-1, 96)); // above, unknown
 
     CHECK(parseStartSeconds("") == 0);
     CHECK(parseStartSeconds("ss=12.5") == 12.5);

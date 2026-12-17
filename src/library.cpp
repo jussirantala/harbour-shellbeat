@@ -572,7 +572,7 @@ void EncoderCheckThread::run()
     }
 }
 
-QVariantMap Library::playbackPlan(const QString &source) const
+QVariantMap Library::playbackPlan(const QString &source, const QString &path) const
 {
     QVariantMap plan{{QStringLiteral("mode"), QStringLiteral("original")}, {QStringLiteral("kbps"), 0},
                      {QStringLiteral("label"), QString()}, {QStringLiteral("sourceName"), QString()}, {QStringLiteral("reason"), QString()}};
@@ -583,6 +583,12 @@ QVariantMap Library::playbackPlan(const QString &source) const
         const EncoderInfo info = m_encoders.value(source);
         if (info.state == EncoderAvailable) {
             const int kbps = opusKbpsForPreset(qualityPreset());
+            const int row = rowFor(source, path);
+            if (row >= 0 && originalSmallEnough(m_scan.tracks.at(row).bitrate, kbps)) {
+                const QString format = QFileInfo(path).suffix().toUpper();
+                plan.insert(QStringLiteral("label"), tr("%1 · Original, already small").arg(format));
+                break;
+            }
             plan.insert(QStringLiteral("mode"), QStringLiteral("transcode"));
             plan.insert(QStringLiteral("kbps"), kbps);
             plan.insert(QStringLiteral("label"), tr("Opus %1 kbps · Data saver").arg(kbps));

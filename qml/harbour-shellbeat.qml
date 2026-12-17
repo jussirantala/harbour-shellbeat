@@ -250,7 +250,7 @@ ApplicationWindow {
         nowPlaying = infoOf(item)
         currentKey = keyOf(item)
         playingTitle = nowPlaying.title
-        var plan = library.playbackPlan(item.source)
+        var plan = library.playbackPlan(item.source, item.path)
         pendingSeek = -1
         streamOffset = 0
         transcodeKbps = 0
@@ -276,6 +276,7 @@ ApplicationWindow {
             transcodeLabel = plan.label
         } else {
             pendingSeek = seekMs > 0 ? seekMs : -1
+            transcodeLabel = plan.label
             url = library.urlFor(item.source, item.path)
         }
         if (!url.toString()) { failPlayback(); return }
