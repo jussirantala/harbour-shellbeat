@@ -11,6 +11,11 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
   actions; with an empty queue it shows the logo, library statistics and a shuffle-all action.
 
 ### Fixed
+- Stop (lock screen, headset, MPRIS) now really stops: playback ends, the track rewinds and the status is
+  Stopped; Play then restarts the current track from the beginning. Next at the end of the queue with
+  Repeat off stops the same way.
+- Next on a one-track queue with Repeat all or Repeat one restarts the track from the beginning, also for
+  Data saver streams.
 - Next / previous and automatic advance to the next queue track found no playable track, and the saved
   queue was empty after a restart (queue items reached the backend as empty objects).
 
