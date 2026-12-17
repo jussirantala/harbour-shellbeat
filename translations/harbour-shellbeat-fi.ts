@@ -173,7 +173,7 @@
     <message>
         <location line="+17" />
         <source>%1 · Original, already small</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · Alkuperäinen, valmiiksi pieni</translation>
     </message>
     <message>
         <location line="+0" />
