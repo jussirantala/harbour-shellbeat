@@ -305,7 +305,7 @@
         <translation>%1 kappaletta · %2 lähdettä</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+15" />
         <source>Artist, album or track</source>
         <translation>Artisti, albumi tai kappale</translation>
     </message>
@@ -363,11 +363,6 @@
         <location line="+1" />
         <source>Pull down and open Sources</source>
         <translation>Vedä alas ja avaa Lähteet</translation>
-    </message>
-    <message numerus="yes">
-        <location line="-56" />
-        <source>%n duplicate(s) hidden</source>
-        <translation><numerusform>%n kaksoiskappale piilotettu</numerusform><numerusform>%n kaksoiskappaletta piilotettu</numerusform></translation>
     </message>
 </context>
 <context>

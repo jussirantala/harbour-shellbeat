@@ -257,15 +257,7 @@
 <context>
     <name>LibraryPage</name>
     <message numerus="yes">
-        <location filename="../qml/LibraryPage.qml" line="+118"/>
-        <source>%n duplicate(s) hidden</source>
-        <translation>
-            <numerusform>%n duplicate hidden</numerusform>
-            <numerusform>%n duplicates hidden</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location line="-95"/>
+        <location filename="../qml/LibraryPage.qml" line="+23"/>
         <location line="+31"/>
         <source>%n album(s)</source>
         <translation>
@@ -335,7 +327,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+15"/>
         <source>Artist, album or track</source>
         <translation type="unfinished"></translation>
     </message>

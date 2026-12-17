@@ -51,7 +51,8 @@ Sailjail sandbox) but is not in the store yet.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
   spaces, punctuation and featured-artist credits) and lengths are within three seconds. Ranking: local
   first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that
-  point at a hidden copy play the visible one.
+  point at a hidden copy play the visible one. Control the filter in Settings; the library header
+  does not show a hidden-copy count.
 - **Playlists** stored on the device (local and SFTP tracks can be mixed), reorderable, exportable as
   M3U8 to `~/Documents/Shellbeat/` (SFTP entries use `sftp://host/path`, never a user name).
 - **Tab search**: opens a Songsterr guitar/bass tab search in the browser (optional).

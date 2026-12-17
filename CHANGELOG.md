@@ -14,6 +14,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 ### Fixed
 - Show readable lyrics source labels, including whether a sidecar is `.lrc` or `.txt`.
 - Include the Finnish translations for the embedded and sidecar lyrics source labels in RPM release 5.
+- Remove the hidden-duplicate count from the library header in RPM release 6; duplicate filtering and its setting are unchanged.
 - Centre lyrics in the Now playing artwork area and scroll synced lyrics to the current line.
 - Synchronise repeat and shuffle with MPRIS clients in both directions.
 - Stop (lock screen, headset, MPRIS) now really stops: playback ends, the track rewinds and the status is
