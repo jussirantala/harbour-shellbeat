@@ -1,10 +1,11 @@
 Name:       harbour-shellbeat
-Version:    0.4.0
-Release:    2
+Version:    0.4.1
+Release:    1
 Summary:    Music library and player for local folders and SFTP servers
 License:    PolyForm-Noncommercial-1.0.0
 URL:        https://github.com/jussirantala/harbour-shellbeat
 Source0:    %{name}-%{version}.tar.gz
+Requires: qml(Amber.Mpris)
 BuildRequires: qt5-qttools-linguist
 BuildRequires: pkgconfig(sailfishapp)
 BuildRequires: pkgconfig(Qt5Quick)

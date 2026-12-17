@@ -28,6 +28,7 @@ public:
         return index + step < items.size() ? index + step : repeat ? 0 : -1;
     }
     Q_INVOKABLE QVariantList artists(const QString &) const { return {}; }
+    Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
     void scanChanged();
 };
@@ -115,11 +116,56 @@ int skipsUnplayableTracksWithoutRepeating()
     return 0;
 }
 
+int mprisFollowsAndControlsPlayback()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QObject *mpris = window->findChild<QObject *>(QStringLiteral("mpris"));
+    CHECK(mpris);
+    CHECK(mpris->property("identity").toString() == QStringLiteral("Shellbeat"));
+    CHECK(mpris->property("desktopEntry").toString() == QStringLiteral("harbour-shellbeat"));
+    CHECK(!mpris->property("canPlay").toBool()); // empty queue
+    CHECK(mpris->property("playbackStatus").toInt() == 0); // Stopped
+
+    QVariantList refs;
+    for (const QString &path : {QStringLiteral("a.mp3"), QStringLiteral("b.mp3")})
+        refs.append(QVariantMap{{QStringLiteral("path"), path}});
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 0));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(mpris->property("canPlay").toBool());
+    CHECK(mpris->property("canPause").toBool());
+    CHECK(mpris->property("canGoNext").toBool());
+    CHECK(mpris->property("playbackStatus").toInt() == 2); // Paused
+    QObject *metaData = mpris->property("metaData").value<QObject *>();
+    CHECK(metaData);
+    CHECK(metaData->property("title").toString() == QStringLiteral("a.mp3"));
+    CHECK(metaData->property("trackId").toString().startsWith(QStringLiteral("/io/github/jussirantala/shellbeat/track/")));
+    const QString firstTrackId = metaData->property("trackId").toString();
+
+    CHECK(QMetaObject::invokeMethod(mpris, "nextRequested"));
+    CHECK(window->property("queueIndex").toInt() == 1);
+    CHECK(metaData->property("title").toString() == QStringLiteral("b.mp3"));
+    CHECK(metaData->property("trackId").toString() != firstTrackId);
+    CHECK(!mpris->property("canGoNext").toBool()); // last track, repeat off
+
+    CHECK(QMetaObject::invokeMethod(window.data(), "clearQueue"));
+    CHECK(mpris->property("playbackStatus").toInt() == 0);
+    CHECK(metaData->property("title").toString().isEmpty());
+    std::puts("MPRIS state follows the queue and next request is handled");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
-    return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating();
+    return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
+        || mprisFollowsAndControlsPlayback();
 }
 
 #include "tst_queueqml.moc"

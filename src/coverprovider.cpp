@@ -179,12 +179,29 @@ void CoverProvider::retryMissingCovers()
     ++coverRevision;
 }
 
+namespace {
+// One cover per album: the key is the folder (or source + folder) plus the album name.
+QString albumKey(const Request &request)
+{
+    return request.sourceId + QLatin1Char('\n') + request.path.section(QLatin1Char('/'), 0, -2) + QLatin1Char('\n') + request.artist + QLatin1Char('\n') + request.album;
+}
+}
+
+QString CoverProvider::cachedFile(const QString &imageUrl)
+{
+    const QString prefix = QStringLiteral("image://cover/");
+    if (!imageUrl.startsWith(prefix)) return QString();
+    Request request;
+    if (!decode(imageUrl.mid(prefix.size()), &request)) return QString();
+    const QString file = cachePath(albumKey(request));
+    return QFile::exists(file) ? file : QString();
+}
+
 QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
     Request request;
     if (!decode(id, &request)) return noCover(size);
-    // One cover per album: the key is the folder (or source + folder) plus the album name.
-    const QString key = request.sourceId + QLatin1Char('\n') + request.path.section(QLatin1Char('/'), 0, -2) + QLatin1Char('\n') + request.artist + QLatin1Char('\n') + request.album;
+    const QString key = albumKey(request);
     QImage image;
     const QString file = cachePath(key);
     if (QFile::exists(file)) image.load(file);

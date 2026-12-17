@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/qml">
         <file>harbour-shellbeat.qml</file>
+        <file alias="logo.png">../icons/172x172/harbour-shellbeat.png</file>
         <file>AlbumCover.qml</file>
         <file>CoverPage.qml</file>
         <file>AddToPlaylistPage.qml</file>

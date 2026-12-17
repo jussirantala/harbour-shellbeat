@@ -408,6 +408,12 @@ QString Library::coverUrl(int row) const
     return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, t.artist, t.album);
 }
 
+QString Library::coverFileUrl(const QString &coverUrl) const
+{
+    const QString file = CoverProvider::cachedFile(coverUrl);
+    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+}
+
 QString Library::coverFor(const QString &artist, const QString &album) const
 {
     const QVector<int> rows = trackRows(m_scan, artist, album);

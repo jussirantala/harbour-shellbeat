@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import QtMultimedia 5.0
+import Amber.Mpris 1.0
 import Sailfish.Silica 1.0
 
 ApplicationWindow {
@@ -68,6 +69,13 @@ ApplicationWindow {
         for (var i = 0; i < entries.length; ++i) {
             if (includeMissing || entries[i].available) result.push(entries[i])
         }
+        return result
+    }
+    // Every track of the library as track references (used by the cover's idle action).
+    function allLibraryItems() {
+        var result = []
+        var artists = library.artists("")
+        for (var i = 0; i < artists.length; ++i) result = result.concat(library.artistItems(artists[i].name))
         return result
     }
     function fillQueue(refs) {
@@ -315,6 +323,8 @@ ApplicationWindow {
         saveSoon()
     }
     function seek(milliseconds) {
+        mpris.position = Math.max(0, milliseconds) * 1000
+        mpris.seeked(mpris.position)
         if (!sourceLoaded) {
             restoredPosition = milliseconds
         } else if (transcodeKbps > 0) {
@@ -391,8 +401,65 @@ ApplicationWindow {
         target: Qt.application
         onStateChanged: if (Qt.application.state !== Qt.ApplicationActive) app.saveNow()
     }
-    onPlayingChanged: saveNow()
+    onPlayingChanged: { saveNow(); mpris.position = position * 1000 }
     Component.onCompleted: tryRestore()
+
+    // ---- system media controls (lock screen, headset and Bluetooth buttons) via MPRIS
+    property int trackSerial: 0
+    onCurrentKeyChanged: { trackSerial = trackSerial + 1; updateMprisMetadata() }
+    function updateMprisMetadata() {
+        var track = hasTrack ? nowPlaying : ({})
+        mpris.metaData.trackId = hasTrack ? "/io/github/jussirantala/shellbeat/track/" + trackSerial : "/org/mpris/MediaPlayer2/TrackList/NoTrack"
+        mpris.metaData.title = track.title || ""
+        mpris.metaData.contributingArtist = track.artistLabel ? [track.artistLabel] : []
+        mpris.metaData.albumTitle = track.albumLabel || ""
+        mpris.metaData.duration = duration * 1000
+        mpris.metaData.artUrl = track.cover ? library.coverFileUrl(track.cover) : ""
+        mpris.position = position * 1000
+    }
+    onNowPlayingChanged: updateMprisMetadata()
+    onDurationChanged: updateMprisMetadata()
+
+    MprisPlayer {
+        id: mpris
+        objectName: "mpris"
+        serviceName: "harbour-shellbeat"
+        identity: "Shellbeat"
+        desktopEntry: "harbour-shellbeat"
+        canControl: true
+        canPlay: app.hasTrack
+        canPause: app.hasTrack
+        canGoNext: app.hasNext
+        canGoPrevious: app.hasPrevious
+        canSeek: app.hasTrack && app.seekable
+        playbackStatus: !app.hasTrack ? Mpris.Stopped : (app.playing ? Mpris.Playing : Mpris.Paused)
+        onPlayRequested: if (!app.playing) app.togglePlayback()
+        onPauseRequested: if (app.playing) app.togglePlayback()
+        onPlayPauseRequested: app.togglePlayback()
+        onStopRequested: if (app.playing) app.togglePlayback()
+        onNextRequested: app.next()
+        onPreviousRequested: app.previous()
+        onSeekRequested: if (app.hasTrack) app.seek(Math.min(Math.max(0, app.position + offset / 1000), app.duration))
+        onSetPositionRequested: {
+            if (app.hasTrack && trackId === mpris.metaData.trackId) app.seek(Math.min(Math.max(0, position / 1000), app.duration))
+        }
+    }
+    // The cover file for MPRIS only exists once the cover provider has loaded the image, so load it invisibly.
+    Item {
+        visible: false
+        Image {
+            source: app.hasTrack ? (app.nowPlaying.cover || "") : ""
+            sourceSize: Qt.size(64, 64)
+            asynchronous: true
+            onStatusChanged: if (status === Image.Ready) app.updateMprisMetadata()
+        }
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: app.playing
+        onTriggered: mpris.position = app.position * 1000
+    }
 
     MediaPlayer {
         id: player

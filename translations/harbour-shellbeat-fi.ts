@@ -68,6 +68,24 @@
     </message>
 </context>
 <context>
+    <name>CoverPage</name>
+    <message>
+        <location filename="../qml/CoverPage.qml" line="+84"/>
+        <source>Scanning sources…</source>
+        <translation>Skannataan lähteitä…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 tracks · %2 sources</source>
+        <translation>%1 kappaletta · %2 lähdettä</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No music yet</source>
+        <translation>Ei vielä musiikkia</translation>
+    </message>
+</context>
+<context>
     <name>Library</name>
     <message>
         <location filename="../src/library.cpp" line="+26"/>

@@ -197,6 +197,8 @@ public:
     Q_INVOKABLE void requestLyrics(const QString &source, const QString &path);
     // {title, artist, album, artistLabel, albumLabel, number, duration, format, source, cover}
     Q_INVOKABLE QVariantMap trackInfo(int row) const;
+    // Cached cover file for a cover URL as a file:// URL (empty if the cover has not been loaded yet); for MPRIS.
+    Q_INVOKABLE QString coverFileUrl(const QString &coverUrl) const;
     Q_INVOKABLE QString coverFor(const QString &artist, const QString &album) const;
 
     // Sources page

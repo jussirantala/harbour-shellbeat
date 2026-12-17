@@ -2,6 +2,14 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.4.1 - 2026-12-17
+
+### Added
+- Lock screen, headset and Bluetooth media controls through MPRIS (`Amber.Mpris`), with title, artist,
+  album, cover, duration, position, play/pause, next/previous and seek.
+- Better app cover: dimmed album art, title, artist, progress bar and previous / play-pause / next
+  actions; with an empty queue it shows the logo, library statistics and a shuffle-all action.
+
 ## 0.4.0 - 2026-12-17
 
 ### Added

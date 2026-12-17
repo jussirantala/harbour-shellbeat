@@ -42,7 +42,7 @@ It is built for the Jolla Store but is not in the store yet.
 
 ## Not yet
 
-Lock screen and media key controls (MPRIS) are coming in a later version. Only aarch64 is built.
+Lock screen, headset and Bluetooth media controls (MPRIS) are available from version 0.4.1. Only aarch64 is built.
 
 ## Pages
 

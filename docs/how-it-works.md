@@ -100,7 +100,8 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
 The interface is built with Silica QML pages: artist, album and track browsing,
 search, cover art, Now playing (cover or lyrics), queue, playlists and settings.
 See the [UI mockups](mockups/) for the design concept. Lock screen and media key
-controls through MPRIS are planned but not implemented yet.
+controls use MPRIS (`Amber.Mpris`): the app publishes title, artist, album, duration, position and a cached cover
+file, and handles play, pause, next, previous, stop and seek requests.
 
 ## Next
 

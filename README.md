@@ -65,7 +65,11 @@ Sailjail sandbox) but is not in the store yet.
 - Now playing shows the cover or the lyrics. Switch with the **Show lyrics** / **Show cover** button or by
   tapping the artwork; the choice is saved (and also set in Settings, **Now playing shows**). Tracks
   without lyrics fall back to the cover.
-- App cover on the Sailfish home screen with play/pause and next actions.
+- Lock screen, headset and Bluetooth media controls through MPRIS (`Amber.Mpris`): title, artist, album,
+  cover, progress, play/pause, next/previous and seeking.
+- App cover on the Sailfish home screen: dimmed album art, title, artist, progress bar and previous /
+  play-pause / next actions; with an empty queue it shows the logo, library statistics and a
+  shuffle-all action.
 - English and Finnish user interface.
 
 ## Online features
@@ -134,8 +138,6 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
 
 ## Known limitations
 
-- Lock screen and notification-area media controls (MPRIS) are **not implemented yet** and are the
-  next planned feature; the app cover in the running-apps view will also get artwork and progress.
 - The Finnish translation is unfinished; untranslated strings appear in English.
 - Only aarch64 is built; armv7hl and i486 are not.
 - Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
