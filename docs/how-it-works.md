@@ -110,7 +110,7 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
 - Playlists live in the library SQLite cache database; they can be exported to
   `~/Documents/Shellbeat/*.m3u8`.
 - Lyrics are read from embedded tags, then `.lrc`/`.txt` beside the file, and
-  only if you enable it from LRCLIB. The Lyrics page labels the source. Now playing centres short plain lyrics
+  only if you enable it from LRCLIB. Now playing labels the source, centres short plain lyrics
   or follows the current synced line in the middle of the artwork area. Online cover, lyrics and tab features are
   off by default; no music files or credentials are ever sent.
 

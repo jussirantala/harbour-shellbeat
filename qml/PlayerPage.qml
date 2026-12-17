@@ -11,7 +11,14 @@ Page {
     readonly property real coverSize: isPortrait
         ? Math.min(width - 2 * Theme.horizontalPageMargin, Math.max(height * 0.30, portraitArtworkHeight))
         : Math.min(Math.max(Theme.itemSizeHuge, height - 2 * Theme.paddingLarge), width * 0.4)
+    // "Show lyrics" on a track without lyrics shows the empty state in place of the cover until the track changes.
+    property bool emptyLyricsShown: false
     readonly property real artworkInset: isPortrait ? Math.max(0, portraitArtworkHeight - coverSize) / 2 : 0
+
+    Connections {
+        target: window
+        onNowPlayingChanged: page.emptyLyricsShown = false
+    }
 
     SilicaFlickable {
         anchors.fill: parent
@@ -27,10 +34,6 @@ Page {
                     baseQuery: ((info.artist || "") + " " + (info.title || "")).trim(),
                     instrumentChoice: true
                 })
-            }
-            MenuItem {
-                text: qsTr("Lyrics")
-                onClicked: pageStack.push(Qt.resolvedUrl("LyricsPage.qml"))
             }
             MenuItem {
                 text: qsTr("Go to album")
@@ -75,10 +78,24 @@ Page {
                     id: lyrics
                     anchors.fill: parent
                     requested: page.status === PageStatus.Active
-                    visible: library.nowPlayingLyrics && !!result.found
+                    visible: (library.nowPlayingLyrics && !!result.found) || page.emptyLyricsShown
                     centerLyrics: true
                     tapEnabled: true
-                    onTapped: library.nowPlayingLyrics = false
+                    onTapped: {
+                        library.nowPlayingLyrics = false
+                        page.emptyLyricsShown = false
+                    }
+                    BusyIndicator {
+                        anchors.centerIn: parent
+                        size: BusyIndicatorSize.Large
+                        running: lyrics.visible && lyrics.loading
+                    }
+                    ViewPlaceholder {
+                        enabled: lyrics.visible && !lyrics.loading && !lyrics.result.found
+                        text: qsTr("No lyrics found")
+                        hintText: library.onlineLyrics ? qsTr("Nothing embedded, no .lrc or .txt next to the file, and nothing online")
+                                                       : qsTr("Looked in the file tags and next to the file. Online lookup is off in Settings.")
+                    }
                 }
             }
             Column {
@@ -99,11 +116,12 @@ Page {
                     text: lyrics.sourceText
                 }
                 Button {
-                    visible: !!lyrics.result.found
-                    height: visible ? implicitHeight : 0
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: library.nowPlayingLyrics ? qsTr("Show cover") : qsTr("Show lyrics")
-                    onClicked: library.nowPlayingLyrics = !library.nowPlayingLyrics
+                    text: lyrics.visible ? qsTr("Show cover") : qsTr("Show lyrics")
+                    onClicked: {
+                        if (lyrics.result.found) library.nowPlayingLyrics = !library.nowPlayingLyrics
+                        else page.emptyLyricsShown = !page.emptyLyricsShown
+                    }
                 }
                 Label {
                     x: Theme.horizontalPageMargin

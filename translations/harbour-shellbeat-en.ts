@@ -436,29 +436,6 @@
     </message>
 </context>
 <context>
-    <name>LyricsPage</name>
-    <message>
-        <location filename="../qml/LyricsPage.qml" line="+16"/>
-        <source>Lyrics</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>No lyrics found</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Nothing embedded, no .lrc or .txt next to the file, and nothing online</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>LyricsView</name>
     <message>
         <location filename="../qml/LyricsView.qml" line="+18"/>
@@ -698,11 +675,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Lyrics</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location line="+4"/>
         <source>Go to album</source>
         <translation type="unfinished"></translation>
@@ -745,6 +717,21 @@
     <message>
         <location line="+0"/>
         <source>Repeat one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../qml/PlayerPage.qml" line="+0"/>
+        <source>No lyrics found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Nothing embedded, no .lrc or .txt next to the file, and nothing online</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

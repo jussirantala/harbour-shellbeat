@@ -86,7 +86,7 @@ Sailjail sandbox) but is not in the store yet.
   cover is not asked again for a week, and one whose lookup failed (no network) for an hour. Rescan to retry
   missing folder and embedded covers.
 - Lyrics: embedded tags, `.lrc` or `.txt` next to the file, then optionally LRCLIB. Synced lyrics
-  highlight and follow the current line; plain lyrics scroll. The Lyrics page and the lyrics view in Now playing show where the lyrics came from.
+  highlight and follow the current line; plain lyrics scroll. The lyrics view in Now playing shows where the lyrics came from.
 - Now playing shows the cover or the lyrics. Switch with the **Show lyrics** / **Show cover** button or by
   tapping the artwork; the choice is saved (and also set in Settings, **Now playing shows**). Tracks
   without lyrics fall back to the cover. Short plain lyrics and the current synced line are centred in the artwork area.

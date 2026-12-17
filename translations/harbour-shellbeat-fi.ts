@@ -413,29 +413,6 @@
     </message>
 </context>
 <context>
-    <name>LyricsPage</name>
-    <message>
-        <location filename="../qml/LyricsPage.qml" line="+16" />
-        <source>Lyrics</source>
-        <translation>Sanat</translation>
-    </message>
-    <message>
-        <location line="+20" />
-        <source>No lyrics found</source>
-        <translation>Sanoja ei löytynyt</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Nothing embedded, no .lrc or .txt next to the file, and nothing online</source>
-        <translation>Ei tiedostoon upotettuja sanoja, ei .lrc- tai .txt-tiedostoa vieressä eikä mitään verkosta</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
-        <translation>Etsittiin tiedoston tageista ja sen vierestä. Haku verkosta on pois päältä asetuksissa.</translation>
-    </message>
-</context>
-<context>
     <name>LyricsView</name>
     <message>
         <location filename="../qml/LyricsView.qml" line="+18" />
@@ -675,11 +652,6 @@
         <translation>Etsi tabit</translation>
     </message>
     <message>
-        <location line="+8" />
-        <source>Lyrics</source>
-        <translation>Sanat</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Go to album</source>
         <translation>Siirry albumiin</translation>
@@ -723,6 +695,21 @@
         <location line="+0" />
         <source>Show lyrics</source>
         <translation>Näytä sanat</translation>
+    </message>
+    <message>
+        <location filename="../qml/PlayerPage.qml" line="+0" />
+        <source>No lyrics found</source>
+        <translation>Sanoja ei löytynyt</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Nothing embedded, no .lrc or .txt next to the file, and nothing online</source>
+        <translation>Ei tiedostoon upotettuja sanoja, ei .lrc- tai .txt-tiedostoa vieressä eikä mitään verkosta</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
+        <translation>Etsittiin tiedoston tageista ja sen vierestä. Haku verkosta on pois päältä asetuksissa.</translation>
     </message>
 </context>
 <context>
