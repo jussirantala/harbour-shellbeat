@@ -2,12 +2,16 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QScopedPointer>
 #include <QGuiApplication>
+#include <QSemaphore>
+#include <QThread>
 #include <QTimer>
 #include <QUrl>
 #include <cstdio>
+#include <functional>
 
 #define CHECK(condition) do { if (!(condition)) { \
     std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #condition); return 1; \
@@ -258,7 +262,9 @@ int lyricsViewCentresPlainAndSyncedLyrics()
     view->setWidth(400);
     view->setHeight(440);
     CHECK(view->setProperty("centerLyrics", true));
-    emit library.lyricsReady(QString(), QStringLiteral("lyrics.mp3"), {{"found", true}, {"synced", false}, {"plain", "Plain lyric"}});
+    emit library.lyricsReady(QString(), QStringLiteral("lyrics.mp3"), {{"found", true}, {"synced", false}, {"plain", "Plain lyric"},
+                                                                        {"origin", "embedded"}});
+    CHECK(view->property("sourceText").toString() == QStringLiteral("Source: File tags"));
     auto centred = [&](const QString &text) {
         auto *line = findLyric(view, text);
         return line && qAbs(line->mapToItem(view, QPointF(0, line->height() / 2)).y() - view->height() / 2) <= 1;
@@ -267,12 +273,66 @@ int lyricsViewCentresPlainAndSyncedLyrics()
 
     QVariantList lines{QVariantMap{{"t", 0}, {"text", "First lyric"}},
                        QVariantMap{{"t", 1000}, {"text", "Last lyric"}}};
-    emit library.lyricsReady(QString(), QStringLiteral("lyrics.mp3"), {{"found", true}, {"synced", true}, {"lines", lines}});
+    emit library.lyricsReady(QString(), QStringLiteral("lyrics.mp3"), {{"found", true}, {"synced", true}, {"lines", lines},
+                                                                        {"origin", "sidecar"}, {"sidecarExtension", ".lrc"}});
+    CHECK(view->property("sourceText").toString() == QStringLiteral("Source: .lrc file next to the track"));
     CHECK(centred(QStringLiteral("First lyric")));
     CHECK(QMetaObject::invokeMethod(window.data(), "seek", Q_ARG(QVariant, 1000)));
     CHECK(view->property("activeLine").toInt() == 1);
     CHECK(centred(QStringLiteral("Last lyric")));
     std::puts("Artwork lyrics centre the plain text and the first and last timed lines");
+    return 0;
+}
+
+// Hands out a 2x2 picture once released, so the test can look at AlbumCover while the image is still loading.
+class HeldImageProvider : public QQuickImageProvider
+{
+public:
+    HeldImageProvider() : QQuickImageProvider(QQuickImageProvider::Image, QQmlImageProviderBase::ForceAsynchronousImageLoading) {}
+    QSemaphore release;
+    QImage requestImage(const QString &id, QSize *size, const QSize &) override
+    {
+        release.acquire();
+        if (id == QLatin1String("missing")) return QImage();
+        QImage image(2, 2, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        if (size) *size = image.size();
+        return image;
+    }
+};
+
+int albumCoverShowsNoteUntilArtIsReady()
+{
+    QQmlEngine engine;
+    auto *provider = new HeldImageProvider;
+    engine.addImageProvider(QStringLiteral("held"), provider);
+    // On a failed check, let the reader thread finish so that the engine can be destroyed.
+    struct ReleaseOnExit { HeldImageProvider *provider; ~ReleaseOnExit() { provider->release.release(10); } } releaseOnExit{provider};
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/AlbumCover.qml")));
+    QScopedPointer<QObject> cover(component.create());
+    if (!cover) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    auto *item = qobject_cast<QQuickItem *>(cover.data());
+    CHECK(item && !item->childItems().isEmpty());
+    QQuickItem *note = item->childItems().first();
+    auto waitFor = [](const std::function<bool()> &done) {
+        for (int i = 0; i < 200 && !done(); ++i) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+            QThread::msleep(10);
+        }
+        return done();
+    };
+    CHECK(note->isVisible()); // empty source
+    CHECK(item->setProperty("source", QStringLiteral("image://held/art")));
+    CHECK(waitFor([&] { return note->isVisible() && !item->property("hasArt").toBool(); })); // loading
+    provider->release.release();
+    CHECK(waitFor([&] { return item->property("hasArt").toBool(); }));
+    CHECK(!note->isVisible());
+    CHECK(item->setProperty("source", QStringLiteral("image://held/missing")));
+    CHECK(note->isVisible());
+    provider->release.release();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+    CHECK(waitFor([&] { return !item->property("hasArt").toBool() && note->isVisible(); })); // failed
+    std::puts("Album covers show the note while loading, after a failure and without a source");
     return 0;
 }
 
@@ -365,7 +425,7 @@ int main(int argc, char **argv)
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
-        || coverActionsFollowPlayback();
+        || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady();
 }
 
 #include "tst_queueqml.moc"

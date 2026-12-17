@@ -54,7 +54,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location line="+41"/>
+        <location line="+40"/>
         <source>%n track(s)</source>
         <translation>
             <numerusform>%n track</numerusform>
@@ -70,7 +70,7 @@
 <context>
     <name>CoverPage</name>
     <message>
-        <location filename="../qml/CoverPage.qml" line="+90"/>
+        <location filename="../qml/CoverPage.qml" line="+89"/>
         <source>Scanning sources…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -88,7 +88,7 @@
 <context>
     <name>Library</name>
     <message>
-        <location filename="../src/library.cpp" line="+28"/>
+        <location filename="../src/library.cpp" line="+26"/>
         <source>Server scan (ffprobe)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -108,7 +108,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+148"/>
+        <location line="+51"/>
         <source>The server&apos;s host key is not known yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -138,13 +138,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+104"/>
         <source>Music</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+156"/>
-        <location line="+9"/>
+        <location line="+35"/>
         <location line="+398"/>
         <source>Unknown artist</source>
         <translation type="unfinished"></translation>
@@ -428,27 +428,12 @@
 <context>
     <name>LyricsPage</name>
     <message>
-        <location filename="../qml/LyricsPage.qml" line="+11"/>
-        <source>File tags</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>%1 file next to the track</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+12"/>
+        <location filename="../qml/LyricsPage.qml" line="+16"/>
         <source>Lyrics</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+11"/>
-        <source>Source: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+10"/>
+        <location line="+20"/>
         <source>No lyrics found</source>
         <translation type="unfinished"></translation>
     </message>
@@ -460,6 +445,26 @@
     <message>
         <location line="+1"/>
         <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>LyricsView</name>
+    <message>
+        <location filename="../qml/LyricsView.qml" line="+18"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <source>Source: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>File tags</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 file next to the track</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -489,7 +494,7 @@
 <context>
     <name>MiniPlayer</name>
     <message>
-        <location filename="../qml/MiniPlayer.qml" line="+49"/>
+        <location filename="../qml/MiniPlayer.qml" line="+48"/>
         <source>Can&apos;t play this file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -673,7 +678,7 @@
 <context>
     <name>PlayerPage</name>
     <message>
-        <location filename="../qml/PlayerPage.qml" line="+20"/>
+        <location filename="../qml/PlayerPage.qml" line="+22"/>
         <source>Find guitar or bass tabs…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -703,7 +708,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+49"/>
         <source>Show cover</source>
         <translation type="unfinished"></translation>
     </message>
@@ -718,7 +723,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+124"/>
         <source>Shuffle</source>
         <translation type="unfinished"></translation>
     </message>
@@ -928,7 +933,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+11"/>
         <source>Host</source>
         <translation type="unfinished"></translation>
     </message>
@@ -938,7 +943,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>User name</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1054,7 +1059,7 @@
 <context>
     <name>SourcesPage</name>
     <message>
-        <location filename="../qml/SourcesPage.qml" line="+23"/>
+        <location filename="../qml/SourcesPage.qml" line="+25"/>
         <source>Scan all sources</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1084,7 +1089,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+43"/>
         <source>Waiting to scan…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1117,7 +1122,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+17"/>
         <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1140,7 +1145,7 @@
 <context>
     <name>TracksPage</name>
     <message>
-        <location filename="../qml/TracksPage.qml" line="+29"/>
+        <location filename="../qml/TracksPage.qml" line="+31"/>
         <source>Add to playlist…</source>
         <translation type="unfinished"></translation>
     </message>

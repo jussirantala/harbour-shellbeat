@@ -11,6 +11,16 @@ SilicaListView {
     property var result: ({ found: false })
     property bool loading: false
     readonly property int activeLine: result.synced ? lineAt(window.position) : -1
+    // "Source: ..." for the lyrics shown, empty when there are none
+    readonly property string sourceText: {
+        if (!result.found) return ""
+        switch (result.origin) {
+        case "embedded": return qsTr("Source: %1").arg(qsTr("File tags"))
+        case "sidecar": return qsTr("Source: %1").arg(qsTr("%1 file next to the track").arg(result.sidecarExtension))
+        case "online": return qsTr("Source: %1").arg("LRCLIB")
+        default: return ""
+        }
+    }
     property Component heading
 
     function lineAt(ms) {

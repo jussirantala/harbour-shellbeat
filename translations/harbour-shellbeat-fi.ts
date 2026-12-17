@@ -47,7 +47,7 @@
         <translation>Toista kaikki</translation>
     </message>
     <message numerus="yes">
-        <location line="+41" />
+        <location line="+40" />
         <source>%n track(s)</source>
         <translation><numerusform>%n kappale</numerusform><numerusform>%n kappaletta</numerusform></translation>
     </message>
@@ -60,7 +60,7 @@
 <context>
     <name>CoverPage</name>
     <message>
-        <location filename="../qml/CoverPage.qml" line="+90" />
+        <location filename="../qml/CoverPage.qml" line="+89" />
         <source>Scanning sources…</source>
         <translation>Skannataan lähteitä…</translation>
     </message>
@@ -78,7 +78,7 @@
 <context>
     <name>Library</name>
     <message>
-        <location filename="../src/library.cpp" line="+28" />
+        <location filename="../src/library.cpp" line="+26" />
         <source>Server scan (ffprobe)</source>
         <translation>Palvelinskannaus (ffprobe)</translation>
     </message>
@@ -98,7 +98,7 @@
         <translation>Ei muutoksia edellisen skannauksen jälkeen</translation>
     </message>
     <message>
-        <location line="+148" />
+        <location line="+51" />
         <source>The server&apos;s host key is not known yet.</source>
         <translation>Palvelimen isäntäavain ei ole vielä tiedossa.</translation>
     </message>
@@ -128,13 +128,13 @@
         <translation>ei käytettävissä, käytetään SFTP-varatapaa</translation>
     </message>
     <message>
-        <location line="+102" />
+        <location line="+104" />
         <source>Music</source>
         <translation>Musiikki</translation>
     </message>
     <message>
         <location line="+156" />
-        <location line="+9" />
+        <location line="+35" />
         <location line="+398" />
         <source>Unknown artist</source>
         <translation>Tuntematon artisti</translation>
@@ -406,27 +406,12 @@
 <context>
     <name>LyricsPage</name>
     <message>
-        <location filename="../qml/LyricsPage.qml" line="+11" />
-        <source>File tags</source>
-        <translation>Tiedoston tagit</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>%1 file next to the track</source>
-        <translation>%1-tiedosto kappaleen vieressä</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location filename="../qml/LyricsPage.qml" line="+16" />
         <source>Lyrics</source>
         <translation>Sanat</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Source: %1</source>
-        <translation>Lähde: %1</translation>
-    </message>
-    <message>
-        <location line="+10" />
+        <location line="+20" />
         <source>No lyrics found</source>
         <translation>Sanoja ei löytynyt</translation>
     </message>
@@ -439,6 +424,26 @@
         <location line="+1" />
         <source>Looked in the file tags and next to the file. Online lookup is off in Settings.</source>
         <translation>Etsittiin tiedoston tageista ja sen vierestä. Haku verkosta on pois päältä asetuksissa.</translation>
+    </message>
+</context>
+<context>
+    <name>LyricsView</name>
+    <message>
+        <location filename="../qml/LyricsView.qml" line="+18" />
+        <location line="+1" />
+        <location line="+1" />
+        <source>Source: %1</source>
+        <translation>Lähde: %1</translation>
+    </message>
+    <message>
+        <location line="-2" />
+        <source>File tags</source>
+        <translation>Tiedoston tagit</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 file next to the track</source>
+        <translation>%1-tiedosto kappaleen vieressä</translation>
     </message>
 </context>
 <context>
@@ -467,7 +472,7 @@
 <context>
     <name>MiniPlayer</name>
     <message>
-        <location filename="../qml/MiniPlayer.qml" line="+49" />
+        <location filename="../qml/MiniPlayer.qml" line="+48" />
         <source>Can&apos;t play this file</source>
         <translation>Tiedostoa ei voi toistaa</translation>
     </message>
@@ -651,7 +656,7 @@
 <context>
     <name>PlayerPage</name>
     <message>
-        <location filename="../qml/PlayerPage.qml" line="+20" />
+        <location filename="../qml/PlayerPage.qml" line="+22" />
         <source>Find guitar or bass tabs…</source>
         <translation>Etsi kitara- tai bassotabit…</translation>
     </message>
@@ -681,12 +686,12 @@
         <translation>Nyt soi</translation>
     </message>
     <message>
-        <location line="+52" />
+        <location line="+61" />
         <source>Can&apos;t play this file</source>
         <translation>Tiedostoa ei voi toistaa</translation>
     </message>
     <message>
-        <location line="+102" />
+        <location line="+124" />
         <source>Shuffle</source>
         <translation>Sekoita</translation>
     </message>
@@ -701,7 +706,7 @@
         <translation>Toista yksi uudelleen</translation>
     </message>
     <message>
-        <location line="-115" />
+        <location line="-137" />
         <source>Show cover</source>
         <translation>Näytä kansikuva</translation>
     </message>
@@ -900,7 +905,7 @@
         <translation>Nimi</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+11" />
         <source>Host</source>
         <translation>Palvelin</translation>
     </message>
@@ -910,7 +915,7 @@
         <translation>Portti</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+11" />
         <source>User name</source>
         <translation>Käyttäjätunnus</translation>
     </message>
@@ -1026,7 +1031,7 @@
 <context>
     <name>SourcesPage</name>
     <message>
-        <location filename="../qml/SourcesPage.qml" line="+23" />
+        <location filename="../qml/SourcesPage.qml" line="+25" />
         <source>Scan all sources</source>
         <translation>Skannaa kaikki lähteet</translation>
     </message>
@@ -1056,7 +1061,7 @@
         <translation>Ei vielä palvelimia. Lisää vetämällä alas.</translation>
     </message>
     <message>
-        <location line="+36" />
+        <location line="+43" />
         <source>Waiting to scan…</source>
         <translation>Odottaa skannausta…</translation>
     </message>
@@ -1086,7 +1091,7 @@
         <translation>Ei vielä paikallisia kansioita.</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+17" />
         <source>Remove</source>
         <translation>Poista</translation>
     </message>
@@ -1109,7 +1114,7 @@
 <context>
     <name>TracksPage</name>
     <message>
-        <location filename="../qml/TracksPage.qml" line="+29" />
+        <location filename="../qml/TracksPage.qml" line="+31" />
         <source>Add to playlist…</source>
         <translation>Lisää soittolistaan…</translation>
     </message>

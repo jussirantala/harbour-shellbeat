@@ -88,6 +88,16 @@ Page {
                 width: page.isPortrait ? parent.width : parent.width - x
                 spacing: Theme.paddingSmall
 
+                Label {
+                    visible: lyrics.visible && !!lyrics.sourceText
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.secondaryColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    wrapMode: Text.Wrap
+                    text: lyrics.sourceText
+                }
                 Button {
                     visible: !!lyrics.result.found
                     height: visible ? implicitHeight : 0

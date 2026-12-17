@@ -4,14 +4,15 @@ import Sailfish.Silica 1.0
 Item {
     id: cover
     property string source
-    // The cover provider answers with a 1x1 transparent image when an album has no artwork.
+    // The cover provider answers with a 1x1 transparent image when an album has no artwork. The note shows until
+    // real artwork is ready: while loading, after an error and for an empty source.
     readonly property bool hasArt: art.status === Image.Ready && art.implicitWidth > 1
     width: Theme.itemSizeLarge
     height: width
 
     Rectangle {
         anchors.fill: parent
-        visible: !cover.hasArt && art.status !== Image.Loading
+        visible: !cover.hasArt
         color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityFaint)
         Label {
             anchors.centerIn: parent

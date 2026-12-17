@@ -60,11 +60,13 @@ Sailjail sandbox) but is not in the store yet.
 
 ### Covers and lyrics
 
-- Album headers and thumbnails share the same cover. When artwork is missing, a dimmed music note is shown.
+- Album headers and thumbnails share the same cover. While artwork loads, or when it is missing, a dimmed music note is shown.
 - Covers: folder artwork (`cover.jpg`, `folder.jpg`, `front.jpg`), then embedded pictures, then optionally
-  MusicBrainz / Cover Art Archive. Rescan to retry missing covers.
+  MusicBrainz / Cover Art Archive. An online lookup gives up after about 15 seconds; an album without an online
+  cover is not asked again for a week, and one whose lookup failed (no network) for an hour. Rescan to retry
+  missing folder and embedded covers.
 - Lyrics: embedded tags, `.lrc` or `.txt` next to the file, then optionally LRCLIB. Synced lyrics
-  highlight and follow the current line; plain lyrics scroll. The Lyrics page identifies where the lyrics came from.
+  highlight and follow the current line; plain lyrics scroll. The Lyrics page and the lyrics view in Now playing show where the lyrics came from.
 - Now playing shows the cover or the lyrics. Switch with the **Show lyrics** / **Show cover** button or by
   tapping the artwork; the choice is saved (and also set in Settings, **Now playing shows**). Tracks
   without lyrics fall back to the cover. Short plain lyrics and the current synced line are centred in the artwork area.
