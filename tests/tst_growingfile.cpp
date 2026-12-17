@@ -121,6 +121,26 @@ void testSeekBeyondDownloaded()
     CHECK(file.read(0, all.data(), 1000, never) == 1000 && all == data);
 }
 
+// A reader that waits beyond the downloaded part counts as the read position, so "ahead" is 0 and the player shows Buffering.
+void testWaitingReaderSetsReadPosition()
+{
+    QTemporaryDir dir;
+    GrowingFile file;
+    CHECK(file.create(dir.path() + "/w.part"));
+    const QByteArray data = pattern(2000);
+    file.setReady(data.size());
+    file.write(0, data.constData(), 1000); // [0, N)
+    char buffer[100];
+    CHECK(file.read(0, buffer, 100, never) == 100);
+    CHECK(file.snapshot().ahead == 900); // reading from the downloaded part
+    std::thread reader([&] { char b[10]; file.read(1500, b, 10, never); });
+    sleepMs(250);
+    const GrowingFile::Snapshot waiting = file.snapshot();
+    CHECK(waiting.waitingMs > 0 && waiting.readPosition == 1500 && waiting.ahead == 0);
+    file.cancel();
+    reader.join();
+}
+
 void testCancelAndInterrupt()
 {
     QTemporaryDir dir;
@@ -229,6 +249,7 @@ int main(int argc, char **argv)
     testRangeSet();
     testReadWaitsForProducer();
     testSeekBeyondDownloaded();
+    testWaitingReaderSetsReadPosition();
     testCancelAndInterrupt();
     testFailureKeepsReceivedData();
     testUnknownSizeFinish();

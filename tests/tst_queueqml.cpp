@@ -49,6 +49,8 @@ public:
             return target;
         return repeat ? 0 : -1;
     }
+    int streamStops = 0;
+    Q_INVOKABLE void stopStreaming() { ++streamStops; }
     QVariantMap stream; // what the read-ahead cache reports
     Q_INVOKABLE QVariantMap streamState() const { return stream; }
     Q_INVOKABLE QVariantList artists(const QString &) const { return {}; }
@@ -518,6 +520,16 @@ int bufferingKeepsPlayingState()
     CHECK(window->property("bufferingText").toString().contains(QStringLiteral("40")));
     CHECK(QMetaObject::invokeMethod(window.data(), "stopPlayback"));
     CHECK(!window->property("buffering").toBool());
+    CHECK(library.streamStops == 1); // Stop cancels the download
+    // A local track never shows Buffering, whatever the (stale) stream state says.
+    library.stream = QVariantMap{{QStringLiteral("active"), true}, {QStringLiteral("underrun"), true}, {QStringLiteral("ahead"), 0}, {QStringLiteral("reserve"), 1000}};
+    CHECK(window->setProperty("sourceLoaded", true));
+    CHECK(window->setProperty("buffering", true));
+    CHECK(QMetaObject::invokeMethod(window.data(), "pollBuffer"));
+    CHECK(!window->property("buffering").toBool());
+    // Starting a local track cancels the previous remote download.
+    CHECK(QMetaObject::invokeMethod(window.data(), "startCurrent", Q_ARG(QVariant, false), Q_ARG(QVariant, 0)));
+    CHECK(library.streamStops == 2);
     std::puts("Buffering keeps the Playing state and shows the progress text");
     return 0;
 }
