@@ -43,7 +43,8 @@ Screenshots show music stored on the phone and in the cache; server details are 
 - **Fast scanning:** with `ffprobe` on the server (also in `~/.local/bin`) the tags are read there;
   otherwise Shellbeat reads tags over SFTP.
 - **Streaming playback with seeking:** FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus. M4A files must be
-  complete files with a `moov` box.
+  complete files with a `moov` box. For local fragmented M4A with a complete segment index,
+  Shellbeat uses the full indexed duration rather than the media backend’s first-segment estimate.
 - **Queue** with drag-to-reorder, **shuffle** and **repeat** (off / all / one); it survives restarts.
 - **Playlists** that can be exported as M3U8.
 - **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive.

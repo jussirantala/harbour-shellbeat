@@ -250,6 +250,31 @@ void testTrackNumbers(const QDir &d)
     CHECK(t.number == 4);
 }
 
+void testIndexedMp4Duration(const QDir &d)
+{
+    const QByteArray moov = mp4Box("moov", mp4Box("mvhd", QByteArray(12, 0) + be32(1000) + be32(10000)));
+    const QByteArray fragment = mp4Box("moof", mp4Box("traf", {})) + mp4Box("mdat", "audio");
+    const auto segment = [&](quint32 start, quint32 duration) {
+        return mp4Box("styp", "msdh") + mp4Box("sidx", be32(0x01000000) + be32(1) + be32(1000)
+                      + be32(0) + be32(start) + QByteArray(8, 0) + be32(1) + be32(fragment.size())
+                      + be32(duration) + be32(0)) + fragment;
+    };
+    const QByteArray first = segment(0, 10007), second = segment(10007, 14981);
+    LocalTrack track = readLocalTrack(write(d, "indexed.m4a", moov + first + second));
+    CHECK(track.indexedDurationMs == 24988 && track.durationSeconds == 25);
+
+    track = readLocalTrack(write(d, "indexed-short.m4a", moov + segment(0, 230)));
+    CHECK(track.indexedDurationMs == 230 && track.durationSeconds == 0);
+
+    const QList<QByteArray> incomplete{first + second.left(second.size() - 1), first + segment(10008, 14981), first + fragment};
+    for (const QByteArray &segments : incomplete) {
+        track = readLocalTrack(write(d, "indexed-incomplete.m4a", moov + segments));
+        CHECK(track.indexedDurationMs == 0 && track.durationSeconds == 10);
+    }
+    track = readLocalTrack(write(d, "indexed-no-init.m4a", first + second));
+    CHECK(track.indexedDurationMs == 0 && track.durationSeconds == 0);
+}
+
 void testMp4(const QDir &d)
 {
     const QByteArray trkn = mp4Box("trkn", mp4Box("data", be32(0) + be32(0) + QByteArray("\0\0\0\5\0\x0c\0\0", 8)));
@@ -529,6 +554,7 @@ int main(int argc, char **argv)
     testGrouping(d);
     testTrackNumbers(d);
     testMp4(d);
+    testIndexedMp4Duration(d);
     testMalformedMedia(d);
     testOgg(d);
     testAlbumOrderAndExtensions(d);

@@ -437,6 +437,27 @@ int coverActionsFollowPlayback()
     return 0;
 }
 
+int indexedDurationKeepsMilliseconds()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    CHECK(window->setProperty("sourceLoaded", true));
+    QVariantMap info{{QStringLiteral("duration"), 25}, {QStringLiteral("indexedDurationMs"), 24988}};
+    CHECK(window->setProperty("nowPlaying", info));
+    CHECK(window->property("duration").toInt() == 24988);
+    info[QStringLiteral("indexedDurationMs")] = 230;
+    info[QStringLiteral("duration")] = 0;
+    CHECK(window->setProperty("nowPlaying", info));
+    CHECK(window->property("duration").toInt() == 230);
+    CHECK(window->setProperty("nowPlaying", QVariantMap{{QStringLiteral("duration"), 2}}));
+    CHECK(window->property("duration").toInt() == 2000);
+    return 0;
+}
+
 int sourceSwitchedOffSkipsItsQueueEntries()
 {
     QueueLibraryStub library;
@@ -592,7 +613,7 @@ int main(int argc, char **argv)
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
-        || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState()
+        || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs();
 }
 

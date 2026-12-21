@@ -50,6 +50,8 @@ Sailjail sandbox) but is not in the store yet.
 - **M4A must be a complete file** with a `moov` box. Standalone fragmented-MP4 media segments (for
   example HLS audio segments without initialization data) cannot play. Shellbeat shows
   “Can’t play this file” and skips forward without repeating or wrapping the queue.
+  For local fragmented M4A with a complete segment index, Shellbeat uses the full indexed duration
+  rather than the media backend’s first-segment estimate.
 - **Queue** that survives restarts. Drag the handle on a row to reorder, or use **Move up** / **Move down**
   in its context menu. **Remove** shows an undo countdown.
 - **Shuffle** (the current track keeps playing; turning it off restores the order) and **repeat**

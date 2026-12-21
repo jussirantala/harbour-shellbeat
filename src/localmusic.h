@@ -15,6 +15,7 @@ struct LocalTrack {
     int number = 0; // track number within the album; 0 when unknown
     int year = 0; // 0 when unknown
     int durationSeconds = 0; // 0 when unknown
+    int indexedDurationMs = 0; // complete local fragmented-MP4 segment timeline, when verified
     int bitrate = 0; // bits per second
     int sampleRate = 0; // Hz
     bool lossless = false;

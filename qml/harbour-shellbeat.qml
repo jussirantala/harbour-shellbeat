@@ -33,7 +33,9 @@ ApplicationWindow {
     readonly property string bufferingText: qsTr("Buffering… %1 %").arg(Math.round(bufferProgress * 100))
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState || buffering
     readonly property int position: sourceLoaded ? streamOffset + player.position : restoredPosition
-    readonly property int duration: (sourceLoaded && transcodeKbps === 0 && player.duration > 0) ? player.duration : (nowPlaying.duration || 0) * 1000
+    // Qt can report only the first segment's duration for indexed local M4A.
+    readonly property int duration: nowPlaying.indexedDurationMs ||
+                                    ((sourceLoaded && transcodeKbps === 0 && player.duration > 0) ? player.duration : (nowPlaying.duration || 0) * 1000)
     readonly property bool seekable: !sourceLoaded || transcodeKbps > 0 || player.seekable
     readonly property bool hasNext: queueCount > 0 && (repeatMode !== 0 || queueIndex + 1 < queueCount)
     readonly property bool hasPrevious: queueCount > 0

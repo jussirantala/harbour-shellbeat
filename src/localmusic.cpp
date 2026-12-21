@@ -331,6 +331,63 @@ void readMp4Boxes(QIODevice &file, Mp4BoxReader &reader, qint64 pos, qint64 end,
     }
 }
 
+// Use a complete chain of direct segment indexes, not a single fragment's
+// duration. Limit this extra traversal to local files (no SFTP seeks).
+int indexedMp4DurationMs(QIODevice &file)
+{
+    Mp4BoxReader reader(file);
+    const qint64 end = file.size();
+    quint32 trackId = 0, timescale = 0;
+    quint64 ticks = 0;
+    bool initialized = false;
+    qint64 pos = 0;
+    while (pos < end) {
+        Mp4Box box;
+        if (!reader.next(pos, end, box)) return 0;
+        pos += box.size;
+        if (!initialized && box.type == "moov" && box.size > box.headerSize) {
+            initialized = true;
+            continue;
+        }
+        if (box.type == "styp") {
+            if (!reader.next(pos, end, box)) return 0;
+            pos += box.size;
+            if (box.type != "sidx") return 0;
+        }
+        if (box.type != "sidx") {
+            if (timescale || box.type == "moof" || box.type == "mdat") return 0;
+            continue;
+        }
+        if (!initialized) return 0;
+        const qint64 length = box.size - box.headerSize;
+        if (length != 36 && length != 44) return 0;
+        const QByteArray index = file.read(length);
+        if (index.size() != length) return 0;
+        const char *data = index.constData();
+        const bool wide = be32(data) == 0x01000000 && length == 44;
+        if (!wide && (be32(data) != 0 || length != 36)) return 0;
+        const quint32 id = be32(data + 4), scale = be32(data + 8);
+        const quint64 start = wide ? qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(data + 12)) : be32(data + 12);
+        const quint64 offset = wide ? qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(data + 20)) : be32(data + 16);
+        const char *reference = data + (wide ? 28 : 20);
+        if (!id || !scale || (timescale && (id != trackId || scale != timescale)) || start != ticks || offset || be32(reference) != 1)
+            return 0;
+        const quint32 size = be32(reference + 4), duration = be32(reference + 8);
+        if (!duration || (size & 0x80000000u) || size > quint64(end - pos)) return 0;
+        const qint64 segmentEnd = pos + size;
+        Mp4Box fragment, media;
+        if (!reader.next(pos, segmentEnd, fragment) || fragment.type != "moof" || fragment.size == fragment.headerSize ||
+            !reader.next(pos + fragment.size, segmentEnd, media) || media.type != "mdat" || media.size == media.headerSize ||
+            media.start + media.size != segmentEnd) return 0;
+        pos = segmentEnd;
+        trackId = id;
+        timescale = scale;
+        ticks += duration;
+    }
+    if (!timescale || ticks / timescale >= 1000000) return 0;
+    return qMax(1, int((ticks * 1000 + timescale / 2) / timescale));
+}
+
 void readMp4(QIODevice &file, LocalTrack &track)
 {
     Mp4BoxReader reader(file);
@@ -392,7 +449,17 @@ LocalTrack readTrackFromDevice(QIODevice &device, const QString &path)
 LocalTrack readLocalTrack(const QString &path)
 {
     QFile file(path);
-    if (file.open(QIODevice::ReadOnly)) return readTrackFromDevice(file, path);
+    if (file.open(QIODevice::ReadOnly)) {
+        LocalTrack track = readTrackFromDevice(file, path);
+        if (isMp4AudioFile(QFileInfo(path).suffix().toLower())) {
+            track.indexedDurationMs = indexedMp4DurationMs(file);
+            if (track.indexedDurationMs > 0) {
+                track.durationSeconds = (track.indexedDurationMs + 500) / 1000;
+                track.bitrate = int(qMin<double>(INT_MAX, double(file.size()) * 8000 / track.indexedDurationMs));
+            }
+        }
+        return track;
+    }
     LocalTrack track;
     track.path = path;
     track.title = QFileInfo(path).completeBaseName();
