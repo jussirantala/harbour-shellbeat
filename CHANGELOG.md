@@ -12,6 +12,8 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - "Buffering… N %" in Now playing, the mini player and the app cover when the player runs out of data; playback
   resumes after about 10 seconds are buffered. Media controls keep reporting Playing.
 - Not yet: automatic SSH reconnect, prefetching the next track and cache settings (planned).
+- RPM release 6: show the full duration of local fragmented M4A tracks when a complete segment index is available.
+- RPM release 6: translate the playlist multi-selection action and selected-item count into Finnish.
 - RPM release 4: group albums by normalized title and album artist (falling back to track artist), so guest performers do not split an album when its tracks share an album artist tag. If either part of the identity is missing, grouping stays within the same source and folder.
 - RPM release 4: regression coverage for the existing **Add to playlist…** action. Long-press an album to add all its visible tracks, or an artist to add only tracks credited to that performer, in library order. Neither action changes playback or the queue.
 - RPM release 3: Stop, switching to a local track and emptying the queue now cancel the running download or transcode;
