@@ -6,7 +6,10 @@
 #include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QScopedPointer>
+#include <QDataStream>
+#include <QElapsedTimer>
 #include <QFile>
+#include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QSemaphore>
 #include <QThread>
@@ -14,6 +17,8 @@
 #include <QUrl>
 #include <cstdio>
 #include <functional>
+
+#include "queuestate.h"
 
 #define CHECK(condition) do { if (!(condition)) { \
     std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #condition); return 1; \
@@ -34,21 +39,17 @@ public:
         return offSources.contains(source) ? QVariantMap() : QVariantMap{{QStringLiteral("title"), path}};
     }
     Q_INVOKABLE QVariantMap playbackPlan(const QString &, const QString &) const { return {{QStringLiteral("mode"), QStringLiteral("original")}, {QStringLiteral("label"), QString()}}; }
-    Q_INVOKABLE QUrl urlFor(const QString &, const QString &path) { attempts.append(path); return {}; }
-    Q_INVOKABLE int advance(const QVariantList &items, int index, int step, int repeat, bool) const
+    QHash<QString, QUrl> mediaUrls;
+    Q_INVOKABLE QUrl urlFor(const QString &, const QString &path) { attempts.append(path); return mediaUrls.value(path); }
+    Q_INVOKABLE int advance(const QVariantList &items, int index, int step, int repeat, bool userInitiated) const
     {
-        // Like the real library: an item without a path (a ListModel object that did not convert) is unavailable.
-        if (!offSources.isEmpty()) {
-            for (int target = index + step; target >= 0 && target < items.size(); target += step) {
-                const QVariantMap item = items.at(target).toMap();
-                if (isAvailable(item.value(QStringLiteral("source")).toString(), QString())) return target;
-            }
-            return -1;
+        QVector<bool> available;
+        for (const QVariant &entry : items) {
+            const QVariantMap item = entry.toMap();
+            const QString path = item.value(QStringLiteral("path")).toString();
+            available.append(!path.isEmpty() && isAvailable(item.value(QStringLiteral("source")).toString(), path));
         }
-        const int target = index + step;
-        if (target >= 0 && target < items.size() && !items.at(target).toMap().value(QStringLiteral("path")).toString().isEmpty())
-            return target;
-        return repeat ? 0 : -1;
+        return advanceIndex(available, index, step, repeat, userInitiated);
     }
     int streamStops = 0;
     Q_INVOKABLE void stopStreaming() { ++streamStops; }
@@ -249,6 +250,89 @@ int stopAndSingleTrackNext()
         CHECK(!window->property("stopped").toBool());
     }
     std::puts("Stop rewinds; Next on a one-track queue restarts or stops");
+    return 0;
+}
+
+static bool waitFor(const std::function<bool()> &condition, int timeoutMs)
+{
+    QElapsedTimer elapsed;
+    elapsed.start();
+    while (!condition() && elapsed.elapsed() < timeoutMs) {
+        QEventLoop loop;
+        QTimer::singleShot(20, &loop, SLOT(quit()));
+        loop.exec();
+    }
+    return condition();
+}
+
+int naturalEndRepeatsOrStops()
+{
+    QTemporaryDir fixtures;
+    CHECK(fixtures.isValid());
+    QFile wave(fixtures.path() + QStringLiteral("/silence.wav"));
+    CHECK(wave.open(QIODevice::WriteOnly));
+    const QByteArray silence(2400 * 8 * 2, '\0'); // 2.4 s, mono, 8 kHz, signed 16-bit PCM
+    QDataStream out(&wave);
+    out.setByteOrder(QDataStream::LittleEndian);
+    out.writeRawData("RIFF", 4);
+    out << quint32(36 + silence.size());
+    out.writeRawData("WAVEfmt ", 8);
+    out << quint32(16) << quint16(1) << quint16(1) << quint32(8000) << quint32(16000) << quint16(2) << quint16(16);
+    out.writeRawData("data", 4);
+    out << quint32(silence.size());
+    out.writeRawData(silence.constData(), silence.size());
+    CHECK(out.status() == QDataStream::Ok);
+    wave.close();
+
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QObject *player = window->findChild<QObject *>(QStringLiteral("player"));
+    QObject *mpris = window->findChild<QObject *>(QStringLiteral("mpris"));
+    CHECK(player && mpris);
+    CHECK(player->setProperty("muted", true));
+    const QString first = QStringLiteral("first.wav");
+    const QString second = QStringLiteral("second.wav");
+    const QString secondFile = fixtures.path() + QStringLiteral("/second.wav");
+    CHECK(QFile::copy(wave.fileName(), secondFile));
+    library.mediaUrls.insert(first, QUrl::fromLocalFile(wave.fileName()));
+    library.mediaUrls.insert(second, QUrl::fromLocalFile(secondFile));
+    const QVariantList refs{QVariantMap{{QStringLiteral("path"), first}}, QVariantMap{{QStringLiteral("path"), second}}};
+    auto playingAt = [&](int low, int high) {
+        const int position = window->property("position").toInt();
+        return window->property("playing").toBool() && position >= low && position < high;
+    };
+
+    CHECK(QMetaObject::invokeMethod(mpris, "loopStatusRequested", Q_ARG(int, 1))); // Track
+    CHECK(QMetaObject::invokeMethod(window.data(), "playQueue", Q_ARG(QVariant, refs), Q_ARG(QVariant, 0)));
+    CHECK(waitFor([&] { return playingAt(1500, 2400); }, 5000));
+    CHECK(waitFor([&] { return playingAt(0, 1000); }, 5000));
+    CHECK(waitFor([&] { return playingAt(1500, 2400); }, 5000));
+    CHECK(library.attempts == (QStringList() << first << first));
+    CHECK(window->property("queueIndex").toInt() == 0);
+    CHECK(mpris->property("playbackStatus").toInt() == 1); // Playing
+
+    CHECK(QMetaObject::invokeMethod(mpris, "nextRequested")); // Manual Next ignores Track repeat.
+    CHECK(window->property("queueIndex").toInt() == 1);
+    CHECK(QMetaObject::invokeMethod(mpris, "loopStatusRequested", Q_ARG(int, 2))); // Playlist
+    CHECK(waitFor([&] { return window->property("queueIndex").toInt() == 0 && playingAt(0, 1000); }, 5000));
+    CHECK(library.attempts == (QStringList() << first << first << second << first));
+    CHECK(QMetaObject::invokeMethod(mpris, "pauseRequested"));
+    CHECK(mpris->property("playbackStatus").toInt() == 2); // Paused
+    CHECK(!waitFor([&] { return window->property("playing").toBool() || library.attempts.size() != 4; }, 2600));
+    CHECK(mpris->property("playbackStatus").toInt() == 2);
+
+    CHECK(QMetaObject::invokeMethod(mpris, "loopStatusRequested", Q_ARG(int, 0))); // None
+    CHECK(QMetaObject::invokeMethod(mpris, "nextRequested"));
+    CHECK(waitFor([&] { return playingAt(1500, 2400); }, 5000));
+    CHECK(waitFor([&] { return mpris->property("playbackStatus").toInt() == 0; }, 5000));
+    CHECK(window->property("queueIndex").toInt() == 1);
+    CHECK(window->property("position").toInt() == 0);
+    CHECK(library.attempts == (QStringList() << first << first << second << first << second));
+    std::puts("Natural end: Track repeat plays from the beginning, Playlist wraps, Pause stays paused, and None stops");
     return 0;
 }
 
@@ -611,7 +695,8 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QueueQmlTest test;
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
-        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
+        || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || naturalEndRepeatsOrStops()
+        || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs();

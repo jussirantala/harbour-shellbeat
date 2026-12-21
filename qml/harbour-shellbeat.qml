@@ -235,6 +235,7 @@ ApplicationWindow {
         streamOffset = 0
     }
     function startCurrent(autoPlay, seekMs) {
+        advanceAtEnd.stop()
         skipFailedTrack.stop()
         waitingForEncoder = false
         if (!hasTrack) return
@@ -333,7 +334,6 @@ ApplicationWindow {
         startCurrent(true, 0)
         saveSoon()
     }
-    // Next on a one-track queue with Repeat: the same track starts again from 0 (also a restarted Data saver stream).
     // The player waited for data: pause it until about ten seconds of audio are buffered, then play on.
     function pollBuffer() {
         if (!sourceLoaded || !hasTrack || !queueData.get(queueIndex).source) { buffering = false; return } // only remote tracks buffer
@@ -359,13 +359,16 @@ ApplicationWindow {
         onTriggered: app.pollBuffer()
     }
     onSourceLoadedChanged: if (!sourceLoaded) buffering = false
+    // Next on a one-track queue with Repeat restarts from 0 (including Data saver).
     function restartCurrent() {
+        advanceAtEnd.stop()
         if (!sourceLoaded) { startCurrent(true, 0); return }
         seek(0)
         player.play()
     }
     // Stop: playback ends and the track is rewound; Play starts the current track again from 0.
     function stopPlayback() {
+        advanceAtEnd.stop()
         if (!hasTrack) return
         buffering = false
         player.stop()
@@ -408,6 +411,7 @@ ApplicationWindow {
     }
     function togglePlayback() {
         if (!hasTrack) return
+        if (advanceAtEnd.running) { advanceAtEnd.stop(); return }
         if (!sourceLoaded) startCurrent(true, restoredPosition)
         else if (playing) { buffering = false; player.pause() }
         else player.play()
@@ -438,6 +442,12 @@ ApplicationWindow {
         prepareCurrent(saved.position)
     }
 
+    // Let Qt finish processing end-of-media before starting or stopping playback again.
+    Timer {
+        id: advanceAtEnd
+        interval: 0
+        onTriggered: if (app.sourceLoaded && player.status === MediaPlayer.EndOfMedia) app.trackEnded()
+    }
     // Change the source outside the backend error callback.
     Timer { id: skipFailedTrack; interval: 0; onTriggered: app.advanceAfterFailure() }
     Timer { id: playbackErrorNotice; interval: 3000 }
@@ -509,8 +519,8 @@ ApplicationWindow {
         canGoPrevious: app.hasPrevious
         canSeek: app.hasTrack && app.seekable
         playbackStatus: !app.hasTrack ? Mpris.Stopped : (app.playing ? Mpris.Playing : (app.stopped ? Mpris.Stopped : Mpris.Paused))
-        onPlayRequested: if (!app.playing) app.togglePlayback()
-        onPauseRequested: if (app.playing) app.togglePlayback()
+        onPlayRequested: if (!app.playing && !advanceAtEnd.running) app.togglePlayback()
+        onPauseRequested: if (app.playing || advanceAtEnd.running) app.togglePlayback()
         onPlayPauseRequested: app.togglePlayback()
         onStopRequested: app.stopPlayback()
         onNextRequested: app.next()
@@ -539,11 +549,12 @@ ApplicationWindow {
 
     MediaPlayer {
         id: player
+        objectName: "player"
         onError: if (app.sourceLoaded) app.failPlayback()
         onStatusChanged: {
             if (!app.sourceLoaded) return
             if (status === MediaPlayer.EndOfMedia) {
-                app.trackEnded()
+                advanceAtEnd.restart()
             } else if (app.pendingSeek > 0 && (status === MediaPlayer.Loaded || status === MediaPlayer.Buffered || status === MediaPlayer.Buffering)) {
                 var target = app.pendingSeek
                 app.pendingSeek = -1

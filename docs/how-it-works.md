@@ -120,7 +120,8 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
   position, shuffle and repeat, and is restored paused after a restart.
 - Shuffle keeps the playing track first and shuffles the rest; each item
   remembers its original position so turning shuffle off restores the order.
-  Repeat cycles off, all, one.
+  Repeat cycles off, all, one. Repeat one starts the current track again at its natural end; a manual
+  **Next** still moves on if there is another playable track.
 - Playlists live in the library SQLite cache database; they can be exported to
   `~/Documents/Shellbeat/*.m3u8`.
 - Lyrics are read from embedded tags, then `.lrc`/`.txt` beside the file, and

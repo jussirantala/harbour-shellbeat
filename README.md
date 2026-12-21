@@ -55,7 +55,7 @@ Sailjail sandbox) but is not in the store yet.
 - **Queue** that survives restarts. Drag the handle on a row to reorder, or use **Move up** / **Move down**
   in its context menu. **Remove** shows an undo countdown.
 - **Shuffle** (the current track keeps playing; turning it off restores the order) and **repeat**
-  off / all / one.
+  off / all / one. Repeat one restarts the track when it finishes; **Next** still moves to the next track if there is one.
 - **Data saver** (Settings → Playback preferences, streaming quality): your own server sends a smaller
   Ogg Opus stream (64, 96 or 128 kbps) made on the fly by `ffmpeg` with `libopus` over the same SSH
   connection. **`ffmpeg` with libopus is required on the server and the login user must be allowed to run
