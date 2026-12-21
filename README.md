@@ -79,7 +79,9 @@ Sailjail sandbox) but is not in the store yet.
 - **Playlists** stored on the device (local and SFTP tracks can be mixed), reorderable, exportable as
   M3U8 to `~/Documents/Shellbeat/` (SFTP entries use `sftp://host/path`, never a user name).
   Long-press an artist or album and choose **Add to playlist…** to add the group to an existing or new
-  playlist in library order, without changing playback or the queue.
+  playlist in library order, without changing playback or the queue. Pull down and choose **Select
+  multiple** in Artists, Albums, an artist’s album list or an album’s track list to add several rows
+  at once. The same track is included only once per selection.
 - **Tab search**: opens a Songsterr guitar/bass tab search in the browser (optional).
 
 ### Covers and lyrics

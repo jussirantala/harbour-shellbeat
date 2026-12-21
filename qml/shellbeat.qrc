@@ -11,6 +11,7 @@
         <file>NewPlaylistDialog.qml</file>
         <file>PlayingIndicator.qml</file>
         <file>PlaylistPage.qml</file>
+        <file>PlaylistSelection.qml</file>
         <file>WebSearchDialog.qml</file>
         <file>AlbumsPage.qml</file>
         <file>LocalFolderPage.qml</file>

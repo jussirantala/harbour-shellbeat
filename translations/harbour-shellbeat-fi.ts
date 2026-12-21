@@ -1208,4 +1208,15 @@
         <translation>Puskuroidaan… %1 %</translation>
     </message>
 </context>
+<context>
+    <name>PlaylistSelection</name>
+    <message>
+        <source>Select multiple</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

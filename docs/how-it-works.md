@@ -78,7 +78,10 @@ Older remote cache rows remain available offline and are refreshed on the next s
 
 From a row’s **Add to playlist…** menu, an album contributes all its visible tracks and an artist
 contributes only tracks credited to that performer, in album and track order. This respects disabled
-sources and the library’s duplicate filter. Adding the same track again creates another playlist entry.
+sources and the library’s duplicate filter. **Select multiple** in the list’s pull-down menu lets you
+choose several rows, then add to a playlist or cancel. Tracks are added in visible row order, with
+overlapping track references included once per operation. Changing the list or filter clears the
+selection. Adding the same track again in another operation creates another playlist entry.
 
 ## Playback
 

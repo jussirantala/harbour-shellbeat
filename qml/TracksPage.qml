@@ -22,29 +22,38 @@ Page {
     SilicaListView {
         id: list
         anchors.fill: parent
-        anchors.bottomMargin: miniPlayer.height
+        anchors.bottomMargin: miniPlayer.height + selection.height
         clip: true
         model: page.trackList
         PullDownMenu {
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Add to playlist…")
                 enabled: page.trackList.length > 0
                 onClicked: pageStack.push(Qt.resolvedUrl("AddToPlaylistPage.qml"), { items: page.trackList })
             }
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Add to queue")
                 enabled: page.trackList.length > 0
                 onClicked: window.addToQueue(page.trackList)
             }
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Shuffle album")
                 enabled: page.trackList.length > 0
                 onClicked: window.playShuffled(page.trackList)
             }
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Play album")
                 enabled: page.trackList.length > 0
                 onClicked: page.playFrom(0)
+            }
+            MenuItem {
+                visible: !selection.active && page.trackList.length > 0
+                text: selection.startText
+                onClicked: selection.active = true
             }
         }
         header: Column {
@@ -93,9 +102,19 @@ Page {
             readonly property bool current: window.isCurrent(modelData.source, modelData.path)
             width: list.width
             contentHeight: Theme.itemSizeMedium
-            onClicked: page.playFrom(index)
-            menu: Component {
+            onClicked: {
+                if (selection.active) selection.toggle(index)
+                else page.playFrom(index)
+            }
+            menu: selection.active ? null : mediaMenu
+            Component {
+                id: mediaMenu
                 MediaMenu { provider: function() { return [modelData] } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: selection.contains(index)
+                color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityLow)
             }
             Label {
                 id: numberLabel
@@ -137,6 +156,13 @@ Page {
             }
         }
         VerticalScrollDecorator {}
+    }
+    PlaylistSelection {
+        id: selection
+        anchors.bottom: miniPlayer.top
+        rows: page.trackList
+        itemsForRow: function(row) { return [row] }
+        onAddRequested: pageStack.push(Qt.resolvedUrl("AddToPlaylistPage.qml"), { items: items })
     }
     MiniPlayer { id: miniPlayer }
 }

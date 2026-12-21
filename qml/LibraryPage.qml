@@ -77,23 +77,30 @@ Page {
     SilicaListView {
         id: list
         anchors.fill: parent
-        anchors.bottomMargin: miniPlayer.height
+        anchors.bottomMargin: miniPlayer.height + selection.height
         clip: true
         model: page.rows
 
         PullDownMenu {
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Settings")
                 onClicked: pageStack.push(Qt.resolvedUrl("PlaybackPreferences.qml"))
             }
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Sources")
                 onClicked: pageStack.push(Qt.resolvedUrl("SourcesPage.qml"))
             }
             MenuItem {
-                visible: page.tab === 2
+                visible: !selection.active && page.tab === 2
                 text: qsTr("New playlist")
                 onClicked: page.newPlaylist()
+            }
+            MenuItem {
+                visible: !selection.active && page.tab !== 2 && page.rows.length > 0
+                text: selection.startText
+                onClicked: selection.active = true
             }
         }
 
@@ -176,7 +183,9 @@ Page {
             width: list.width
             contentHeight: Theme.itemSizeLarge
             onClicked: {
-                if (modelData.kind === 0)
+                if (selection.active)
+                    selection.toggle(index)
+                else if (modelData.kind === 0)
                     page.openArtist(modelData)
                 else if (modelData.kind === 1)
                     pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
@@ -185,10 +194,17 @@ Page {
                 else
                     pageStack.push(Qt.resolvedUrl("PlaylistPage.qml"), { playlistId: modelData.id })
             }
-            menu: Component {
+            menu: selection.active ? null : mediaMenu
+            Component {
+                id: mediaMenu
                 MediaMenu {
                     provider: function() { return page.itemsFor(modelData) }
                 }
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: selection.contains(index)
+                color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityLow)
             }
             AlbumCover {
                 id: thumb
@@ -230,6 +246,13 @@ Page {
             }
         }
         VerticalScrollDecorator {}
+    }
+    PlaylistSelection {
+        id: selection
+        anchors.bottom: miniPlayer.top
+        rows: page.rows
+        itemsForRow: page.itemsFor
+        onAddRequested: pageStack.push(Qt.resolvedUrl("AddToPlaylistPage.qml"), { items: items })
     }
     MiniPlayer { id: miniPlayer }
 }

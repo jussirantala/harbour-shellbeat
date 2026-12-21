@@ -1245,4 +1245,15 @@
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>PlaylistSelection</name>
+    <message>
+        <source>Select multiple</source>
+        <translation>Select multiple</translation>
+    </message>
+    <message>
+        <source>Selected: %1</source>
+        <translation>Selected: %1</translation>
+    </message>
+</context>
 </TS>

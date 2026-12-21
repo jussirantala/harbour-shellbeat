@@ -1,5 +1,6 @@
 #include <QAbstractItemModel>
 #include <QQmlComponent>
+#include <QJSValue>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
@@ -534,6 +535,56 @@ int bufferingKeepsPlayingState()
     return 0;
 }
 
+int playlistSelectionUsesVisibleOrderAndExactTrackRefs()
+{
+    QQmlEngine engine;
+    for (const QString &page : {QStringLiteral("LibraryPage"), QStringLiteral("AlbumsPage"), QStringLiteral("TracksPage")}) {
+        QQmlComponent listPage(&engine, QUrl(QStringLiteral("qrc:/qml/%1.qml").arg(page)));
+        if (listPage.isError()) std::fprintf(stderr, "%s\n", qPrintable(listPage.errorString()));
+        CHECK(listPage.isReady());
+    }
+    QQmlComponent component(&engine);
+    component.setData(R"qml(
+        import QtQuick 2.0
+        PlaylistSelection {
+            property var first: ({ source: "A", path: "/same" })
+            property var second: ({ source: "B", path: "/same" })
+            property var third: ({ source: "A", path: "/third" })
+            property var submitted: []
+            rows: [[first, second], [third, first], [second]]
+            itemsForRow: function(row) { return row }
+            onAddRequested: submitted = items
+            function selectOutOfOrder() {
+                active = true
+                toggle(2)
+                toggle(1)
+                toggle(0)
+                toggle(2)
+            }
+            function replaceRows() { rows = [[third], [second]] }
+        }
+    )qml", QUrl(QStringLiteral("qrc:/qml/PlaylistSelectionTest.qml")));
+    QScopedPointer<QObject> selection(component.create());
+    if (!selection) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(selection);
+    CHECK(QMetaObject::invokeMethod(selection.data(), "selectOutOfOrder"));
+    CHECK(selection->property("count").toInt() == 2);
+    CHECK(QMetaObject::invokeMethod(selection.data(), "addSelection"));
+    CHECK(!selection->property("active").toBool());
+    CHECK(selection->property("count").toInt() == 0);
+    const QVariantList submitted = selection->property("submitted").value<QJSValue>().toVariant().toList();
+    CHECK(submitted.size() == 3);
+    CHECK(submitted.at(0).toMap().value("source").toString() == "A");
+    CHECK(submitted.at(1).toMap().value("source").toString() == "B");
+    CHECK(submitted.at(2).toMap().value("path").toString() == "/third");
+    CHECK(QMetaObject::invokeMethod(selection.data(), "selectOutOfOrder"));
+    CHECK(QMetaObject::invokeMethod(selection.data(), "replaceRows"));
+    CHECK(!selection->property("active").toBool());
+    CHECK(selection->property("count").toInt() == 0);
+    std::puts("Playlist selection preserves visible order, dedupes exact track refs and resets on model changes");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -541,7 +592,8 @@ int main(int argc, char **argv)
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
-        || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState();
+        || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState()
+        || playlistSelectionUsesVisibleOrderAndExactTrackRefs();
 }
 
 #include "tst_queueqml.moc"

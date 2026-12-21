@@ -12,7 +12,7 @@ Page {
     SilicaListView {
         id: list
         anchors.fill: parent
-        anchors.bottomMargin: miniPlayer.height
+        anchors.bottomMargin: miniPlayer.height + selection.height
         clip: true
         model: page.albumList
         header: PageHeader {
@@ -21,23 +21,40 @@ Page {
         }
         PullDownMenu {
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Shuffle all")
                 onClicked: window.playShuffled(library.artistItems(page.artist))
             }
             MenuItem {
+                visible: !selection.active
                 text: qsTr("Play all")
                 onClicked: window.playQueue(library.artistItems(page.artist), 0)
+            }
+            MenuItem {
+                visible: !selection.active && page.albumList.length > 0
+                text: selection.startText
+                onClicked: selection.active = true
             }
         }
         delegate: ListItem {
             id: item
             width: list.width
             contentHeight: Theme.itemSizeLarge
-            onClicked: pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                albumKey: modelData.albumKey, albumLabel: modelData.label, artistLabel: modelData.artistLabel
-            })
-            menu: Component {
+            onClicked: {
+                if (selection.active) selection.toggle(index)
+                else pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
+                    albumKey: modelData.albumKey, albumLabel: modelData.label, artistLabel: modelData.artistLabel
+                })
+            }
+            menu: selection.active ? null : mediaMenu
+            Component {
+                id: mediaMenu
                 MediaMenu { provider: function() { return library.albumItems(modelData.albumKey) } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: selection.contains(index)
+                color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityLow)
             }
             AlbumCover {
                 id: thumb
@@ -74,6 +91,13 @@ Page {
             text: qsTr("No albums")
         }
         VerticalScrollDecorator {}
+    }
+    PlaylistSelection {
+        id: selection
+        anchors.bottom: miniPlayer.top
+        rows: page.albumList
+        itemsForRow: function(row) { return library.albumItems(row.albumKey) }
+        onAddRequested: pageStack.push(Qt.resolvedUrl("AddToPlaylistPage.qml"), { items: items })
     }
     MiniPlayer { id: miniPlayer }
 }
