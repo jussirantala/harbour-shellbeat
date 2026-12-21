@@ -66,8 +66,12 @@ The library is stored in **SQLite**, and exposed to QML through
 Qt list models for artists, albums and tracks. Browsing, filtering and search run
 against that cache rather than against the file tree, so it stays responsive even
 with a large remote collection.
-Album views show the most common tagged year when there is a clear choice. Older remote cache rows
-remain available offline and are refreshed on the next successful scan.
+Album views show the most common tagged year when there is a clear choice. Album identity uses the
+normalized title and album artist (falling back to track artist). When either is missing, tracks
+only group within the same source and folder. Artist views link to complete albums while keeping
+track performer credits. Untagged compilations with different track artists need a shared album
+artist tag to group together. Older remote cache rows remain available offline and are refreshed
+on the next successful scan.
 
 ## Playback
 

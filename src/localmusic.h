@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QIODevice>
 #include <QSet>
 #include <QStringList>
@@ -10,6 +11,7 @@ struct LocalTrack {
     QString title;
     QString artist;
     QString album;
+    QString albumArtist;
     int number = 0; // track number within the album; 0 when unknown
     int year = 0; // 0 when unknown
     int durationSeconds = 0; // 0 when unknown
@@ -17,7 +19,7 @@ struct LocalTrack {
     int sampleRate = 0; // Hz
     bool lossless = false;
     bool hasAudioProperties = false; // distinguishes legacy cache entries from a failed probe
-    bool needsMetadataRefresh = false; // legacy cache row without a year probe
+    bool needsMetadataRefresh = false; // legacy cache row without a year or album artist probe
     QString sourceId; // empty for local files, otherwise the id of the SFTP source
     qint64 size = 0;  // remote files only
     qint64 mtime = 0; // remote files only (seconds since epoch)
@@ -41,12 +43,25 @@ bool isMusicFileName(const QString &name);
 // Case-insensitive ordering with the empty ("unknown") name last.
 bool nameLess(const QString &a, const QString &b);
 
-// Grouping over a scan. An empty name stands for "Unknown artist" / "Unknown album".
-// Tracks of an album are sorted by track number (unnumbered last), then title.
-// Names are sorted case-insensitively with the unknown entry last.
-QStringList artistNames(const LocalScan &scan);
-QStringList albumNames(const LocalScan &scan, const QString &artist);
-QVector<int> trackRows(const LocalScan &scan, const QString &artist, const QString &album);
+// Use the album credit for grouping and display, without replacing the track's performer.
+QString albumCredit(const LocalTrack &track);
+
+// Album identity over the visible scan. Artist lists retain track performers, but link to full albums.
+class AlbumIndex
+{
+public:
+    void rebuild(const LocalScan &scan);
+    const QString &keyForRow(int row) const { return m_keysByRow.at(row); }
+    QVector<int> rows(const QString &key) const { return m_rowsByKey.value(key); }
+    QStringList keys() const { return m_sortedKeys; }
+    QStringList keysForArtist(const QString &artist) const { return m_keysByArtist.value(artist); }
+
+private:
+    QVector<QString> m_keysByRow;
+    QHash<QString, QVector<int>> m_rowsByKey;
+    QStringList m_sortedKeys;
+    QHash<QString, QStringList> m_keysByArtist;
+};
 
 // The tracks of sources that are switched on: drops remote tracks of the disabled source ids and local tracks inside a
 // disabled folder. Run this before duplicateWinners so only enabled copies compete.

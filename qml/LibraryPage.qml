@@ -9,7 +9,7 @@ Page {
     property string filterText
     property int refresh: 0
 
-    // One normalised row list for all tabs: {kind, title, subtitle, cover, artist, album, artistLabel, id, count}
+    // One normalised row list for all tabs: {kind, title, subtitle, cover, artist, albumKey, artistLabel, id, count}
     function build() {
         refresh
         library.trackCount
@@ -27,7 +27,7 @@ Page {
             var albums = library.allAlbums(filterText)
             for (i = 0; i < albums.length; ++i) {
                 rows.push({
-                    kind: 1, title: albums[i].label, cover: albums[i].cover, artist: albums[i].artist, album: albums[i].name,
+                    kind: 1, title: albums[i].label, cover: albums[i].cover, albumKey: albums[i].albumKey,
                     artistLabel: albums[i].artistLabel,
                     subtitle: albums[i].artistLabel + " · " + (albums[i].year > 0 ? albums[i].year : qsTr("%n track(s)", "", albums[i].tracks))
                 })
@@ -45,7 +45,7 @@ Page {
 
     function itemsFor(row) {
         if (row.kind === 0) return library.artistItems(row.artist)
-        if (row.kind === 1) return library.albumItems(row.artist, row.album)
+        if (row.kind === 1) return library.albumItems(row.albumKey)
         return window.playlistItems(row.id, false)
     }
     // An artist with a single album opens that album directly; the artist page would only list it.
@@ -53,7 +53,7 @@ Page {
         var albums = library.albums(row.artist)
         if (albums.length === 1)
             pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                artist: row.artist, album: albums[0].name, albumLabel: albums[0].label, artistLabel: row.title
+                albumKey: albums[0].albumKey, albumLabel: albums[0].label, artistLabel: albums[0].artistLabel
             })
         else
             pageStack.push(Qt.resolvedUrl("AlbumsPage.qml"), { artist: row.artist, artistLabel: row.title })
@@ -180,7 +180,7 @@ Page {
                     page.openArtist(modelData)
                 else if (modelData.kind === 1)
                     pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                        artist: modelData.artist, album: modelData.album, albumLabel: modelData.title, artistLabel: modelData.artistLabel
+                        albumKey: modelData.albumKey, albumLabel: modelData.title, artistLabel: modelData.artistLabel
                     })
                 else
                     pageStack.push(Qt.resolvedUrl("PlaylistPage.qml"), { playlistId: modelData.id })

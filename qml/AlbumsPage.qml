@@ -34,10 +34,10 @@ Page {
             width: list.width
             contentHeight: Theme.itemSizeLarge
             onClicked: pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                artist: page.artist, album: modelData.name, albumLabel: modelData.label, artistLabel: page.artistLabel
+                albumKey: modelData.albumKey, albumLabel: modelData.label, artistLabel: modelData.artistLabel
             })
             menu: Component {
-                MediaMenu { provider: function() { return library.albumItems(page.artist, modelData.name) } }
+                MediaMenu { provider: function() { return library.albumItems(modelData.albumKey) } }
             }
             AlbumCover {
                 id: thumb

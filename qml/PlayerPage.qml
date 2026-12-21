@@ -37,9 +37,9 @@ Page {
             }
             MenuItem {
                 text: qsTr("Go to album")
-                enabled: !!info.album || !!info.albumLabel
+                enabled: !!info.albumKey
                 onClicked: pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                    artist: info.artist, album: info.album, albumLabel: info.albumLabel, artistLabel: info.artistLabel
+                    albumKey: info.albumKey, albumLabel: info.albumLabel, artistLabel: info.albumArtistLabel
                 })
             }
             MenuItem {

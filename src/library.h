@@ -126,19 +126,19 @@ public:
     Q_INVOKABLE void rescan();
     Q_INVOKABLE QUrl trackUrl(int row);
     // Browsing. filter is a case-insensitive substring of title, artist or album ("" = everything).
-    // An empty name is the unknown artist/album.
+    // An empty artist name is the unknown artist.
     // Artists: {name, label, albums, tracks, cover}
     Q_INVOKABLE QVariantList artists(const QString &filter = QString()) const;
-    // Albums of one artist: {artist, artistLabel, name, label, tracks, year, cover}
+    // Albums of one artist: {albumKey, artistLabel, label, tracks, year, cover}
     Q_INVOKABLE QVariantList albums(const QString &artist) const;
     // All albums, filtered, same fields as albums()
     Q_INVOKABLE QVariantList allAlbums(const QString &filter = QString()) const;
-    Q_INVOKABLE int albumYear(const QString &artist, const QString &album) const;
+    Q_INVOKABLE int albumYear(const QString &albumKey) const;
     // Tracks of an album: {row, source, path, title, artist, number, duration}. Tracks are identified by source + path
     // ("track reference"); rows change when the library is rescanned.
-    Q_INVOKABLE QVariantList tracks(const QString &artist, const QString &album) const;
+    Q_INVOKABLE QVariantList tracks(const QString &albumKey) const;
     // Track references {source, path, title, artist, duration} of an album / of all albums of an artist, in play order.
-    Q_INVOKABLE QVariantList albumItems(const QString &artist, const QString &album) const;
+    Q_INVOKABLE QVariantList albumItems(const QString &albumKey) const;
     Q_INVOKABLE QVariantList artistItems(const QString &artist) const;
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
     Q_INVOKABLE QUrl urlFor(const QString &source, const QString &path);
@@ -188,7 +188,7 @@ public:
     Q_INVOKABLE QVariantMap trackInfo(int row) const;
     // Cached cover file for a cover URL as a file:// URL (empty if the cover has not been loaded yet); for MPRIS.
     Q_INVOKABLE QString coverFileUrl(const QString &coverUrl) const;
-    Q_INVOKABLE QString coverFor(const QString &artist, const QString &album) const;
+    Q_INVOKABLE QString coverFor(const QString &albumKey) const;
 
     // Sources page
     Q_INVOKABLE QVariantList localFolders() const;
@@ -229,7 +229,7 @@ private:
     QStringList allowedRoots() const;
     QString allowedFolder(const QString &path) const;
     int albumYear(const QVector<int> &rows) const;
-    QVariantMap albumSummary(const QString &artist, const QString &album, int tracks) const;
+    QVariantMap albumSummary(const QString &albumKey) const;
     QString coverUrl(int row) const;
     QVariantMap itemFor(int row) const;
     int rowFor(const QString &source, const QString &path) const;
@@ -249,6 +249,7 @@ private:
     LocalScan m_localScan;
     QVector<LocalTrack> m_remoteTracks;
     LocalScan m_scan; // local + remote tracks
+    AlbumIndex m_albumIndex;
     ScanThread *m_worker = nullptr;
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning

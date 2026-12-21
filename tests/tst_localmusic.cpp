@@ -219,13 +219,14 @@ void testGrouping(const QDir &d)
     const LocalScan scan = scanLocalMusic({lib.path(), d.filePath("missing")});
     CHECK(scan.tracks.size() == 5);
     CHECK(scan.unavailableFolders == 1);
-    CHECK((artistNames(scan) == QStringList{"Abba", "zed", ""}));
-    CHECK((albumNames(scan, "Abba") == QStringList{"Gold", ""}));
-    CHECK((albumNames(scan, "") == QStringList{""}));
-    const QVector<int> rows = trackRows(scan, "zed", "Two");
+    AlbumIndex index;
+    index.rebuild(scan);
+    CHECK(index.keysForArtist("Abba").size() == 2);
+    CHECK(index.keysForArtist("").size() == 1);
+    const QVector<int> rows = index.rows(index.keysForArtist("zed").value(0));
     CHECK(rows.size() == 2);
     if (rows.size() == 2) CHECK(scan.tracks.at(rows[0]).title == "alpha" && scan.tracks.at(rows[1]).title == "Beta");
-    const QVector<int> unknown = trackRows(scan, "", "");
+    const QVector<int> unknown = index.rows(index.keysForArtist("").value(0));
     CHECK(unknown.size() == 1 && scan.tracks.at(unknown[0]).title == "untagged");
     // A second scan of the same folder twice does not duplicate tracks.
     CHECK(scanLocalMusic({lib.path(), lib.path()}).tracks.size() == 5);
@@ -358,11 +359,51 @@ void testAlbumOrderAndExtensions(const QDir &d)
     write(lib, "f.wav", QByteArray(200, 0x42));
     const LocalScan scan = scanLocalMusic({lib.path()});
     CHECK(scan.tracks.size() == 6);
-    const QVector<int> rows = trackRows(scan, "", "LP");
+    AlbumIndex index;
+    index.rebuild(scan);
+    const QVector<int> rows = index.rows(index.keys().value(0));
     QStringList titles;
     for (int row : rows) titles << scan.tracks.at(row).title;
     CHECK((titles == QStringList{"Zulu", "Yankee", "Alpha", "Mike"}));
-    CHECK(trackRows(scan, "", "").size() == 2);
+    CHECK(index.rows(index.keys().value(1)).size() == 2);
+}
+
+void testCompilationAlbumIndex(const QDir &d)
+{
+    const QString mp3 = write(d, "compilation/1.mp3", id3(3, {frame("TPE1", "First Artist", false, 0),
+        frame("TPE2", "Various Artists", false, 0), frame("TALB", "A Mix", false, 0), frame("TRCK", "1", false, 0)}));
+    const QString flacPath = write(d, "compilation/2.flac", flac(vorbisBlock({"ARTIST=Second Artist",
+        "ALBUMARTIST=VARIOUS ARTISTS", "ALBUM=A  MIX", "TRACKNUMBER=2"})));
+    const QString m4a = write(d, "compilation/3.m4a", mp4(mp4Text("aART", "Various Artists") +
+        mp4Text("\xa9" "ART", "Third Artist") + mp4Text("\xa9" "alb", "A Mix"), true));
+    LocalScan scan;
+    scan.tracks = {readLocalTrack(flacPath), readLocalTrack(m4a), readLocalTrack(mp3)};
+    CHECK(scan.tracks[0].artist == "Second Artist" && scan.tracks[0].albumArtist == "VARIOUS ARTISTS");
+    CHECK(scan.tracks[1].artist == "Third Artist" && scan.tracks[1].albumArtist == "Various Artists");
+    CHECK(scan.tracks[2].artist == "First Artist" && scan.tracks[2].albumArtist == "Various Artists");
+    LocalTrack sameTitle = scan.tracks[2];
+    sameTitle.albumArtist.clear();
+    sameTitle.artist = "Another Band";
+    sameTitle.path = "/other/1.mp3";
+    scan.tracks.append(sameTitle);
+    LocalTrack unknown;
+    unknown.path = "/one/track.mp3";
+    scan.tracks.append(unknown);
+    unknown.path = "/two/track.mp3";
+    scan.tracks.append(unknown);
+    unknown.sourceId = "other-source";
+    scan.tracks.append(unknown);
+
+    AlbumIndex index;
+    index.rebuild(scan);
+    const QString key = index.keyForRow(2);
+    CHECK(index.keys().size() == 5);
+    CHECK(index.rows(key) == (QVector<int>{2, 0, 1}));
+    CHECK(index.keysForArtist("First Artist") == QStringList{key});
+    CHECK(index.keysForArtist("Second Artist") == QStringList{key});
+    CHECK(index.keysForArtist("Third Artist") == QStringList{key});
+    CHECK(index.keyForRow(3) != key);
+    CHECK(index.keysForArtist("").size() == 3);
 }
 
 void testDuplicateWinners()
@@ -491,6 +532,7 @@ int main(int argc, char **argv)
     testMalformedMedia(d);
     testOgg(d);
     testAlbumOrderAndExtensions(d);
+    testCompilationAlbumIndex(d);
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

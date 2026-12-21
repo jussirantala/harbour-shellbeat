@@ -6,7 +6,8 @@
 #include <QIODevice>
 #include <QFileInfo>
 #include <QSet>
-#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <tuple>
 #include <QtEndian>
@@ -143,6 +144,7 @@ void readMp3(QIODevice &file, LocalTrack &track)
                     const QByteArray id(p, 4);
                     if (id == "TIT2" && track.title.isEmpty()) track.title = id3Text(tag.mid(pos, length));
                     if (id == "TPE1" && track.artist.isEmpty()) track.artist = id3Text(tag.mid(pos, length));
+                    if (id == "TPE2" && track.albumArtist.isEmpty()) track.albumArtist = id3Text(tag.mid(pos, length));
                     if (id == "TALB" && track.album.isEmpty()) track.album = id3Text(tag.mid(pos, length));
                     if ((id == "TDRC" || id == "TYER") && !track.year) track.year = parseTagYear(id3Text(tag.mid(pos, length)));
                     if (id == "TRCK" && !track.number) track.number = parseTrackNumber(id3Text(tag.mid(pos, length)));
@@ -190,6 +192,8 @@ void readVorbisComments(const QByteArray &block, LocalTrack &track)
         const QString value = clean(QString::fromUtf8(entry.constData() + separator + 1, entry.size() - separator - 1));
         if (key == "TITLE" && track.title.isEmpty()) track.title = value;
         if (key == "ARTIST" && track.artist.isEmpty()) track.artist = value;
+        if ((key == "ALBUMARTIST" || key == "ALBUM ARTIST" || key == "ALBUM_ARTIST") && track.albumArtist.isEmpty())
+            track.albumArtist = value;
         if (key == "ALBUM" && track.album.isEmpty()) track.album = value;
         if (key == "DATE" && !track.year) track.year = parseTagYear(value);
         if (key == "TRACKNUMBER" && !track.number) track.number = parseTrackNumber(value);
@@ -283,7 +287,7 @@ void readMp4Item(QIODevice &file, Mp4BoxReader &reader, const Mp4Box &item, Loca
         const QString text = item.type == "trkn" ? QString() : clean(QString::fromUtf8(payload));
         if (item.type == "\xa9nam" && track.title.isEmpty()) track.title = text;
         else if (item.type == "\xa9" "ART" && track.artist.isEmpty()) track.artist = text;
-        else if (item.type == "aART" && track.artist.isEmpty()) track.artist = text;
+        else if (item.type == "aART" && track.albumArtist.isEmpty()) track.albumArtist = text;
         else if (item.type == "\xa9" "alb" && track.album.isEmpty()) track.album = text;
         else if (item.type == "\xa9" "day" && !track.year) track.year = parseTagYear(text);
         else if (item.type == "trkn" && !track.number && payload.size() >= 4)
@@ -364,13 +368,6 @@ bool isMusicSuffix(const QString &suffix)
 {
     return suffix == "mp3" || suffix == "flac" || suffix == "m4a" || suffix == "aac" || suffix == "ogg" || suffix == "opus" || suffix == "wav" || suffix == "alac";
 }
-
-QStringList sortedNames(const QSet<QString> &names)
-{
-    QStringList list = names.toList();
-    std::sort(list.begin(), list.end(), nameLess);
-    return list;
-}
 }
 
 LocalTrack readTrackFromDevice(QIODevice &device, const QString &path)
@@ -385,6 +382,7 @@ LocalTrack readTrackFromDevice(QIODevice &device, const QString &path)
     else if (suffix == "wav") readWav(device, track);
     else if (suffix == "ogg" || suffix == "opus") readOgg(device, track);
     track.hasAudioProperties = true;
+    if (track.artist.isEmpty()) track.artist = track.albumArtist;
     if (track.bitrate <= 0 && track.durationSeconds > 0 && device.size() > 0)
         track.bitrate = int(qMin<double>(INT_MAX, double(device.size()) * 8 / track.durationSeconds));
     if (track.title.isEmpty()) track.title = info.completeBaseName();
@@ -413,37 +411,64 @@ bool nameLess(const QString &a, const QString &b)
     return folded ? folded < 0 : a < b;
 }
 
-QStringList artistNames(const LocalScan &scan)
+QString albumCredit(const LocalTrack &track)
 {
-    QSet<QString> names;
-    for (const LocalTrack &track : scan.tracks) names.insert(track.artist);
-    return sortedNames(names);
+    return track.albumArtist.isEmpty() ? track.artist : track.albumArtist;
 }
 
-QStringList albumNames(const LocalScan &scan, const QString &artist)
+namespace {
+QString albumKey(const LocalTrack &track)
 {
-    QSet<QString> names;
-    for (const LocalTrack &track : scan.tracks) {
-        if (track.artist == artist) names.insert(track.album);
+    const auto normalize = [](const QString &tag) {
+        return tag.simplified().toCaseFolded().normalized(QString::NormalizationForm_C);
+    };
+    const QString title = normalize(track.album);
+    const QString credit = normalize(albumCredit(track));
+    QJsonArray fields{title, credit};
+    // Missing identity is only shared within the same source and directory.
+    if (title.isEmpty() || credit.isEmpty()) {
+        fields.append(track.sourceId);
+        fields.append(QFileInfo(track.path).path());
     }
-    return sortedNames(names);
+    return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
+}
 }
 
-QVector<int> trackRows(const LocalScan &scan, const QString &artist, const QString &album)
+void AlbumIndex::rebuild(const LocalScan &scan)
 {
-    QVector<int> rows;
+    m_keysByRow.clear();
+    m_rowsByKey.clear();
+    m_keysByArtist.clear();
     for (int i = 0; i < scan.tracks.size(); ++i) {
-        if (scan.tracks.at(i).artist == artist && scan.tracks.at(i).album == album) rows.append(i);
+        const QString key = albumKey(scan.tracks.at(i));
+        m_keysByRow.append(key);
+        m_rowsByKey[key].append(i);
     }
-    std::sort(rows.begin(), rows.end(), [&scan](int a, int b) {
-        const LocalTrack &x = scan.tracks.at(a);
-        const LocalTrack &y = scan.tracks.at(b);
-        const int numberX = x.number ? x.number : INT_MAX;
-        const int numberY = y.number ? y.number : INT_MAX;
-        if (numberX != numberY) return numberX < numberY;
-        return x.title != y.title ? nameLess(x.title, y.title) : x.path < y.path;
+    for (auto it = m_rowsByKey.begin(); it != m_rowsByKey.end(); ++it) {
+        QVector<int> &rows = it.value();
+        std::sort(rows.begin(), rows.end(), [&scan](int a, int b) {
+            const LocalTrack &x = scan.tracks.at(a);
+            const LocalTrack &y = scan.tracks.at(b);
+            const int numberX = x.number ? x.number : INT_MAX;
+            const int numberY = y.number ? y.number : INT_MAX;
+            if (numberX != numberY) return numberX < numberY;
+            if (x.title != y.title) return nameLess(x.title, y.title);
+            return std::tie(x.path, x.sourceId) < std::tie(y.path, y.sourceId);
+        });
+    }
+    m_sortedKeys = m_rowsByKey.keys();
+    std::sort(m_sortedKeys.begin(), m_sortedKeys.end(), [&](const QString &a, const QString &b) {
+        const LocalTrack &x = scan.tracks.at(m_rowsByKey.value(a).first());
+        const LocalTrack &y = scan.tracks.at(m_rowsByKey.value(b).first());
+        if (x.album != y.album) return nameLess(x.album, y.album);
+        if (albumCredit(x) != albumCredit(y)) return nameLess(albumCredit(x), albumCredit(y));
+        return a < b;
     });
-    return rows;
+    for (const QString &key : m_sortedKeys) {
+        QSet<QString> performers;
+        for (int row : m_rowsByKey.value(key)) performers.insert(scan.tracks.at(row).artist);
+        for (const QString &artist : performers) m_keysByArtist[artist].append(key);
+    }
 }
 
 LocalScan scanLocalMusic(const QStringList &folders)

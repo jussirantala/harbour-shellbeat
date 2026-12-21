@@ -172,6 +172,7 @@ void Library::mergeScan()
         const LocalTrack &t = all.at(i);
         m_rowByRef.insert(t.sourceId + QLatin1Char('\x1f') + t.path, visibleRows.at(winners.value(i, i)));
     }
+    m_albumIndex.rebuild(m_scan);
 }
 
 QStringList Library::allowedRoots() const
@@ -399,7 +400,7 @@ QString Library::coverUrl(int row) const
 {
     if (row < 0 || row >= m_scan.tracks.size()) return QString();
     const LocalTrack &t = m_scan.tracks.at(row);
-    return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, t.artist, t.album);
+    return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, albumCredit(t), t.album);
 }
 
 QString Library::coverFileUrl(const QString &coverUrl) const
@@ -408,9 +409,9 @@ QString Library::coverFileUrl(const QString &coverUrl) const
     return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
 }
 
-QString Library::coverFor(const QString &artist, const QString &album) const
+QString Library::coverFor(const QString &albumKey) const
 {
-    const QVector<int> rows = trackRows(m_scan, artist, album);
+    const QVector<int> rows = m_albumIndex.rows(albumKey);
     return rows.isEmpty() ? QString() : coverUrl(rows.first());
 }
 
@@ -418,7 +419,7 @@ namespace {
 bool matches(const LocalTrack &t, const QString &needle)
 {
     return needle.isEmpty() || t.title.contains(needle, Qt::CaseInsensitive) || t.artist.contains(needle, Qt::CaseInsensitive)
-           || t.album.contains(needle, Qt::CaseInsensitive);
+           || t.album.contains(needle, Qt::CaseInsensitive) || t.albumArtist.contains(needle, Qt::CaseInsensitive);
 }
 }
 
@@ -431,7 +432,7 @@ QVariantList Library::artists(const QString &filter) const
         const LocalTrack &t = m_scan.tracks.at(i);
         if (!matches(t, needle)) continue;
         Summary &s = byArtist[t.artist];
-        s.albums.insert(t.album);
+        s.albums.insert(m_albumIndex.keyForRow(i));
         ++s.tracks;
         if (s.row < 0) s.row = i;
     }
@@ -467,39 +468,38 @@ int Library::albumYear(const QVector<int> &rows) const
     return year;
 }
 
-int Library::albumYear(const QString &artist, const QString &album) const
+int Library::albumYear(const QString &albumKey) const
 {
-    return albumYear(trackRows(m_scan, artist, album));
+    return albumYear(m_albumIndex.rows(albumKey));
 }
 
-QVariantMap Library::albumSummary(const QString &artist, const QString &album, int tracks) const
+QVariantMap Library::albumSummary(const QString &albumKey) const
 {
-    const QVector<int> rows = trackRows(m_scan, artist, album);
-    return QVariantMap{{QStringLiteral("year"), albumYear(rows)}, {QStringLiteral("artist"), artist}, {QStringLiteral("artistLabel"), artist.isEmpty() ? tr("Unknown artist") : artist},
-                       {QStringLiteral("name"), album}, {QStringLiteral("label"), album.isEmpty() ? tr("Unknown album") : album},
-                       {QStringLiteral("tracks"), tracks}, {QStringLiteral("cover"), rows.isEmpty() ? QString() : coverUrl(rows.first())}};
+    const QVector<int> rows = m_albumIndex.rows(albumKey);
+    const LocalTrack &track = m_scan.tracks.at(rows.first());
+    const QString artist = albumCredit(track);
+    return QVariantMap{{QStringLiteral("albumKey"), albumKey}, {QStringLiteral("year"), albumYear(rows)},
+                       {QStringLiteral("artistLabel"), artist.isEmpty() ? tr("Unknown artist") : artist},
+                       {QStringLiteral("label"), track.album.isEmpty() ? tr("Unknown album") : track.album},
+                       {QStringLiteral("tracks"), rows.size()}, {QStringLiteral("cover"), coverUrl(rows.first())}};
 }
 
 QVariantList Library::albums(const QString &artist) const
 {
     QVariantList result;
-    for (const QString &name : albumNames(m_scan, artist)) result.append(albumSummary(artist, name, trackRows(m_scan, artist, name).size()));
+    for (const QString &key : m_albumIndex.keysForArtist(artist)) result.append(albumSummary(key));
     return result;
 }
 
 QVariantList Library::allAlbums(const QString &filter) const
 {
-    QHash<QPair<QString, QString>, int> counts;
     const QString needle = filter.trimmed();
-    for (const LocalTrack &t : m_scan.tracks) {
-        if (matches(t, needle)) ++counts[qMakePair(t.album, t.artist)];
-    }
-    QList<QPair<QString, QString>> keys = counts.keys();
-    std::sort(keys.begin(), keys.end(), [](const QPair<QString, QString> &a, const QPair<QString, QString> &b) {
-        return a.first != b.first ? nameLess(a.first, b.first) : nameLess(a.second, b.second);
-    });
     QVariantList result;
-    for (const auto &key : keys) result.append(albumSummary(key.second, key.first, counts.value(key)));
+    for (const QString &key : m_albumIndex.keys()) {
+        const QVector<int> rows = m_albumIndex.rows(key);
+        if (std::any_of(rows.begin(), rows.end(), [&](int row) { return matches(m_scan.tracks.at(row), needle); }))
+            result.append(albumSummary(key));
+    }
     return result;
 }
 
@@ -515,10 +515,10 @@ int Library::rowFor(const QString &source, const QString &path) const
     return m_rowByRef.value(source + QLatin1Char('\x1f') + path, -1);
 }
 
-QVariantList Library::tracks(const QString &artist, const QString &album) const
+QVariantList Library::tracks(const QString &albumKey) const
 {
     QVariantList result;
-    for (int row : trackRows(m_scan, artist, album)) {
+    for (int row : m_albumIndex.rows(albumKey)) {
         QVariantMap item = itemFor(row);
         item.insert(QStringLiteral("row"), row);
         item.insert(QStringLiteral("number"), m_scan.tracks.at(row).number);
@@ -527,17 +527,21 @@ QVariantList Library::tracks(const QString &artist, const QString &album) const
     return result;
 }
 
-QVariantList Library::albumItems(const QString &artist, const QString &album) const
+QVariantList Library::albumItems(const QString &albumKey) const
 {
     QVariantList result;
-    for (int row : trackRows(m_scan, artist, album)) result.append(itemFor(row));
+    for (int row : m_albumIndex.rows(albumKey)) result.append(itemFor(row));
     return result;
 }
 
 QVariantList Library::artistItems(const QString &artist) const
 {
     QVariantList result;
-    for (const QString &album : albumNames(m_scan, artist)) result.append(albumItems(artist, album));
+    for (const QString &key : m_albumIndex.keysForArtist(artist)) {
+        for (int row : m_albumIndex.rows(key)) {
+            if (m_scan.tracks.at(row).artist == artist) result.append(itemFor(row));
+        }
+    }
     return result;
 }
 
@@ -893,9 +897,14 @@ QVariantMap Library::trackInfo(int row) const
             if (s.id == t.sourceId) source = tr("SFTP") + QStringLiteral(" · ") + s.name;
         }
     }
+    const QString &albumKey = m_albumIndex.keyForRow(row);
+    const LocalTrack &albumTrack = m_scan.tracks.at(m_albumIndex.rows(albumKey).first());
+    const QString credit = albumCredit(albumTrack);
     return QVariantMap{{QStringLiteral("title"), t.title}, {QStringLiteral("artist"), t.artist}, {QStringLiteral("album"), t.album},
+                       {QStringLiteral("albumKey"), albumKey},
+                       {QStringLiteral("albumArtistLabel"), credit.isEmpty() ? tr("Unknown artist") : credit},
                        {QStringLiteral("artistLabel"), t.artist.isEmpty() ? tr("Unknown artist") : t.artist},
-                       {QStringLiteral("albumLabel"), t.album.isEmpty() ? tr("Unknown album") : t.album},
+                       {QStringLiteral("albumLabel"), albumTrack.album.isEmpty() ? tr("Unknown album") : albumTrack.album},
                        {QStringLiteral("number"), t.number}, {QStringLiteral("duration"), t.durationSeconds},
                        {QStringLiteral("format"), QFileInfo(t.path).suffix().toUpper()}, {QStringLiteral("source"), source},
                        {QStringLiteral("cover"), coverUrl(row)}};

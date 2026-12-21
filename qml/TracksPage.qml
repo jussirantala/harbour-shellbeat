@@ -4,14 +4,13 @@ import Sailfish.Silica 1.0
 // One album: cover header with artist, year, track count and total length, numbered tracks with durations.
 Page {
     id: page
-    property string artist
-    property string album
+    property string albumKey
     property string artistLabel
     property string albumLabel
     readonly property var window: __silica_applicationwindow_instance
-    property var trackList: { library.trackCount; return library.tracks(artist, album) }
-    readonly property string albumCover: { library.trackCount; return library.coverFor(artist, album) }
-    readonly property int albumYear: { library.trackCount; return library.albumYear(artist, album) }
+    property var trackList: { library.trackCount; return library.tracks(albumKey) }
+    readonly property string albumCover: { library.trackCount; return library.coverFor(albumKey) }
+    readonly property int albumYear: { library.trackCount; return library.albumYear(albumKey) }
     readonly property int totalSeconds: {
         var total = 0
         for (var i = 0; i < trackList.length; ++i) total += trackList[i].duration

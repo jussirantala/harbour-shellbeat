@@ -31,9 +31,10 @@ void testProbeParsing()
 {
     LocalTrack t;
     CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/a b/Example Artist - Example Song.mp3\",\"duration\":\"213.46\","
-                         "\"tags\":{\"TITLE\":\"Example Song\",\"artist\":\"Example Artist\",\"Album\":\"Example Album\",\"track\":\"3/12\",\"DATE\":\"2010-03-15\"}}}\n", &t));
+                         "\"tags\":{\"TITLE\":\"Example Song\",\"artist\":\"Example Artist\",\"ALBUMARTIST\":\"Compilation Credit\",\"Album\":\"Example Album\",\"track\":\"3/12\",\"DATE\":\"2010-03-15\"}}}\n", &t));
     CHECK(t.path == "/m/a b/Example Artist - Example Song.mp3");
     CHECK(t.title == "Example Song" && t.artist == "Example Artist" && t.album == "Example Album");
+    CHECK(t.albumArtist == "Compilation Credit");
     CHECK(t.number == 3 && t.year == 2010);
     CHECK(t.durationSeconds == 213);
     CHECK(parseProbeLine(R"({"streams":[{"codec_name":"alac","sample_rate":"48000"}],"format":{"filename":"/m/track.m4a","bit_rate":"784000"}})", &t));
@@ -45,7 +46,11 @@ void testProbeParsing()
 
     LocalTrack v;
     CHECK(parseProbeLine("{\"format\":{\"filename\":\"/m/x.ogg\",\"tags\":{\"album_artist\":\"Band\",\"track\":\"x\"}}}", &v));
+    CHECK(v.albumArtist == "Band");
     CHECK(v.artist == "Band" && v.number == 0);
+
+    CHECK(parseProbeLine(R"({"streams":[{"tags":{"title":"Stream song","artist":"Solo","album":"Mix","album artist":"Various Artists"}}],"format":{"filename":"/m/track.opus"}})", &v));
+    CHECK(v.title == "Stream song" && v.artist == "Solo" && v.album == "Mix" && v.albumArtist == "Various Artists");
 
     LocalTrack w;
     CHECK(!parseProbeLine("", &w));
@@ -123,13 +128,15 @@ void testCache()
     LocalTrack a;
     a.path = "/m/a.mp3"; a.title = "A"; a.artist = "X"; a.album = "Y"; a.number = 2; a.size = 10; a.mtime = 20; a.durationSeconds = 33;
     a.year = 2002;
+    a.albumArtist = "Compilation Credit";
     a.bitrate = 160000; a.sampleRate = 44100; a.hasAudioProperties = true;
     LocalTrack b = a;
-    b.path = "/m/b.mp3"; b.title = "B"; b.year = 0;
+    b.path = "/m/b.mp3"; b.title = "B"; b.year = 0; b.albumArtist.clear();
     CHECK(cache.store("s1", {a, b}));
     CHECK(cache.store("s2", {a}));
     QHash<QString, LocalTrack> loaded = cache.load("s1");
     CHECK(loaded.size() == 2);
+    CHECK(loaded.value(a.path).albumArtist == "Compilation Credit" && loaded.value(b.path).albumArtist.isEmpty());
     CHECK(loaded.value(a.path).year == 2002 && !loaded.value(a.path).needsMetadataRefresh);
     CHECK(loaded.value(b.path).year == 0 && !loaded.value(b.path).needsMetadataRefresh);
     CHECK(loaded.value("/m/a.mp3").title == "A" && loaded.value("/m/a.mp3").size == 10 && loaded.value("/m/a.mp3").mtime == 20);
@@ -154,15 +161,15 @@ void testCacheMigration()
         CHECK(db.open());
         QSqlQuery query(db);
         CHECK(query.exec("CREATE TABLE tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, "
-                         "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, PRIMARY KEY (source, path))"));
-        CHECK(query.exec("INSERT INTO tracks VALUES ('s1', '/t.mp3', 400000, 10, 'Title', 'Artist', 'Album', 1, 20)"));
+                         "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, year INTEGER, PRIMARY KEY (source, path))"));
+        CHECK(query.exec("INSERT INTO tracks VALUES ('s1', '/t.mp3', 400000, 10, 'Title', 'Artist', 'Album', 1, 20, 2003)"));
     }
     QSqlDatabase::removeDatabase("legacy-test");
     TrackCache cache(path);
     CHECK(cache.isOpen());
     const LocalTrack t = cache.load("s1").value("/t.mp3");
     CHECK(t.title == "Title" && t.bitrate == 160000 && !t.hasAudioProperties);
-    CHECK(t.year == 0 && t.needsMetadataRefresh && t.mtime == 10);
+    CHECK(t.year == 2003 && t.needsMetadataRefresh && t.mtime == 10);
     LocalTrack refreshed = t;
     refreshed.year = 2017;
     CHECK(cache.store("s1", {refreshed}));
