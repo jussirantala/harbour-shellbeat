@@ -223,9 +223,9 @@ void testGrouping(const QDir &d)
     index.rebuild(scan);
     CHECK(index.keysForArtist("Abba").size() == 2);
     CHECK(index.keysForArtist("").size() == 1);
-    const QVector<int> rows = index.rows(index.keysForArtist("zed").value(0));
-    CHECK(rows.size() == 2);
-    if (rows.size() == 2) CHECK(scan.tracks.at(rows[0]).title == "alpha" && scan.tracks.at(rows[1]).title == "Beta");
+    const QStringList zed = index.keysForArtist("zed");
+    CHECK(zed.size() == 2);
+    for (const QString &key : zed) CHECK(index.rows(key).size() == 1);
     const QVector<int> unknown = index.rows(index.keysForArtist("").value(0));
     CHECK(unknown.size() == 1 && scan.tracks.at(unknown[0]).title == "untagged");
     // A second scan of the same folder twice does not duplicate tracks.

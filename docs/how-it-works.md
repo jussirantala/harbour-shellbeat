@@ -67,11 +67,14 @@ Qt list models for artists, albums and tracks. Browsing, filtering and search ru
 against that cache rather than against the file tree, so it stays responsive even
 with a large remote collection.
 Album views show the most common tagged year when there is a clear choice. Album identity uses the
-normalized title and album artist (falling back to track artist). When either is missing, tracks
-only group within the same source and folder. Artist views link to complete albums while keeping
-track performer credits. Untagged compilations with different track artists need a shared album
-artist tag to group together. Older remote cache rows remain available offline and are refreshed
-on the next successful scan.
+normalized title, album artist (falling back to track artist), source and release folder. Numbered
+`CD`, `Disc` and `Disk` subfolders of a tagged release share their parent folder. Other layouts
+can appear as separate albums; files in one folder with identical title and credit cannot be
+reliably distinguished. Artist views link to complete albums while keeping track performer credits.
+Compilations with different track artists need a consistent album artist tag to group together.
+The duplicate filter keeps tracks on identically titled releases with distinct credits, folder
+paths or tagged years; copies at the same path on different sources can still be deduplicated.
+Older remote cache rows remain available offline and are refreshed on the next successful scan.
 
 From a row’s **Add to playlist…** menu, an album contributes all its visible tracks and an artist
 contributes only tracks credited to that performer, in album and track order. This respects disabled

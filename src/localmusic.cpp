@@ -417,19 +417,33 @@ QString albumCredit(const LocalTrack &track)
 }
 
 namespace {
+QString normalizedAlbumTag(const QString &tag)
+{
+    return tag.simplified().toCaseFolded().normalized(QString::NormalizationForm_C);
+}
+
+int discFolderNumber(const QString &folder)
+{
+    static const QRegularExpression disc(QStringLiteral(R"(^(?:cd|disc|disk)[ _-]*([0-9]+)$)"),
+                                         QRegularExpression::CaseInsensitiveOption);
+    return disc.match(QFileInfo(folder).fileName()).captured(1).toInt();
+}
+
+QString albumFolder(const LocalTrack &track)
+{
+    const QString folder = QFileInfo(track.path).path();
+    const QString parent = QFileInfo(folder).path();
+    // Do not infer a shared release for unknown tags or source-root disc folders.
+    if (!normalizedAlbumTag(track.album).isEmpty() && !normalizedAlbumTag(albumCredit(track)).isEmpty()
+            && parent != QStringLiteral("/") && parent != QStringLiteral(".") && discFolderNumber(folder) > 0)
+        return parent;
+    return folder;
+}
+
 QString albumKey(const LocalTrack &track)
 {
-    const auto normalize = [](const QString &tag) {
-        return tag.simplified().toCaseFolded().normalized(QString::NormalizationForm_C);
-    };
-    const QString title = normalize(track.album);
-    const QString credit = normalize(albumCredit(track));
-    QJsonArray fields{title, credit};
-    // Missing identity is only shared within the same source and directory.
-    if (title.isEmpty() || credit.isEmpty()) {
-        fields.append(track.sourceId);
-        fields.append(QFileInfo(track.path).path());
-    }
+    const QJsonArray fields{normalizedAlbumTag(track.album), normalizedAlbumTag(albumCredit(track)),
+                           track.sourceId, albumFolder(track)};
     return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
 }
 }
@@ -449,6 +463,9 @@ void AlbumIndex::rebuild(const LocalScan &scan)
         std::sort(rows.begin(), rows.end(), [&scan](int a, int b) {
             const LocalTrack &x = scan.tracks.at(a);
             const LocalTrack &y = scan.tracks.at(b);
+            const int discX = discFolderNumber(QFileInfo(x.path).path());
+            const int discY = discFolderNumber(QFileInfo(y.path).path());
+            if (discX != discY) return discX < discY;
             const int numberX = x.number ? x.number : INT_MAX;
             const int numberY = y.number ? y.number : INT_MAX;
             if (numberX != numberY) return numberX < numberY;
@@ -525,7 +542,13 @@ QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
         return std::tie(tracks.at(a).sourceId, tracks.at(a).path) < std::tie(tracks.at(b).sourceId, tracks.at(b).path);
     });
     // Only compare against visible representatives: duration tolerance is not transitive.
-    QHash<QPair<QString, QString>, QHash<int, int>> visible;
+    QHash<QPair<QString, QString>, QHash<int, QVector<int>>> visible;
+    QVector<QString> albumTitles, albumCredits, albumFolders;
+    for (const LocalTrack &track : tracks) {
+        albumTitles.append(normalizedAlbumTag(track.album));
+        albumCredits.append(normalizedAlbumTag(albumCredit(track)));
+        albumFolders.append(albumFolder(track));
+    }
     QVector<int> priority(order.size());
     for (int i = 0; i < order.size(); ++i) {
         const int row = order.at(i);
@@ -536,10 +559,21 @@ QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
         if (title.isEmpty() || duration <= 0 || duration > INT_MAX - 3) continue;
         auto &byDuration = visible[qMakePair(duplicateText(track.artist), title)];
         for (int delta = -3; delta <= 3; ++delta) {
-            const int candidate = byDuration.value(duration + delta, -1);
-            if (candidate >= 0 && priority.at(candidate) < priority.at(winners.at(row))) winners[row] = candidate;
+            const auto matches = byDuration.constFind(duration + delta);
+            if (matches == byDuration.constEnd()) continue;
+            for (int candidate : matches.value()) {
+                if (priority.at(candidate) >= priority.at(winners.at(row))) break;
+                const LocalTrack &other = tracks.at(candidate);
+                // A song can recur on independently filed releases with the same album title.
+                if (!albumTitles.at(row).isEmpty() && albumTitles.at(row) == albumTitles.at(candidate)
+                        && (albumCredits.at(row) != albumCredits.at(candidate)
+                            || albumFolders.at(row) != albumFolders.at(candidate)
+                            || (track.year && other.year && track.year != other.year))) continue;
+                winners[row] = candidate;
+                break;
+            }
         }
-        if (winners.at(row) == row) byDuration.insert(duration, row);
+        if (winners.at(row) == row) byDuration[duration].append(row);
     }
     return winners;
 }

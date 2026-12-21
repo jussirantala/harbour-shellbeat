@@ -68,10 +68,11 @@ Sailjail sandbox) but is not in the store yet.
 ### Library
 
 - Artists, albums and tracks tabs, search, and album and artist pages. Album years appear when available. An artist with a single album opens that album directly.
-  Compilations use the album-artist tag to appear together without changing individual track credits.
+  Compilations in the same release folder use the album-artist tag to appear together without changing individual track credits.
+  Same-titled releases in separate folders stay separate, while standard CD/Disc/Disk subfolders can share one album.
 - Now playing uses the available space for square artwork or lyrics, with seek and playback controls above a source card. The mini player stays visible on Sources.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
-  spaces, punctuation and featured-artist credits) and lengths are within three seconds. Ranking: local
+  spaces, punctuation and featured-artist credits) and lengths are within three seconds. Same-titled albums with different credits, release folders or known years do not hide one another’s tracks. Ranking: local
   first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that
   point at a hidden copy play the visible one. Control the filter in Settings; the library header
   does not show a hidden-copy count.
