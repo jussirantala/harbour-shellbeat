@@ -73,6 +73,10 @@ track performer credits. Untagged compilations with different track artists need
 artist tag to group together. Older remote cache rows remain available offline and are refreshed
 on the next successful scan.
 
+From a row’s **Add to playlist…** menu, an album contributes all its visible tracks and an artist
+contributes only tracks credited to that performer, in album and track order. This respects disabled
+sources and the library’s duplicate filter. Adding the same track again creates another playlist entry.
+
 ## Playback
 
 If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
