@@ -1212,11 +1212,11 @@
     <name>PlaylistSelection</name>
     <message>
         <source>Select multiple</source>
-        <translation type="unfinished"></translation>
+        <translation>Valitse useita</translation>
     </message>
     <message>
         <source>Selected: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Valittu: %1</translation>
     </message>
 </context>
 </TS>
