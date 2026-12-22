@@ -615,6 +615,62 @@ void testAmpersandAndAnd()
     CHECK(index.matches(4, Grouping::key("and")) && index.matches(0, Grouping::key("and")) && !index.matches(3, Grouping::key("and")));
 }
 
+// A featured artist is not part of the artist: "X feat. Y" is filed under X, and the track keeps its own credit.
+void testFeaturedArtists()
+{
+    const auto split = [](const char *credit) {
+        const Grouping::FeaturedCredit c = Grouping::splitFeatured(credit);
+        return c.main + "|" + c.featured;
+    };
+    CHECK(split("Daft Punk feat. Pharrell Williams") == "Daft Punk|Pharrell Williams");
+    CHECK(split("Daft Punk Feat Pharrell") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk ft. Pharrell") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk FT Pharrell") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk featuring Pharrell & Nile") == "Daft Punk|Pharrell & Nile");
+    CHECK(split("Daft Punk (feat. Pharrell)") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk [ft. Pharrell]") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk (featuring Pharrell)") == "Daft Punk|Pharrell");
+    CHECK(split("  Daft Punk  feat.  Pharrell  ") == "Daft Punk|Pharrell");
+    // Whole words only, and nothing else is split.
+    CHECK(split("Daft Punk") == "Daft Punk|");
+    CHECK(split("Defeat") == "Defeat|");
+    CHECK(split("Soft Machine") == "Soft Machine|");
+    CHECK(split("Left feather") == "Left feather|");
+    CHECK(split("Ft Lauderdale") == "Ft Lauderdale|");
+    CHECK(split("feat. Nobody") == "feat. Nobody|");
+    CHECK(split("Band ft.") == "Band ft.|");
+    CHECK(split("A, B & C / D and E") == "A, B & C / D and E|");
+    CHECK(split("") == "|");
+
+    LocalScan scan;
+    const auto track = [&](const char *path, const char *artist, const char *albumArtist, const char *album) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.albumArtist = albumArtist; t.album = album; t.title = path;
+        scan.tracks.append(t);
+    };
+    track("/d/1.mp3", "Daft Punk", "", "Discovery");
+    track("/d/2.mp3", "Daft Punk feat. Romanthony", "", "Discovery");
+    track("/d/3.mp3", "daft punk (ft. Todd Edwards)", "", "Discovery");
+    track("/x/1.mp3", "Pharrell", "", "Single");
+    track("/x/2.mp3", "Pharrell feat. Somebody", "Daft Punk feat. Pharrell", "Collab");
+    AlbumIndex index;
+    index.rebuild(scan);
+    CHECK(index.artists().listed().size() == 2);
+    CHECK(index.artists().performers(0) == index.artists().performers(1) && index.artists().performers(1) == index.artists().performers(2));
+    CHECK(index.artists().label(index.artists().performers(0).value(0)) == "Daft Punk");
+    CHECK(index.keyForRow(0) == index.keyForRow(1) && index.keyForRow(1) == index.keyForRow(2));
+    CHECK(index.rowsForArtist("Daft Punk") == (QVector<int>{0, 1, 2}));
+    CHECK(index.rowsForArtist("Daft Punk feat. Romanthony") == (QVector<int>{0, 1, 2})); // a track's credit leads to the artist
+    CHECK(index.keysForArtist("daft punk ft. anyone") == index.keysForArtist("Daft Punk"));
+    // Pharrell is a performer of the last track, and the album credit "Daft Punk feat. Pharrell" is Daft Punk's.
+    CHECK(index.artists().performers(4) == index.artists().performers(3));
+    CHECK(index.artists().label(index.artists().performers(3).value(0)) == "Pharrell");
+    CHECK(index.artists().credit(4) == index.artists().performers(0).value(0));
+    CHECK(index.rowsForArtist("Pharrell") == (QVector<int>{4, 3})); // album by album: Collab, then Single
+    // Search still finds the guest on the track.
+    CHECK(index.matches(1, Grouping::key("romanthony")) && !index.matches(0, Grouping::key("romanthony")));
+}
+
 void testDuplicateWinners()
 {
     LocalTrack a;
@@ -746,6 +802,7 @@ int main(int argc, char **argv)
     testCaseInsensitiveGrouping();
     testAccentGrouping();
     testAmpersandAndAnd();
+    testFeaturedArtists();
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

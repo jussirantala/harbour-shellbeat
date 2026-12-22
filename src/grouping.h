@@ -16,6 +16,16 @@ QString key(const QString &text);
 // "simon and" and "simon &" both find Simon & Garfunkel while a search for "and" still finds "Band".
 QString searchText(const QString &text);
 
+// An artist credit split into the main artist and the featured artists:
+// "X feat. Y", "X feat Y", "X ft. Y", "X ft Y", "X featuring Y", "X (feat. Y)" and "X [ft. Y]" (any case, on word
+// boundaries) give main "X" and featured "Y". Credits without such a part, and credits that would leave no main artist,
+// are returned whole. Nothing else is split: commas, "&", "/" and "and" belong to the name.
+struct FeaturedCredit {
+    QString main;
+    QString featured;
+};
+FeaturedCredit splitFeatured(const QString &credit);
+
 // The text for display: invisible characters removed and whitespace collapsed, otherwise as tagged.
 QString tidy(const QString &text);
 

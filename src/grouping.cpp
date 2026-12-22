@@ -2,6 +2,8 @@
 
 #include "localmusic.h"
 
+#include <QRegularExpression>
+
 #include <algorithm>
 
 namespace Grouping {
@@ -126,6 +128,19 @@ QString searchText(const QString &text)
     return plain + QLatin1Char('\n') + spelled.replace(QLatin1String(" & "), QLatin1String(" and "));
 }
 
+FeaturedCredit splitFeatured(const QString &credit)
+{
+    static const QRegularExpression featured(
+        QStringLiteral(R"((?:\s*[(\[]\s*(?:featuring|feat|ft)\b(?:\.\s*|\s+)(.+?)\s*[)\]]\s*$)|(?:\s+(?:featuring|feat|ft)\b(?:\.\s*|\s+)(.+)$))"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    const QRegularExpressionMatch match = featured.match(credit);
+    if (!match.hasMatch()) return {credit, QString()};
+    const QString main = credit.left(match.capturedStart()).trimmed();
+    const QString guest = (match.captured(1).isEmpty() ? match.captured(2) : match.captured(1)).trimmed();
+    if (main.isEmpty() || guest.isEmpty()) return {credit, QString()};
+    return {main, guest};
+}
+
 namespace {
 int upperCount(const QString &text)
 {
@@ -170,7 +185,10 @@ QString ArtistGroups::resolve(const QString &idOrName) const
 {
     if (m_groups.contains(idOrName)) return idOrName;
     const QString byName = QStringLiteral("n:") + Grouping::key(idOrName);
-    return m_groups.contains(byName) ? byName : QString();
+    if (m_groups.contains(byName)) return byName;
+    // A credit with a featured part ("X feat. Y") is the artist X.
+    const QString byMain = QStringLiteral("n:") + Grouping::key(Grouping::splitFeatured(idOrName).main);
+    return m_groups.contains(byMain) ? byMain : QString();
 }
 
 void ArtistGroups::build(const LocalScan &scan)
@@ -183,14 +201,16 @@ void ArtistGroups::build(const LocalScan &scan)
     QSet<QString> listed;
     for (int row = 0; row < count; ++row) {
         const LocalTrack &track = scan.tracks.at(row);
-        const QString performer = QStringLiteral("n:") + Grouping::key(track.artist);
+        // The featured part of a credit ("X feat. Y") is not part of the artist.
+        const QString artist = Grouping::splitFeatured(track.artist).main;
+        const QString performer = QStringLiteral("n:") + Grouping::key(artist);
         m_performers[row] = QStringList{performer};
-        ++m_groups[performer].variants[Grouping::tidy(track.artist)];
+        ++m_groups[performer].variants[Grouping::tidy(artist)];
         listed.insert(performer);
-        const QString credit = albumCredit(track);
+        const QString credit = Grouping::splitFeatured(albumCredit(track)).main;
         const QString creditId = QStringLiteral("n:") + Grouping::key(credit);
         m_credit[row] = creditId;
-        if (Grouping::tidy(credit) != Grouping::tidy(track.artist)) ++m_groups[creditId].variants[Grouping::tidy(credit)];
+        if (Grouping::tidy(credit) != Grouping::tidy(artist)) ++m_groups[creditId].variants[Grouping::tidy(credit)];
     }
     for (auto it = m_groups.begin(); it != m_groups.end(); ++it) it->label = Grouping::chooseLabel(it->variants);
     for (const QString &id : listed) m_listed.append(id);

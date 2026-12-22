@@ -56,14 +56,15 @@ bool nameLess(const QString &a, const QString &b);
 QString albumCredit(const LocalTrack &track);
 
 // Which artist group every track belongs to. Artists are grouped by Grouping::key of their name, so "ABBA", "Abba" and
-// " abba " are one artist. A group id is an opaque string; names given to resolve() are accepted as well.
+// " abba " are one artist. A credit such as "X feat. Y" belongs to the main artist X; Y is only a guest of the track.
+// A group id is an opaque string; names given to resolve() are accepted as well.
 class ArtistGroups
 {
 public:
     void build(const LocalScan &scan);
     // Group ids of the track's performers, in tag order.
     const QStringList &performers(int row) const { return m_performers.at(row); }
-    // Group id of the album credit (album artist, else the first performer).
+    // Group id of the album credit (album artist, else the first performer), without any featured part.
     const QString &credit(int row) const { return m_credit.at(row); }
     // The label to show; empty for the unknown artist.
     QString label(const QString &id) const;
