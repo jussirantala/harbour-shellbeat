@@ -342,8 +342,20 @@ void Library::startIndex()
         emit libraryChanged();
         emit scanChanged();
         emit sourcesChanged();
+        applyPendingRemovals();
     });
     worker->start();
+}
+
+void Library::applyPendingRemovals()
+{
+    if (scanning()) return;
+    const QStringList folders = m_pendingFolderRemovals;
+    const QStringList sources = m_pendingSourceRemovals;
+    m_pendingFolderRemovals.clear();
+    m_pendingSourceRemovals.clear();
+    for (const QString &id : sources) removeSftpSource(id);
+    for (const QString &path : folders) removeFolder(path);
 }
 
 QStringList Library::allowedRoots() const
@@ -427,7 +439,11 @@ QVariantList Library::localFolders() const
 
 void Library::removeFolder(const QString &path)
 {
-    if (scanning() || !m_folders.removeOne(path)) return;
+    if (scanning()) {
+        if (m_folders.contains(path) && !m_pendingFolderRemovals.contains(path)) m_pendingFolderRemovals.append(path);
+        return;
+    }
+    if (!m_folders.removeOne(path)) return;
     m_settings.setValue(QStringLiteral("localFolders"), m_folders);
     SourceStore::setFolderEnabled(path, true); // forget the switch
     m_disabledFolders.removeAll(path);
@@ -1248,7 +1264,10 @@ QString Library::saveSftpSource(const QVariantMap &fields)
 
 void Library::removeSftpSource(const QString &id)
 {
-    if (scanning()) return;
+    if (scanning()) {
+        if (!m_pendingSourceRemovals.contains(id)) m_pendingSourceRemovals.append(id);
+        return;
+    }
     for (int i = 0; i < m_sources.size(); ++i) {
         if (m_sources.at(i).id != id) continue;
         const SftpSource removed = m_sources.at(i);

@@ -247,6 +247,34 @@ int main(int argc, char **argv)
         withPins.replaceTrustedHost("pin.example", 2200, "bogus"); // not a fingerprint: ignored
         CHECK(withPins.trustedHostKey("pin.example", 2200) == "SHA256:new");
     }
+    // A removal confirmed during a scan is applied when the scan ends, not dropped.
+    {
+        SftpSource d;
+        d.id = SourceStore::newId(); d.name = "pending";
+        SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{d});
+        Library busy;
+        auto sourceCount = [&] { return busy.sftpSources().size(); };
+        auto settle = [&] {
+            for (int i = 0; i < 200 && busy.scanning(); ++i) {
+                QEventLoop wait;
+                QTimer::singleShot(50, &wait, &QEventLoop::quit);
+                wait.exec();
+            }
+        };
+        settle();
+        const int before = sourceCount();
+        busy.rescan();
+        CHECK(busy.scanning());
+        busy.removeSftpSource(d.id);
+        CHECK(sourceCount() == before); // still listed while the scan runs
+        settle();
+        for (int i = 0; i < 20 && sourceCount() == before; ++i) {
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        CHECK(sourceCount() == before - 1);
+    }
     std::puts("tst_library: all checks passed");
     return 0;
 }

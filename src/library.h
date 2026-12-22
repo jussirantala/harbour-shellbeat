@@ -283,6 +283,7 @@ private:
     bool folderEnabled(const QString &path) const { return !m_disabledFolders.contains(path); }
     void loadCachedRemoteTracks();
     void loadCachedLocalTracks();
+    void applyPendingRemovals();
     AppSettings m_settings;
     QStringList m_folders;
     QStringList m_disabledFolders;
@@ -299,6 +300,9 @@ private:
     LibraryIndexThread *m_indexWorker = nullptr;
     quint64 m_indexRevision = 0;
     bool m_finishingScan = false;
+    // Removals the user confirmed while a scan or an index update was running; applied when it ends.
+    QStringList m_pendingFolderRemovals;
+    QStringList m_pendingSourceRemovals;
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning
     StreamServer m_stream;
