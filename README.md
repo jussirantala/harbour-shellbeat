@@ -70,7 +70,7 @@ Sailjail sandbox) but is not in the store yet.
 
 ### Library
 
-- Artists, albums and tracks tabs, search, and album and artist pages. Search keeps focus as results change.
+- Artists, Albums and Playlists tabs, search, and album and artist pages. Search keeps focus as results change.
   Album years appear when available. An artist with a single album opens that album directly.
   Compilations in the same release folder use the album-artist tag to appear together without changing individual track credits.
   Same-titled releases in separate folders stay separate, while standard CD/Disc/Disk subfolders can share one album.

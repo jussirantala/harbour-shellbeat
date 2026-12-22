@@ -43,15 +43,18 @@ Two kinds of sources provide files:
 
 Directory walking and tag reading happen on worker threads. Each worker thread
 keeps **one SSH session** of its own: libssh2 sessions are not safe to share
-across threads, and one session per thread keeps the scan parallel without
-opening a new connection per file.
+across threads, and one session per thread avoids opening a new connection per
+file. Local folders are scanned in the background while servers are scanned one
+after another, not in parallel.
 
 ## Scanner
 
 The Scanner walks the source tree and turns files into library entries.
 
-- Files are **skipped when unchanged**, decided from size and modification time,
-  so rescans are cheap and the library stays correct between launches.
+- Files are **skipped when unchanged**, decided from size and modification time, for local files and for
+  servers alike, so rescans are cheap and the library stays correct between launches. The app starts from the
+  cached index at once and scans only the local folders in the background; a server is listed again when you
+  rescan.
 - **Server-side scan:** if `ffprobe` is found on the server (in `PATH`, `~/.local/bin` or `~/bin`),
   it runs over SSH and only metadata records come back. Finished records are kept if a scan breaks.
 - **SFTP fallback:** without `ffprobe`, Shellbeat reads the head and tail of each file with partial
@@ -113,7 +116,7 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
   an SSH exec channel (the file name is single-quoted for the remote shell) and relays stdout through the same
   loopback server as `audio/ogg`. The stream cannot seek, so a seek restarts it at the new time and the app adds
   that offset to the displayed position. The encoder output is written to the same kind of cache file and ffmpeg runs
-  ahead of the player. Nothing is written on the server (no temporary files, cache, logs or pid files); the remote process ends when the player disconnects and the channel closes.
+  ahead of the player. Nothing is written on the server (no temporary files, cache, logs or pid files); the remote process keeps running until the next track starts or playback is stopped, then the channel closes.
 
 ## Queue, playlists and lyrics
 
