@@ -119,7 +119,7 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
   loopback server as `audio/ogg`. The stream cannot seek, so a seek restarts it at the new time and the app adds
   that offset to the displayed position. The encoder output is written to the same kind of cache file and ffmpeg runs
   ahead of the player. Nothing is written on the server (no temporary files, cache, logs or pid files); the remote process keeps running until the next track starts or playback is stopped, then the channel closes.
-  The target is 64, 96, 128, 256 or 320 kbps. A track whose known bitrate is at most 1.25 times the target plays as the original (a 320 kbps MP3 at 256 or 320 kbps, for example), so it is not re-encoded.
+  The target is 64, 96, 128, 256 or 320 kbps. A track whose known bitrate is at most 110 % of the target plays as the original, so it is not re-encoded. The limits are 70.4, 105.6, 140.8, 281.6 and 352 kbps for the five targets; a 320 kbps MP3 plays as the original at 320 kbps but is re-encoded at 256 kbps and below.
 
 ## Queue, playlists and lyrics
 

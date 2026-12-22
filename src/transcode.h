@@ -14,10 +14,13 @@ QByteArray ffmpegCheckCommand();
 const int ffmpegMissingStatus = 10;
 const int opusMissingStatus = 11;
 
-// Opus bitrate in kbit/s for the Data saver preset 0 (low), 1 (balanced), 2 (high); 0 for an invalid preset.
+// Opus bitrate in kbit/s for the Data saver preset 0 (64), 1 (96), 2 (128), 3 (256), 4 (320); 0 for an invalid preset.
 int opusKbpsForPreset(int preset);
 
-// True if the original at bitrateBps (bits per second, 0 = unknown) is at most 1.25 times the Opus target: re-encoding
+// A track plays as the original when its bitrate is at most this percentage of the Opus target.
+const int originalPassthroughPercent = 110;
+
+// True if the original at bitrateBps (bits per second, 0 = unknown) is at most 110 % of the Opus target: re-encoding
 // would save little data and lose quality. An unknown bitrate is never small enough.
 bool originalSmallEnough(int bitrateBps, int opusKbps);
 

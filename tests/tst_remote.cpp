@@ -355,11 +355,21 @@ void testTranscodeCommand()
     CHECK(opusKbpsForPreset(0) == 64 && opusKbpsForPreset(1) == 96 && opusKbpsForPreset(2) == 128 && opusKbpsForPreset(3) == 256 && opusKbpsForPreset(4) == 320 && opusKbpsForPreset(5) == 0 && opusKbpsForPreset(-1) == 0);
     CHECK(ffmpegTranscodeCommand("/a.flac", 0, 256).contains("-c:a libopus -b:a 256k -f ogg -"));
     CHECK(ffmpegTranscodeCommand("/a.flac", 0, 320).contains("-c:a libopus -b:a 320k -f ogg -"));
-    CHECK(originalSmallEnough(320000, 256) && originalSmallEnough(320000, 320) && !originalSmallEnough(320000, 128)); // a 320 kbps MP3 plays as the original at 256 and 320
+    CHECK(originalSmallEnough(320000, 320) && !originalSmallEnough(320000, 256) && !originalSmallEnough(320000, 128)); // a 320 kbps MP3 is small enough at 320
     CHECK(ffmpegCheckCommand().contains("libopus"));
     CHECK(originalSmallEnough(64000, 96) && originalSmallEnough(96000, 96));     // below, equal
-    CHECK(originalSmallEnough(120000, 96) && !originalSmallEnough(120001, 96));  // exactly 1.25x, just above
     CHECK(!originalSmallEnough(256000, 96) && !originalSmallEnough(0, 96) && !originalSmallEnough(-1, 96)); // above, unknown
+    CHECK(originalPassthroughPercent == 110);
+    // Each target passes up to 110 % of it (integer bps): just below, at and just above the threshold.
+    const struct { int kbps; int thresholdBps; } thresholds[] = {{64, 70400}, {96, 105600}, {128, 140800}, {256, 281600}, {320, 352000}};
+    for (const auto &t : thresholds) {
+        CHECK(originalSmallEnough(t.thresholdBps - 1, t.kbps));
+        CHECK(originalSmallEnough(t.thresholdBps, t.kbps));
+        CHECK(!originalSmallEnough(t.thresholdBps + 1, t.kbps));
+    }
+    CHECK(!originalSmallEnough(160000, 128));                                    // a 160 kbps MP3 is transcoded at 128
+    CHECK(originalSmallEnough(320000, 320) && !originalSmallEnough(320000, 256)); // a 320 kbps MP3 stays original at 320, not at 256
+    CHECK(!originalSmallEnough(320000, 128) && !originalSmallEnough(1000, 0));
 
     CHECK(parseStartSeconds("") == 0);
     CHECK(parseStartSeconds("ss=12.5") == 12.5);

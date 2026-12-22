@@ -32,7 +32,7 @@ int opusKbpsForPreset(int preset)
 
 bool originalSmallEnough(int bitrateBps, int opusKbps)
 {
-    return bitrateBps > 0 && opusKbps > 0 && qint64(bitrateBps) * 4 <= qint64(opusKbps) * 5000;
+    return bitrateBps > 0 && opusKbps > 0 && qint64(bitrateBps) * 100 <= qint64(opusKbps) * 1000 * originalPassthroughPercent;
 }
 
 QByteArray ffmpegTranscodeCommand(const QString &path, double startSeconds, int kbps)

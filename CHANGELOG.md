@@ -4,7 +4,8 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 
 ## Unreleased
 
-- **Data saver** has two new options in Settings → Playback preferences → Data saver sound quality: 256 kbps ("Very high", about 115 MB/h) and 320 kbps ("Maximum", about 144 MB/h). Existing choices (64, 96, 128) and the default (96) are unchanged. Tracks whose known bitrate is at most 1.25 times the target still play as the original, so a 320 kbps MP3 plays unchanged at 256 and 320 kbps.
+- **Data saver** has two new options in Settings → Playback preferences → Data saver sound quality: 256 kbps ("Very high", about 115 MB/h) and 320 kbps ("Maximum", about 144 MB/h). Existing choices (64, 96, 128) and the default (96) are unchanged.
+- Data saver plays a track as the original only when its known bitrate is at most 110 % of the target (was 125 %). The limits are 70.4, 105.6, 140.8, 281.6 and 352 kbps for 64, 96, 128, 256 and 320 kbps: a 320 kbps MP3 still plays as the original at 320 kbps, while a 160 kbps MP3 is now re-encoded at 128 kbps.
 
 ## 0.5.2 - 2026-12-22
 

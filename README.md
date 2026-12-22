@@ -67,8 +67,8 @@ Sailjail sandbox) but is not in the store yet.
   commands.** It applies from the next track; seeking restarts the stream at the new position; the server
   encodes ahead of playback into the same temporary cache file (no backpressure); stopping
   or skipping closes the SSH channel, which ends the remote process. Local tracks are never affected.
-  Tracks whose known bitrate is at most 1.25 times the target play as the original instead (no re-encode).
-  For example, at 256 or 320 kbps a 320 kbps MP3 plays as the original, while at 128 kbps it is re-encoded.
+  Tracks whose known bitrate is at most 110 % of the target play as the original instead (no re-encode).
+  For example, at 320 kbps (limit 352 kbps) a 320 kbps MP3 plays as the original, while at 256 kbps (limit 281.6) it and at 128 kbps (limit 140.8) a 160 kbps MP3 are re-encoded.
   **Nothing is written on the server** (no temporary files, cache, logs or pid files); files are only
   read. If the server cannot do it, Shellbeat asks before playing the original quality and never
   switches silently.
