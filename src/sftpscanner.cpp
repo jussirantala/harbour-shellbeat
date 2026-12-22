@@ -40,7 +40,9 @@ Listing listMusic(SshClient &client, const QString &root, const ScanProgress &pr
             const QString path = joinPath(current.first, entry.name);
             if (entry.isDir) {
                 if (current.second < maxDepth) pending.append(qMakePair(path, current.second + 1));
-            } else if (isMusicFileName(entry.name) && listing.files.size() < maxFiles) {
+                else listing.complete = false; // not looked into: its files must not be dropped from the cache
+            } else if (isMusicFileName(entry.name)) {
+                if (listing.files.size() >= maxFiles) { listing.complete = false; continue; }
                 LocalTrack t;
                 t.path = path;
                 t.size = entry.size;
