@@ -53,11 +53,57 @@ QString tidy(const QString &text)
     return withoutInvisible(text).simplified();
 }
 
+namespace {
+// The combining diacritical blocks. Marks of other scripts (kana voicing marks, Indic vowel signs, Hebrew and Arabic points)
+// change the letter and are kept.
+bool isDiacriticMark(ushort ch)
+{
+    return (ch >= 0x0300 && ch <= 0x036F) || (ch >= 0x1AB0 && ch <= 0x1AFF) || (ch >= 0x1DC0 && ch <= 0x1DFF)
+           || (ch >= 0x20D0 && ch <= 0x20FF) || (ch >= 0xFE20 && ch <= 0xFE2F);
+}
+
+bool isCyrillic(ushort ch) { return ch >= 0x0400 && ch <= 0x052F; }
+
+// Drops the accents of Latin and Greek letters from NFKD text. Cyrillic keeps its marks: Й and И, Ё and Е are different letters.
+QString withoutAccents(const QString &decomposed)
+{
+    QString result;
+    result.reserve(decomposed.size());
+    ushort base = 0;
+    for (QChar ch : decomposed) {
+        if (isDiacriticMark(ch.unicode()) && !isCyrillic(base)) continue;
+        if (!isDiacriticMark(ch.unicode())) base = ch.unicode();
+        result.append(ch);
+    }
+    return result;
+}
+
+// Letters without a decomposition that are spelled with plain letters elsewhere (lowercase: the text is case folded).
+QString plainLetters(const QString &text)
+{
+    QString result;
+    result.reserve(text.size());
+    for (QChar ch : text) {
+        switch (ch.unicode()) {
+        case 0x00F8: result.append(QLatin1Char('o')); break;                 // ø
+        case 0x00E6: result.append(QLatin1String("ae")); break;              // æ
+        case 0x0153: result.append(QLatin1String("oe")); break;              // œ
+        case 0x00DF: result.append(QLatin1String("ss")); break;              // ß
+        case 0x0142: result.append(QLatin1Char('l')); break;                 // ł
+        case 0x0111: result.append(QLatin1Char('d')); break;                 // đ
+        case 0x00FE: result.append(QLatin1String("th")); break;              // þ
+        default: result.append(ch);
+        }
+    }
+    return result;
+}
+}
+
 QString key(const QString &text)
 {
-    QString result = withoutInvisible(text).normalized(QString::NormalizationForm_KC);
-    result = plainPunctuation(withoutInvisible(result));
-    return result.simplified().toCaseFolded();
+    QString result = plainPunctuation(withoutInvisible(text)).normalized(QString::NormalizationForm_KD);
+    result = withoutAccents(result).normalized(QString::NormalizationForm_C); // NFC puts Hangul and kana back together
+    return plainLetters(withoutInvisible(result).simplified().toCaseFolded());
 }
 
 namespace {

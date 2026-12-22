@@ -471,8 +471,7 @@ void testCaseInsensitiveGrouping()
     CHECK(Grouping::key("Two   Words") == Grouping::key("two words"));
     CHECK(Grouping::key(QString::fromUtf8("Wait\xE2\x80\xA6")) == Grouping::key("wait..."));
     CHECK(Grouping::key("").isEmpty() && Grouping::key("  \t ").isEmpty());
-    // Different names stay different: no accent folding, no punctuation removal, no "The" handling.
-    CHECK(Grouping::key(QString::fromUtf8("Mot\xC3\xB6rhead")) != Grouping::key("Motorhead"));
+    // Different names stay different: no punctuation removal, no "The" handling.
     CHECK(Grouping::key("AC/DC") != Grouping::key("AC DC"));
     CHECK(Grouping::key("The Who") != Grouping::key("Who"));
     // Labels: most uppercase wins, then more tracks, then the lexically smallest.
@@ -511,6 +510,60 @@ void testCaseInsensitiveGrouping()
     track("/m/live/1.mp3", "Abba", "Gold", "Five", 1);
     index.rebuild(scan);
     CHECK(index.keysForArtist("abba").size() == 2);
+}
+
+// Accents do not make names different, for grouping and for search; the label keeps the accented spelling.
+void testAccentGrouping()
+{
+    const auto u = [](const char *text) { return QString::fromUtf8(text); };
+    CHECK(Grouping::key(u("Mot\xC3\xB6rhead")) == Grouping::key("Motorhead"));
+    CHECK(Grouping::key(u("H\xC3\xA4\xC3\xA4y\xC3\xB6")) == Grouping::key("Haayo"));
+    CHECK(Grouping::key(u("Beyonc\xC3\xA9")) == Grouping::key("BEYONCE"));
+    CHECK(Grouping::key(u("Cafe\xCC\x81")) == Grouping::key("Caf\xC3\xA9")); // decomposed and composed forms
+    CHECK(Grouping::key(u("\xC3\x98rjan")) == Grouping::key("Orjan"));              // Ø
+    CHECK(Grouping::key(u("S\xC3\xB8ren \xC3\x86" "ble")) == Grouping::key("Soren Aeble"));
+    CHECK(Grouping::key(u("\xC5\x93uvre")) == Grouping::key("oeuvre"));
+    CHECK(Grouping::key(u("Stra\xC3\x9F" "e")) == Grouping::key("Strasse"));
+    CHECK(Grouping::key(u("\xC5\x81" "\xC3\xB3" "d\xC5\xBA")) == Grouping::key("Lodz"));
+    CHECK(Grouping::key(u("\xC4\x90" "or\xC4\x91" "e")) == Grouping::key("Dorde"));
+    CHECK(Grouping::key(u("\xC3\x9E" "or")) == Grouping::key("thor"));
+    CHECK(Grouping::key(u("\xC4\xB0stanbul")) == Grouping::key("istanbul"));
+    // Letters of other scripts keep what makes them different.
+    CHECK(Grouping::key(u("\xD0\x99" "\xD0\xBE")) != Grouping::key(u("\xD0\x98" "\xD0\xBE"))); // Й against И
+    CHECK(Grouping::key(u("\xE3\x81\x8B")) != Grouping::key(u("\xE3\x81\x8C")));                  // か against が
+    CHECK(Grouping::key(u("\xEA\xB0\x80")) == u("\xEA\xB0\x80"));                                // Hangul stays whole
+    CHECK(Grouping::key(u("\xE0\xA4\x95\xE0\xA4\xBF")) != Grouping::key(u("\xE0\xA4\x95")));      // Devanagari vowel sign
+    CHECK(Grouping::key("Mot\xC3\xB6rhead") != Grouping::key("Motor head"));
+
+    // The label of the group is the accented spelling.
+    CHECK(Grouping::chooseLabel({{u("Mot\xC3\xB6rhead"), 1}, {"Motorhead", 1}}) == u("Mot\xC3\xB6rhead"));
+    LocalScan scan;
+    const auto track = [&](const char *path, const QString &artist, const QString &album) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.album = album; t.title = path;
+        scan.tracks.append(t);
+    };
+    track("/m/1.mp3", "Motorhead", "Overkill");
+    track("/m/2.mp3", u("Mot\xC3\xB6rhead"), "Overkill");
+    track("/m/3.mp3", "motorhead", "OVERKILL");
+    track("/h/1.mp3", u("H\xC3\xA4\xC3\xA4y\xC3\xB6"), u("Y\xC3\xB6"));
+    track("/h/2.mp3", "Haayo", "Yo");
+    AlbumIndex index;
+    index.rebuild(scan);
+    CHECK(index.artists().listed().size() == 2);
+    const QString motorhead = index.artists().performers(0).value(0);
+    CHECK(index.artists().performers(1).value(0) == motorhead && index.artists().performers(2).value(0) == motorhead);
+    CHECK(index.artists().label(motorhead) == u("Mot\xC3\xB6rhead"));
+    CHECK(index.artists().label(index.artists().performers(3).value(0)) == u("H\xC3\xA4\xC3\xA4y\xC3\xB6"));
+    CHECK(index.artists().performers(3) == index.artists().performers(4));
+    // The same release folder, accented or not, is one album with the accented title.
+    CHECK(index.keyForRow(0) == index.keyForRow(1) && index.keyForRow(1) == index.keyForRow(2));
+    CHECK(index.albumLabel(index.keyForRow(0)) == "OVERKILL" || index.albumLabel(index.keyForRow(0)) == "Overkill");
+    CHECK(index.keysForArtist("motorhead") == index.keysForArtist(u("Mot\xC3\xB6rhead")));
+    CHECK(index.rowsForArtist("MOTORHEAD") == (QVector<int>{0, 1, 2}));
+    // Search matches the same way.
+    CHECK(index.matches(1, Grouping::key("motorhead")) && index.matches(0, Grouping::key(u("mot\xC3\xB6rhead"))));
+    CHECK(index.matches(3, Grouping::key("haayo")) && !index.matches(3, Grouping::key("motorhead")));
 }
 
 void testDuplicateWinners()
@@ -642,6 +695,7 @@ int main(int argc, char **argv)
     testAlbumOrderAndExtensions(d);
     testCompilationAlbumIndex(d);
     testCaseInsensitiveGrouping();
+    testAccentGrouping();
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

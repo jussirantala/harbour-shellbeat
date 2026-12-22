@@ -7,8 +7,9 @@
 // disk, in the cache and in the track rows are never changed.
 namespace Grouping {
 
-// Grouping key of a name or title: invisible characters removed, compatibility forms (NFKC) and typographic quotes,
-// dashes and ellipses made plain, whitespace collapsed, case folded. Empty text gives an empty key.
+// Grouping key of a name or title: invisible characters removed, typographic quotes, dashes and ellipses made plain,
+// compatibility forms decomposed (NFKD) and the accents of Latin and Greek letters dropped (a to ä, o to ö; ø, æ, œ, ß,
+// ł, đ and þ become o, ae, oe, ss, l, d and th), whitespace collapsed, case folded. Empty text gives an empty key.
 QString key(const QString &text);
 
 // The text for display: invisible characters removed and whitespace collapsed, otherwise as tagged.
