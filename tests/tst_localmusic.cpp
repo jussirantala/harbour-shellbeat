@@ -628,15 +628,19 @@ void testFeaturedArtists()
         return c.main + "|" + c.featured;
     };
     CHECK(split("Daft Punk feat. Pharrell Williams") == "Daft Punk|Pharrell Williams");
-    CHECK(split("Daft Punk Feat Pharrell") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk Feat Pharrell") == "Daft Punk Feat Pharrell|");
     CHECK(split("Daft Punk ft. Pharrell") == "Daft Punk|Pharrell");
-    CHECK(split("Daft Punk FT Pharrell") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk FT Pharrell") == "Daft Punk FT Pharrell|");
     CHECK(split("Daft Punk featuring Pharrell & Nile") == "Daft Punk|Pharrell & Nile");
     CHECK(split("Daft Punk (feat. Pharrell)") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk (Feat Pharrell)") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk [FT Pharrell]") == "Daft Punk|Pharrell");
     CHECK(split("Daft Punk [ft. Pharrell]") == "Daft Punk|Pharrell");
     CHECK(split("Daft Punk (featuring Pharrell)") == "Daft Punk|Pharrell");
     CHECK(split("  Daft Punk  feat.  Pharrell  ") == "Daft Punk|Pharrell");
     // Whole words only, and nothing else is split.
+    CHECK(split("Little Feat") == "Little Feat|");
+    CHECK(split("Little Feat & Friends") == "Little Feat & Friends|");
     CHECK(split("Daft Punk") == "Daft Punk|");
     CHECK(split("Defeat") == "Defeat|");
     CHECK(split("Soft Machine") == "Soft Machine|");

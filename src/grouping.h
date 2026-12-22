@@ -22,8 +22,7 @@ QString searchText(const QString &text);
 QStringList musicBrainzIds(const QString &text);
 
 // An artist credit split into the main artist and the featured artists:
-// "X feat. Y", "X feat Y", "X ft. Y", "X ft Y", "X featuring Y", "X (feat. Y)" and "X [ft. Y]" (any case, on word
-// boundaries) give main "X" and featured "Y". Credits without such a part, and credits that would leave no main artist,
+// "X feat. Y", "X ft. Y", "X featuring Y", "X (feat Y)" and "X [ft Y]" (any case) give main "X" and featured "Y". Credits without such a part, and credits that would leave no main artist,
 // are returned whole. Nothing else is split: commas, "&", "/" and "and" belong to the name.
 struct FeaturedCredit {
     QString main;

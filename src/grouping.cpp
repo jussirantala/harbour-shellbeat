@@ -142,7 +142,7 @@ QStringList musicBrainzIds(const QString &text)
 FeaturedCredit splitFeatured(const QString &credit)
 {
     static const QRegularExpression featured(
-        QStringLiteral(R"((?:\s*[(\[]\s*(?:featuring|feat|ft)\b(?:\.\s*|\s+)(.+?)\s*[)\]]\s*$)|(?:\s+(?:featuring|feat|ft)\b(?:\.\s*|\s+)(.+)$))"),
+        QStringLiteral(R"((?:\s*[(\[]\s*(?:featuring|feat|ft)\b(?:\.\s*|\s+)(.+?)\s*[)\]]\s*$)|(?:\s+(?:featuring\b(?:\.\s*|\s+)|(?:feat|ft)\.\s*)(.+)$))"),
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     const QRegularExpressionMatch match = featured.match(credit);
     if (!match.hasMatch()) return {credit, QString()};
