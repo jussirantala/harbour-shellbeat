@@ -2,7 +2,7 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
-## Unreleased
+## 0.5.3 - 2026-12-22
 
 - Tracks of a switched-off source are hidden in the queue and in playlists (they stay stored and return in their places when the source is switched on). Queue and playlist counts, Next and Previous, and reordering and removing only deal with the entries shown. A playlist whose entries all come from switched-off sources is hidden, also from Add to playlist; empty playlists stay, and a new playlist with the same name is a separate one. Exporting a playlist as M3U8 still writes every entry.
 - If the current queue entry belongs to a switched-off source (at launch, or when you switch the source off while it is not playing), the mini player, Now playing, the app cover and the lock screen move to the next available track without starting it, or show no track when none is available. "Can't play this file" no longer appears just because the queue only holds tracks of switched-off sources. A track that is playing keeps playing and is skipped afterwards.
