@@ -127,8 +127,13 @@ void localCover(const QString &path, QImage *image)
 QHash<QString, qint64> connectFailures; // source id -> time of the last failed connection (ms since epoch); under remoteMutex
 constexpr qint64 connectRetryMs = 60 * 1000;
 
+// A session idle for this long is probably dropped by the server or a NAT: start a fresh one instead of using it.
+qint64 remoteClientLastUse = 0; // ms since epoch; under remoteMutex
+constexpr qint64 sessionIdleMs = 30 * 1000;
+
 bool remoteSession(const QString &sourceId, SshClient **client)
 {
+    if (remoteClient && QDateTime::currentMSecsSinceEpoch() - remoteClientLastUse > sessionIdleMs) remoteClient.reset();
     if (!remoteClient || remoteClientSource != sourceId) {
         remoteClient.reset();
         SftpSource source;
@@ -146,6 +151,7 @@ bool remoteSession(const QString &sourceId, SshClient **client)
         remoteClient = std::move(fresh);
         remoteClientSource = sourceId;
     }
+    remoteClientLastUse = QDateTime::currentMSecsSinceEpoch();
     *client = remoteClient.get();
     return true;
 }
@@ -157,9 +163,16 @@ QImage remoteCover(const QString &sourceId, const QString &path)
     QString error;
     const QString folderPrefix = path.left(path.lastIndexOf(QLatin1Char('/')) + 1);
     QVector<SftpEntry> entries;
-    if (!client->listDirectory(folderPrefix.isEmpty() ? QStringLiteral(".") : folderPrefix, &entries, &error)) {
+    const QString folder = folderPrefix.isEmpty() ? QStringLiteral(".") : folderPrefix;
+    if (!client->listDirectory(folder, &entries, &error)) {
+        // The session may have gone stale: connect once more and retry before giving up on this album.
         remoteClient.reset();
-        return {};
+        client = nullptr;
+        entries.clear();
+        if (!remoteSession(sourceId, &client) || !client->listDirectory(folder, &entries, &error)) {
+            remoteClient.reset();
+            return {};
+        }
     }
     for (const QString &wanted : folderCoverNames()) {
         for (const SftpEntry &entry : entries) {
