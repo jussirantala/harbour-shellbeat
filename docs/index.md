@@ -24,8 +24,9 @@ described in [Development](development/).
 <div class="gallery" role="region" aria-label="Screenshots" tabindex="0">
     <figure><div class="phone"><img src="{{ '/screenshots/library-albums.png' | relative_url }}" alt="Library, Albums tab" loading="lazy"></div><figcaption>Library: albums with artist and year</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/album.png' | relative_url }}" alt="Album page" loading="lazy"></div><figcaption>Album page</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/download-menu.png' | relative_url }}" alt="Track menu with Download" loading="lazy"></div><figcaption>Download the original file</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/now-playing.png' | relative_url }}" alt="Now playing with cover art" loading="lazy"></div><figcaption>Now playing</figcaption></figure>
-    <figure><div class="phone"><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" alt="Now playing with lyrics (text blurred)" loading="lazy"></div><figcaption>Now playing with lyrics (blurred here)</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" alt="Now playing with synced lyrics" loading="lazy"></div><figcaption>Now playing with synced lyrics</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/queue.png' | relative_url }}" alt="Queue" loading="lazy"></div><figcaption>Queue</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/sources.png' | relative_url }}" alt="Sources with on/off switches" loading="lazy"></div><figcaption>Sources with on/off switches (details hidden)</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/settings.png' | relative_url }}" alt="Playback preferences" loading="lazy"></div><figcaption>Playback preferences</figcaption></figure>
