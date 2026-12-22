@@ -1312,66 +1312,66 @@
     <name>SourceConnect</name>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Peruttu</translation>
     </message>
     <message>
         <source>The alternative address presents a different host key than the main address. It was not used.</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihtoehtoinen osoite tarjoaa eri isäntäavaimen kuin pääosoite. Sitä ei käytetty.</translation>
     </message>
     <message>
         <source>WARNING: the main address (%1) presented a changed host key. Connected through the trusted alternative address.</source>
-        <translation type="unfinished"></translation>
+        <translation>VAROITUS: pääosoite (%1) tarjosi muuttuneen isäntäavaimen. Yhteys muodostettiin luotetun vaihtoehtoisen osoitteen kautta.</translation>
     </message>
     <message>
         <source>WARNING: the server's host key has changed. Scanning was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>VAROITUS: palvelimen isäntäavain on muuttunut. Skannaus keskeytettiin.</translation>
     </message>
     <message>
         <source>The server's host key is not trusted yet. Test the connection to review it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelimen isäntäavaimeen ei vielä luoteta. Tarkista se testaamalla yhteys.</translation>
     </message>
 </context>
 <context>
     <name>SftpScanner</name>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Peruttu</translation>
     </message>
     <message>
         <source>Cannot list the music folder: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Musiikkikansion sisältöä ei voi lukea: %1</translation>
     </message>
     <message>
         <source>Listing folders (%1), %2 music files</source>
-        <translation type="unfinished"></translation>
+        <translation>Käydään läpi kansioita (%1), %2 musiikkitiedostoa</translation>
     </message>
     <message>
         <source>Connecting…</source>
-        <translation type="unfinished"></translation>
+        <translation>Yhdistetään…</translation>
     </message>
     <message>
         <source>Connection failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Yhteys epäonnistui: %1</translation>
     </message>
     <message>
         <source>Cannot open SFTP: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>SFTP-yhteyttä ei voi avata: %1</translation>
     </message>
     <message>
         <source>Server scan: %1 of %2 files</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelinskannaus: %1/%2 tiedostoa</translation>
     </message>
     <message>
         <source>Connection lost during server scan</source>
-        <translation type="unfinished"></translation>
+        <translation>Yhteys katkesi palvelinskannauksen aikana</translation>
     </message>
     <message>
         <source>SFTP fallback: %1 of %2 files</source>
-        <translation type="unfinished"></translation>
+        <translation>SFTP-varatapa: %1/%2 tiedostoa</translation>
     </message>
     <message>
         <source>%1 files could not be read</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 tiedostoa ei voitu lukea</translation>
     </message>
 </context>
 </TS>
