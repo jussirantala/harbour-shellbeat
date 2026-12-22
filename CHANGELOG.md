@@ -2,10 +2,19 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
-## 0.6.0 - 2026-12-22
+## 0.5.1 - 2026-12-22
 
 - Alternative address for SFTP servers (for example the VPN address): used when the main address can't be reached. The address that worked last is tried first, the other starts after a short head start, and the first to connect wins. It is accepted only with the same host key as the main address; a different key is never trusted automatically. The connection test reports each address; Now playing marks the alternative address while it is in use.
 - Artists and albums that differ only in case, extra spaces, invisible characters, full-width forms or typographic quotes and dashes are shown as one (for example ABBA / Abba / abba). The files' tags are not changed.
+- Faster start: local tracks are cached and the saved queue and library are available at once; only changed files are read again.
+- Large queues (thousands of tracks) no longer slow the GUI; the playing position is saved with a small write.
+- Pausing no longer drops the player's connection to the app's loopback server.
+- Quitting cancels running scans and connection checks and no longer waits indefinitely or kills threads.
+- A changed SFTP host key can be replaced from the server's page after an explicit confirmation (both fingerprints are shown); removing the last server that uses a host and port forgets its pinned key.
+- Removing a server or folder while a scan runs is applied when the scan ends. A listing that hit the depth or file limit is no longer treated as complete. Switching a server from a key to a password deletes the imported key.
+- Data saver asks about original quality once (not for every track, and not while the app is in the background); repeated failures stop playback instead of skipping through the queue.
+- The cover connection reconnects once when it has gone stale. The playlist and library databases use WAL with immediate write transactions, and adding to a playlist reports a failure.
+- Opening an album from the Albums tab shows its title. Online lookups (LRCLIB, MusicBrainz) encode `+` in names correctly. The port is validated before trusting a host key.
 - Albums with the same title are kept apart when they come from different release folders (including numbered disc
   subfolders); guest performers no longer split an album whose tracks share an album artist. The duplicate filter no
   longer hides songs of distinct same-title releases.
