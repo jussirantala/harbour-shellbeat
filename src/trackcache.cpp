@@ -6,6 +6,7 @@
 #include <QSet>
 #include <QSqlQuery>
 #include <QVariant>
+#include <algorithm>
 #include <atomic>
 #include <limits>
 
@@ -67,37 +68,47 @@ TrackCache::TrackCache(const QString &databasePath)
     if (!db.open()) return;
     QSqlQuery query(db);
     enableWal(query, databasePath);
-    if (!query.exec(QStringLiteral(
-        "CREATE TABLE IF NOT EXISTS tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, "
-        "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, bitrate INTEGER, sampleRate INTEGER, lossless INTEGER, year INTEGER, albumArtist TEXT, "
-        "PRIMARY KEY (source, path))"))) return;
-    if (!beginWrite(db)) return;
-    if (!query.exec(QStringLiteral("PRAGMA table_info(tracks)"))) { db.rollback(); return; }
+    const auto readColumns = [&](QSet<QString> *columns) {
+        columns->clear();
+        if (!query.exec(QStringLiteral("PRAGMA table_info(tracks)"))) return false;
+        while (query.next()) columns->insert(query.value(1).toString());
+        query.finish();
+        return true;
+    };
+    const QList<QPair<QString, QString>> migrations = {
+        {QStringLiteral("bitrate"), QStringLiteral("INTEGER")},
+        {QStringLiteral("sampleRate"), QStringLiteral("INTEGER")},
+        {QStringLiteral("lossless"), QStringLiteral("INTEGER")},
+        {QStringLiteral("year"), QStringLiteral("INTEGER")},
+        {QStringLiteral("albumArtist"), QStringLiteral("TEXT")},
+        {QStringLiteral("indexedDurationMs"), QStringLiteral("INTEGER")},
+        // MusicBrainz ids: NULL until the file has been read for them, which makes the next scan read it again once.
+        {QStringLiteral("mbids"), QStringLiteral("TEXT")},
+        {QStringLiteral("creditValues"), QStringLiteral("TEXT")}
+    };
     QSet<QString> columns;
-    while (query.next()) columns.insert(query.value(1).toString());
-    query.finish();
-    for (const QString &column : {QStringLiteral("bitrate"), QStringLiteral("sampleRate"), QStringLiteral("lossless"), QStringLiteral("year")}) {
-        if (!columns.contains(column) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN %1 INTEGER").arg(column))) {
+    if (!readColumns(&columns)) return;
+    if (std::all_of(migrations.cbegin(), migrations.cend(), [&](const QPair<QString, QString> &column) {
+        return columns.contains(column.first);
+    })) {
+        m_open = true;
+        return;
+    }
+    if (!beginWrite(db)) return;
+    // Another opener may have finished the migration while this connection waited for the write lock.
+    if (!readColumns(&columns)) { db.rollback(); return; }
+    if (columns.isEmpty() && !query.exec(QStringLiteral(
+        "CREATE TABLE tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, "
+        "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, PRIMARY KEY (source, path))"))) {
+        db.rollback();
+        return;
+    }
+    for (const auto &column : migrations) {
+        if (!columns.contains(column.first) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN %1 %2")
+                                                           .arg(column.first, column.second))) {
             db.rollback();
             return;
         }
-    }
-    if (!columns.contains(QStringLiteral("albumArtist")) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN albumArtist TEXT"))) {
-        db.rollback();
-        return;
-    }
-    if (!columns.contains(QStringLiteral("indexedDurationMs")) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN indexedDurationMs INTEGER"))) {
-        db.rollback();
-        return;
-    }
-    // MusicBrainz ids: NULL until the file has been read for them, which makes the next scan read it again once.
-    if (!columns.contains(QStringLiteral("mbids")) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN mbids TEXT"))) {
-        db.rollback();
-        return;
-    }
-    if (!columns.contains(QStringLiteral("creditValues")) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN creditValues TEXT"))) {
-        db.rollback();
-        return;
     }
     m_open = db.commit();
 }

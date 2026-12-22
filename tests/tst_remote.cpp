@@ -261,6 +261,25 @@ void testCacheMusicBrainzIds()
     CHECK(!none.needsMetadataRefresh && cachedTrackIsCurrent(none, none.size, none.mtime));
 }
 
+void testCacheOpenWhileWriting()
+{
+    QTemporaryDir dir;
+    const QString file = dir.path() + "/library.sqlite";
+    TrackCache ready(file);
+    CHECK(ready.isOpen());
+    {
+        QSqlDatabase writer = QSqlDatabase::addDatabase("QSQLITE", "cache-writer");
+        writer.setDatabaseName(file);
+        CHECK(writer.open());
+        QSqlQuery query(writer);
+        CHECK(query.exec("BEGIN IMMEDIATE"));
+        TrackCache reader(file);
+        CHECK(reader.isOpen()); // an up-to-date cache does not need the writer's lock
+        CHECK(query.exec("ROLLBACK"));
+    }
+    QSqlDatabase::removeDatabase("cache-writer");
+}
+
 void testCacheMigration()
 {
     QTemporaryDir directory;
@@ -356,6 +375,7 @@ int main(int argc, char **argv)
     testStreamPathConcurrent();
     testCache();
     testCacheMigration();
+    testCacheOpenWhileWriting();
     testCacheMusicBrainzIds();
     testTagsFromGenericDevice();
     testTranscodeCommand();
