@@ -2,7 +2,7 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
-## Unreleased
+## 0.5.4 - 2026-12-22
 
 - Albums with the same title and artist are now one album even when their files are in different folders (for example a song both in `Classic Soul/` and in a `Greatest Songs` folder). They stay separate when both have a known year and the years differ, or both have a different MusicBrainz release id; same-titled albums by different artists, and albums without a title or artist, are not merged. This replaces the earlier rule that kept same-titled releases in separate folders apart.
 - Hide duplicates now also hides the second copy of a song in another folder of the same album. Copies of unknown length are matched by file size (within 5 %).

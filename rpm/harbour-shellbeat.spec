@@ -1,5 +1,5 @@
 Name:       harbour-shellbeat
-Version:    0.5.3
+Version:    0.5.4
 Release:    1
 Summary:    Music library and player for local folders and SFTP servers
 License:    PolyForm-Noncommercial-1.0.0
