@@ -10,9 +10,11 @@ Page {
     // After the "New playlist" dialog is gone, leave this page too.
     onStatusChanged: if (status === PageStatus.Active && closeWhenActive) pageStack.pop()
 
+    property bool addFailed: false
     function addTo(id) {
-        library.addToPlaylist(id, page.items)
-        pageStack.pop()
+        // Stay on the page when the playlist could not be written (the database was busy), so nothing is lost silently.
+        if (library.addToPlaylist(id, page.items)) pageStack.pop()
+        else addFailed = true
     }
 
     SilicaListView {
@@ -22,7 +24,7 @@ Page {
             width: parent.width
             PageHeader {
                 title: qsTr("Add to playlist")
-                description: qsTr("%n track(s)", "", page.items.length)
+                description: page.addFailed ? qsTr("Could not add the tracks. Try again.") : qsTr("%n track(s)", "", page.items.length)
             }
             BackgroundItem {
                 width: parent.width
@@ -30,8 +32,8 @@ Page {
                     var dialog = pageStack.push(Qt.resolvedUrl("NewPlaylistDialog.qml"))
                     dialog.accepted.connect(function() {
                         var id = library.createPlaylist(dialog.name)
-                        if (id >= 0) library.addToPlaylist(id, page.items)
-                        page.closeWhenActive = true
+                        if (id >= 0) page.addFailed = !library.addToPlaylist(id, page.items)
+                        page.closeWhenActive = !page.addFailed
                     })
                 }
                 Icon {

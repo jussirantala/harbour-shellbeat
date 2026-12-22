@@ -2,7 +2,9 @@
 // and restore logic, and M3U8 export escaping.
 
 #include "m3u.h"
+#include "localmusic.h"
 #include "playlists.h"
+#include "trackcache.h"
 #include "queuestate.h"
 
 #include <QCoreApplication>
@@ -10,7 +12,9 @@
 #include <QSqlQuery>
 #include <QVariant>
 #include <QTemporaryDir>
+#include <atomic>
 #include <cstdio>
+#include <thread>
 
 namespace {
 int failures = 0;
@@ -274,6 +278,42 @@ void testM3u()
 }
 }
 
+// The scan cache and the playlists share one database file; writes from both at once must all succeed.
+void testSharedDatabaseWrites(const QString &path)
+{
+    std::atomic<int> cacheFailures(0);
+    qint64 id = 0;
+    {
+        PlaylistStore store(path);
+        CHECK(store.isOpen());
+        id = store.create("Shared");
+    }
+    std::thread scan([&] {
+        TrackCache cache(path);
+        if (!cache.isOpen()) { ++cacheFailures; return; }
+        for (int round = 0; round < 40; ++round) {
+            QVector<LocalTrack> batch;
+            for (int i = 0; i < 50; ++i) {
+                LocalTrack t;
+                t.path = QString("/m/%1/%2.mp3").arg(round).arg(i);
+                t.title = "T";
+                batch.append(t);
+            }
+            if (!cache.store("srv", batch)) ++cacheFailures;
+        }
+    });
+    int appendFailures = 0;
+    PlaylistStore store(path);
+    for (int i = 0; i < 40; ++i) {
+        if (!store.append(id, {entry("", QString("/p/%1.mp3").arg(i))})) ++appendFailures;
+    }
+    scan.join();
+    CHECK(cacheFailures == 0);
+    CHECK(appendFailures == 0);
+    CHECK(store.entries(id).size() == 40);
+    CHECK(TrackCache(path).load("srv").size() == 2000);
+}
+
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
@@ -282,6 +322,7 @@ int main(int argc, char **argv)
     testPlaylists(db);
     testPersistence(db);
     testMigration(dir.path() + "/legacy.sqlite");
+    testSharedDatabaseWrites(dir.path() + "/shared.sqlite");
     testQueueState();
     testRepeat();
     testShuffle();

@@ -8,6 +8,20 @@
 #include <limits>
 
 namespace {
+// See playlists.cpp: shared database file, WAL and write transactions that take their lock at the start.
+void enableWal(QSqlQuery &query, const QString &path)
+{
+    if (path.isEmpty() || path == QLatin1String(":memory:")) return;
+    query.exec(QStringLiteral("PRAGMA busy_timeout = 10000"));
+    query.exec(QStringLiteral("PRAGMA journal_mode = WAL"));
+    query.finish();
+}
+bool beginWrite(QSqlDatabase &db)
+{
+    QSqlQuery begin(db);
+    return begin.exec(QStringLiteral("BEGIN IMMEDIATE"));
+}
+
 // Local files use the empty source id; a null QString would be bound as NULL, which the column rejects.
 QString boundSource(const QString &sourceId) { return sourceId.isNull() ? QStringLiteral("") : sourceId; }
 }
@@ -20,11 +34,12 @@ TrackCache::TrackCache(const QString &databasePath)
     db.setDatabaseName(databasePath);
     if (!db.open()) return;
     QSqlQuery query(db);
+    enableWal(query, databasePath);
     if (!query.exec(QStringLiteral(
         "CREATE TABLE IF NOT EXISTS tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, "
         "title TEXT, artist TEXT, album TEXT, number INTEGER, duration INTEGER, bitrate INTEGER, sampleRate INTEGER, lossless INTEGER, year INTEGER, albumArtist TEXT, "
         "PRIMARY KEY (source, path))"))) return;
-    if (!db.transaction()) return;
+    if (!beginWrite(db)) return;
     if (!query.exec(QStringLiteral("PRAGMA table_info(tracks)"))) { db.rollback(); return; }
     QSet<QString> columns;
     while (query.next()) columns.insert(query.value(1).toString());
@@ -90,7 +105,7 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
 {
     if (!m_open) return false;
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
-    if (!db.transaction()) return false;
+    if (!beginWrite(db)) return false;
     QSqlQuery query(db);
     query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs) "
                                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
@@ -119,7 +134,7 @@ bool TrackCache::remove(const QString &sourceId, const QStringList &paths)
 {
     if (!m_open) return false;
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
-    if (!db.transaction()) return false;
+    if (!beginWrite(db)) return false;
     QSqlQuery query(db);
     query.prepare(QStringLiteral("DELETE FROM tracks WHERE source = ? AND path = ?"));
     for (const QString &path : paths) {

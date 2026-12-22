@@ -8,6 +8,22 @@
 
 namespace {
 constexpr int schemaVersion = 1;
+
+// The playlists and the scan cache share library.sqlite. WAL lets a reader and the scan's writer work at the same time;
+// a write transaction takes its lock when it starts (BEGIN IMMEDIATE) so it waits for the busy timeout instead of
+// failing halfway.
+void enableWal(QSqlQuery &query, const QString &path)
+{
+    if (path.isEmpty() || path == QLatin1String(":memory:")) return;
+    query.exec(QStringLiteral("PRAGMA busy_timeout = 10000"));
+    query.exec(QStringLiteral("PRAGMA journal_mode = WAL"));
+    query.finish();
+}
+bool beginWrite(QSqlDatabase &database)
+{
+    QSqlQuery begin(database);
+    return begin.exec(QStringLiteral("BEGIN IMMEDIATE"));
+}
 }
 
 PlaylistStore::PlaylistStore(const QString &databasePath)
@@ -18,6 +34,7 @@ PlaylistStore::PlaylistStore(const QString &databasePath)
     database.setDatabaseName(databasePath);
     if (!database.open()) return;
     QSqlQuery query(database);
+    enableWal(query, databasePath);
     // Existing databases only have the tracks table (user_version 0); the playlist tables are added without touching it.
     bool ok = query.exec(QStringLiteral("PRAGMA foreign_keys = ON"));
     ok = ok && query.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS playlists (id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -86,7 +103,7 @@ bool PlaylistStore::remove(qint64 id)
 {
     if (!m_open) return false;
     QSqlDatabase database = db();
-    if (!database.transaction()) return false;
+    if (!beginWrite(database)) return false;
     QSqlQuery query(database);
     query.prepare(QStringLiteral("DELETE FROM playlist_items WHERE playlist = ?"));
     query.addBindValue(id);
@@ -129,7 +146,7 @@ bool PlaylistStore::append(qint64 id, const QVector<PlaylistEntry> &entries)
 {
     if (!m_open || name(id).isEmpty()) return false;
     QSqlDatabase database = db();
-    if (!database.transaction()) return false;
+    if (!beginWrite(database)) return false;
     QSqlQuery count(database);
     count.prepare(QStringLiteral("SELECT COUNT(*) FROM playlist_items WHERE playlist = ?"));
     count.addBindValue(id);
@@ -152,7 +169,7 @@ bool PlaylistStore::append(qint64 id, const QVector<PlaylistEntry> &entries)
 // Rewrites all positions of one playlist from an ordered list (simple and safe for the sizes involved).
 static bool rewrite(QSqlDatabase database, qint64 id, const QVector<PlaylistEntry> &entries)
 {
-    if (!database.transaction()) return false;
+    if (!beginWrite(database)) return false;
     QSqlQuery clear(database);
     clear.prepare(QStringLiteral("DELETE FROM playlist_items WHERE playlist = ?"));
     clear.addBindValue(id);
