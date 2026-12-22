@@ -104,8 +104,9 @@ address when you move between networks.
 - Shellbeat remembers which address worked last and tries it first; the other one starts after a short head start or as
   soon as the first fails, and the first to connect wins. The choice is forgotten when the network changes.
 - The alternative address is only used when it presents the **same host key** as the main address, so trust the main
-  address first. It is then pinned for its own host and port without asking again. A different key is never accepted
-  automatically: **Test connection** reports each address separately and shows the keys.
+  address first. The alternative never saves or changes a pin for its own address. A different key is never accepted
+  automatically: **Test connection** reports each address separately and shows the keys. If Shellbeat sees a changed
+  main key but connects to the trusted alternative, it warns on the Sources page.
 - Tracks, playlists, the queue and the cache belong to the server, not to an address; switching address does not rescan
   anything. Now playing shows "Alternative address" on the source line while it is in use.
 
