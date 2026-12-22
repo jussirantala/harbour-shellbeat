@@ -5,7 +5,7 @@ from local folders and the SD card.
 
 Shellbeat scans the tags of your files and builds one library of artists and albums that you can
 browse, filter and search. No server software is needed: just music files on a machine you can reach
-over SSH. Version **0.4.0** is the first public release. It is built for the Jolla Store (Harbour rules,
+over SSH. The current release is **0.5.2**. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
 <p align="center"><img src="docs/screenshots/now-playing.png" width="270" alt="Now playing"></p>
@@ -78,6 +78,10 @@ Sailjail sandbox) but is not in the store yet.
   Album years appear when available. An artist with a single album opens that album directly.
   Compilations in the same release folder use the album-artist tag to appear together without changing individual track credits.
   Same-titled releases in separate folders stay separate, while standard CD/Disc/Disk subfolders can share one album.
+- **Artist and album matching:** names merge regardless of case, accents, spacing and punctuation
+  (AC/DC = ACDC), "&" and "and", a trailing " - Topic", and featured credits (feat./ft./featuring and a
+  bare Feat/Ft, with Little Feat kept whole). MusicBrainz IDs merge or separate same-name artists, and
+  multi-value artist tags list a track under each artist. Search matches the same way. Tags are never changed.
 - Now playing uses the available space for square artwork or lyrics, with seek and playback controls above a source card that shows the format and the bitrate being played. The mini player stays visible on Sources.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
   spaces, punctuation and featured-artist credits) and lengths are within three seconds. Same-titled albums with different credits, release folders or known years do not hide one another’s tracks. Ranking: local
@@ -137,10 +141,10 @@ Declared in the Sailjail profile (`harbour-shellbeat.desktop`):
 
 ## Install
 
-Download the latest release RPM for your architecture (or the zip with checksums) from the
+Download the latest release RPM for your architecture from the
 [Releases](https://github.com/jussirantala/harbour-shellbeat/releases) page and install it with
 `devel-su pkcon install-local <file>.rpm` or open it in a file manager. Verify the download with
-`SHA256SUMS`. The first launch asks you to approve the permissions.
+`harbour-shellbeat-<version>.SHA256SUMS` (`sha256sum -c`). The first launch asks you to approve the permissions.
 
 Supported architectures: **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built with the
 Sailfish SDK and passes the Harbour validator, but has not been tested on a 32-bit device yet.
@@ -189,7 +193,7 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
 
 ## Known limitations
 
-- The Finnish translation is unfinished; untranslated strings appear in English.
+- Servers scanned with `ffprobe` keep multi-artist credits whole (`ffprobe` joins repeated values with ";").
 - aarch64 and armv7hl are built (armv7hl untested on a device); i486 is not.
 - Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
   UI, and the Data saver “play original?” fallback dialog.
