@@ -177,6 +177,31 @@ int main(int argc, char **argv)
     CHECK(library.artists().size() == 2 && library.allAlbums().size() == 2);
     CHECK(library.artists("Synthetic scan track").size() == 1);
     CHECK(library.loadQueue() == queueBefore);
+
+    // After a restart the cached index (local and remote tracks) is available at once, and only the local folder is
+    // scanned in the background.
+    {
+        Library restarted;
+        CHECK(restarted.scanning()); // the local scan has started
+        CHECK(restarted.trackCount() == 2 && restarted.isAvailable(QString(), fixture.fileName()) && restarted.isAvailable(copy.id, duplicate.path));
+        QEventLoop restartLoop;
+        QObject::connect(&restarted, &Library::scanChanged, &restartLoop, [&] { if (!restarted.scanning()) restartLoop.quit(); });
+        QTimer::singleShot(5000, &restartLoop, &QEventLoop::quit);
+        restartLoop.exec();
+        CHECK(!restarted.scanning() && restarted.trackCount() == 2 && restarted.isAvailable(QString(), fixture.fileName()));
+        // A file that is gone after the restart disappears from the cache as well.
+        CHECK(QFile::remove(fixture.fileName()));
+        restarted.rescan();
+        QObject::connect(&restarted, &Library::scanChanged, &restartLoop, [&] { if (!restarted.scanning()) restartLoop.quit(); });
+        QTimer::singleShot(5000, &restartLoop, &QEventLoop::quit);
+        restartLoop.exec();
+        CHECK(!restarted.isAvailable(QString(), fixture.fileName()));
+    }
+    {
+        Library again;
+        CHECK(!again.isAvailable(QString(), fixture.fileName()));
+        CHECK(again.trackCount() == 1);
+    }
     std::puts("tst_library: all checks passed");
     return 0;
 }

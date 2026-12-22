@@ -112,9 +112,38 @@ private:
     const bool m_hideDuplicates;
 };
 
+namespace {
+// Bump when the local tag reading changes in a way that makes cached local rows wrong.
+constexpr int localCacheVersion = 1;
+const QString localCacheVersionKey = QStringLiteral("localCacheVersion");
+}
+
 void ScanThread::run()
 {
-    local = scanLocalMusic(m_folders, &m_cancel);
+    TrackCache cache(m_cachePath);
+    QHash<QString, LocalTrack> cachedLocal; // also read when not reusable, to forget rows of files that are gone
+    if (cache.isOpen()) cachedLocal = cache.load(QString());
+    local = scanLocalMusic(m_folders, &m_cancel, m_useLocalCache ? &cachedLocal : nullptr);
+    if (!m_cancel && cache.isOpen()) {
+        // Remember what was read, and forget files that are gone or that no configured folder contains any more.
+        // Rows of folders that are off or unavailable stay.
+        QVector<LocalTrack> changed;
+        QSet<QString> found;
+        for (const LocalTrack &t : local.tracks) {
+            found.insert(t.path);
+            const auto known = cachedLocal.constFind(t.path);
+            if (!m_useLocalCache || known == cachedLocal.constEnd() || !cachedTrackIsCurrent(known.value(), t.size, t.mtime)) changed.append(t);
+        }
+        QStringList stale;
+        for (auto it = cachedLocal.cbegin(); it != cachedLocal.cend(); ++it) {
+            const auto contains = [&](const QString &folder) { return isInFolder(it.key(), folder); };
+            const bool configured = std::any_of(m_configuredFolders.cbegin(), m_configuredFolders.cend(), contains);
+            const bool scanned = std::any_of(m_folders.cbegin(), m_folders.cend(), contains);
+            if (!configured || (scanned && !found.contains(it.key()))) stale.append(it.key());
+        }
+        if (!changed.isEmpty()) cache.store(QString(), changed);
+        if (!stale.isEmpty()) cache.remove(QString(), stale);
+    }
     // Keep tracks from folders intentionally skipped because they were disabled at scan start.
     if (!m_disabledFolders.isEmpty()) {
         for (const LocalTrack &t : m_previousLocal.tracks) {
@@ -125,7 +154,6 @@ void ScanThread::run()
         }
     }
     if (m_sources.isEmpty() || m_cancel) return;
-    TrackCache cache(m_cachePath);
     for (const SftpSource &source : m_servers) {
         if (m_cancel) return;
         if (!SourceStore::isSourceEnabled(source.id)) continue;
@@ -210,11 +238,15 @@ Library::Library(QObject *parent)
 {
     SourceStore::removeOrphanKeys();
     m_stream.start();
+    m_localCacheValid = m_settings.value(localCacheVersionKey, 0).toInt() == localCacheVersion;
+    loadCachedLocalTracks();
     loadCachedRemoteTracks();
     mergeScan();
     const bool needsMetadataRefresh = std::any_of(m_remoteTracks.cbegin(), m_remoteTracks.cend(),
                                                   [](const LocalTrack &t) { return t.needsMetadataRefresh; });
-    if (!m_folders.isEmpty() || needsMetadataRefresh) rescan();
+    // The cached index is shown right away. Servers are listed only on a manual rescan (or to refresh old rows).
+    if (needsMetadataRefresh) rescan();
+    else if (!m_folders.isEmpty()) startScan(false);
 }
 
 Library::~Library()
@@ -243,6 +275,25 @@ void Library::loadCachedRemoteTracks()
     if (m_sources.isEmpty()) { m_remoteTracks.clear(); return; }
     TrackCache cache(cacheFilePath());
     m_remoteTracks = cachedTracks(cache, m_sources);
+}
+
+// Local tracks of the folders that can be read now; a folder that is gone (an SD card) shows nothing until it returns.
+void Library::loadCachedLocalTracks()
+{
+    m_localScan = LocalScan();
+    if (m_folders.isEmpty() || !m_localCacheValid) return;
+    QStringList available;
+    for (const QString &folder : m_folders) {
+        if (allowedFolder(folder) == folder) available.append(folder);
+    }
+    if (available.isEmpty()) return;
+    TrackCache cache(cacheFilePath());
+    const auto cached = cache.load(QString());
+    for (auto it = cached.cbegin(); it != cached.cend(); ++it) {
+        const auto contains = [&](const QString &folder) { return isInFolder(it.key(), folder); };
+        if (std::any_of(available.cbegin(), available.cend(), contains)) m_localScan.tracks.append(it.value());
+    }
+    std::sort(m_localScan.tracks.begin(), m_localScan.tracks.end(), [](const LocalTrack &a, const LocalTrack &b) { return a.path < b.path; });
 }
 
 void Library::mergeScan()
@@ -448,7 +499,7 @@ void Library::startScan(bool includeServers)
     }
     const int unavailable = enabledFolders.size() - available.size();
     m_progress.clear();
-    auto *worker = new ScanThread(available, m_sources, servers, cacheFilePath(), m_localScan, m_disabledFolders);
+    auto *worker = new ScanThread(available, m_folders, m_sources, servers, cacheFilePath(), m_localScan, m_disabledFolders, m_localCacheValid);
     m_worker = worker;
     connect(worker, &ScanThread::sourceProgress, this, [this](const QString &id, const QString &text) {
         m_progress.insert(id, text);
@@ -458,6 +509,8 @@ void Library::startScan(bool includeServers)
         m_localScan = std::move(worker->local);
         m_localScan.unavailableFolders += unavailable;
         if (!available.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
+        m_settings.setValue(localCacheVersionKey, localCacheVersion);
+        m_localCacheValid = true;
         for (const ScanThread::SourceStatus &statusResult : worker->remote) {
             AppSettings status;
             status.beginGroup(QStringLiteral("sourceStatus/") + statusResult.id);

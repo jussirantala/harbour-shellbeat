@@ -62,6 +62,11 @@ public:
         }
         return advanceIndex(available, index, step, repeat, userInitiated);
     }
+    QVariantMap savedQueue{{QStringLiteral("items"), QVariantList()}, {QStringLiteral("index"), -1}, {QStringLiteral("position"), 0},
+                           {QStringLiteral("shuffle"), false}, {QStringLiteral("repeat"), 0}};
+    Q_INVOKABLE QVariantMap loadQueue() const { return savedQueue; }
+    int queueSaves = 0;
+    Q_INVOKABLE void saveQueue(const QVariantList &, int, qint64, bool, int) { ++queueSaves; }
     int streamStops = 0;
     Q_INVOKABLE void stopStreaming() { ++streamStops; }
     QVariantMap stream; // what the read-ahead cache reports
@@ -572,6 +577,7 @@ int indexedDurationKeepsMilliseconds()
 int sourceSwitchedOffSkipsItsQueueEntries()
 {
     QueueLibraryStub library;
+    library.busy = false; // the index is complete: unavailable entries are skipped, not waited for
     QQmlEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
     QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
@@ -791,6 +797,40 @@ int libraryPageOpensAlbumWithItsLabel()
     return 0;
 }
 
+// The saved queue is restored at once; Play before the library index is ready waits for it instead of skipping the track.
+int queueRestoresBeforeTheIndexIsReady()
+{
+    QueueLibraryStub library;
+    library.offSources.insert(QStringLiteral("A")); // "A" tracks are not in the index yet
+    library.savedQueue = QVariantMap{{QStringLiteral("items"), QVariantList{
+            QVariantMap{{QStringLiteral("source"), QStringLiteral("A")}, {QStringLiteral("path"), QStringLiteral("a.mp3")}, {QStringLiteral("title"), QStringLiteral("Saved title")}},
+            QVariantMap{{QStringLiteral("source"), QString()}, {QStringLiteral("path"), QStringLiteral("b.mp3")}}}},
+        {QStringLiteral("index"), 0}, {QStringLiteral("position"), 4000}, {QStringLiteral("shuffle"), false}, {QStringLiteral("repeat"), 0}};
+    library.mediaUrls.insert(QStringLiteral("a.mp3"), QUrl(QStringLiteral("file:///nonexistent/a.mp3")));
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    if (!window) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(window);
+    CHECK(library.busy);
+    CHECK(window->property("queueCount").toInt() == 2); // restored while the scan is still running
+    CHECK(window->property("queueIndex").toInt() == 0);
+    CHECK(window->property("playingTitle").toString() == QStringLiteral("Saved title"));
+    CHECK(window->property("restoredPosition").toInt() == 4000);
+    // Play now: the track is not in the index yet, so nothing is skipped or tried.
+    CHECK(QMetaObject::invokeMethod(window.data(), "togglePlayback"));
+    CHECK(window->property("queueIndex").toInt() == 0 && library.attempts.isEmpty() && !window->property("playbackFailed").toBool());
+    // The index arrives with the track.
+    library.offSources.clear();
+    library.busy = false;
+    emit library.scanChanged();
+    CHECK(library.attempts == QStringList{QStringLiteral("a.mp3")});
+    CHECK(window->property("queueIndex").toInt() == 0);
+    std::puts("Saved queue is restored before the index is ready and Play waits for the index");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -801,7 +841,8 @@ int main(int argc, char **argv)
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
-        || libraryPageOpensAlbumWithItsLabel();
+        || libraryPageOpensAlbumWithItsLabel()
+        || queueRestoresBeforeTheIndexIsReady();
 }
 
 #include "tst_queueqml.moc"

@@ -22,8 +22,8 @@ struct LocalTrack {
     bool hasAudioProperties = false; // distinguishes legacy cache entries from a failed probe
     bool needsMetadataRefresh = false; // legacy cache row without a year or album artist probe
     QString sourceId; // empty for local files, otherwise the id of the SFTP source
-    qint64 size = 0;  // remote files only
-    qint64 mtime = 0; // remote files only (seconds since epoch)
+    qint64 size = 0;  // bytes; a cached track is reused only while size and mtime are unchanged
+    qint64 mtime = 0; // seconds since epoch
 };
 
 struct LocalScan {
@@ -33,9 +33,13 @@ struct LocalScan {
 
 #include <atomic>
 
+// True when a cached track still describes the file: same size and modification time, and it was read completely.
+bool cachedTrackIsCurrent(const LocalTrack &cached, qint64 size, qint64 mtime);
+
 // Reads the tags of every music file below the folders. A cancel flag that becomes true ends the scan early with the
-// tracks read so far.
-LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *cancel = nullptr);
+// tracks read so far. Files whose entry in `cached` (by canonical path) is still current are not read again.
+LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *cancel = nullptr,
+                         const QHash<QString, LocalTrack> *cached = nullptr);
 
 // Tag reading for a single file (mp3, flac, m4a/aac, ogg/opus). Missing fields stay empty; title falls back to the file name.
 LocalTrack readLocalTrack(const QString &path);

@@ -181,6 +181,12 @@ void testCache()
     CHECK(cache.load("s1").size() == 1);
     CHECK(cache.removeSource("s1"));
     CHECK(cache.load("s1").isEmpty() && cache.load("s2").size() == 1);
+    // Local files are stored with the empty source id, including the verified fragmented-MP4 duration.
+    LocalTrack local = a;
+    local.path = "/home/test/Music/frag.m4a"; local.indexedDurationMs = 136988;
+    CHECK(cache.store(QString(), {local}));
+    CHECK(cache.load(QString()).size() == 1 && cache.load(QString()).value(local.path).indexedDurationMs == 136988);
+    CHECK(cache.load("s2").value(a.path).indexedDurationMs == 0);
 }
 
 void testCacheMigration()

@@ -24,11 +24,14 @@ class ScanThread : public QThread
 {
     Q_OBJECT
 public:
-    ScanThread(const QStringList &folders, const QVector<SftpSource> &sources,
+    // folders: the local folders to read now; configuredFolders: all local folders of the library (the cache keeps the
+    // rows of folders that are off or unavailable). useLocalCache: reuse cached tags of unchanged local files.
+    ScanThread(const QStringList &folders, const QStringList &configuredFolders, const QVector<SftpSource> &sources,
                const QVector<SftpSource> &servers, const QString &cachePath,
-               const LocalScan &previousLocal, const QStringList &disabledFolders)
-        : m_folders(folders), m_sources(sources), m_servers(servers), m_cachePath(cachePath),
-          m_previousLocal(previousLocal), m_disabledFolders(disabledFolders) {}
+               const LocalScan &previousLocal, const QStringList &disabledFolders, bool useLocalCache)
+        : m_folders(folders), m_configuredFolders(configuredFolders), m_sources(sources), m_servers(servers),
+          m_cachePath(cachePath), m_previousLocal(previousLocal), m_disabledFolders(disabledFolders),
+          m_useLocalCache(useLocalCache) {}
     void cancel() { m_cancel = true; }
     LocalScan local;
     QVector<LocalTrack> cachedRemote;
@@ -50,11 +53,13 @@ protected:
 
 private:
     const QStringList m_folders;
+    const QStringList m_configuredFolders;
     const QVector<SftpSource> m_sources;
     const QVector<SftpSource> m_servers;
     const QString m_cachePath;
     const LocalScan m_previousLocal;
     const QStringList m_disabledFolders;
+    const bool m_useLocalCache;
     std::atomic_bool m_cancel{false};
 };
 
@@ -268,12 +273,14 @@ private:
     void startScan(bool includeServers);
     bool folderEnabled(const QString &path) const { return !m_disabledFolders.contains(path); }
     void loadCachedRemoteTracks();
+    void loadCachedLocalTracks();
     AppSettings m_settings;
     QStringList m_folders;
     QStringList m_disabledFolders;
     int m_enabledTrackCount = 0; // tracks of enabled sources before duplicate hiding
     QVector<SftpSource> m_sources;
     LocalScan m_localScan;
+    bool m_localCacheValid = false; // the cached local rows were written by this version of the tag reader
     QVector<LocalTrack> m_remoteTracks;
     LocalScan m_scan; // local + remote tracks
     AlbumIndex m_albumIndex;

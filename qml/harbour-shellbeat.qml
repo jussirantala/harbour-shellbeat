@@ -193,6 +193,7 @@ ApplicationWindow {
         saveSoon()
     }
     function clearQueue() {
+        startAfterIndex = null
         skipFailedTrack.stop()
         playbackErrorNotice.stop()
         sourceLoaded = false
@@ -229,6 +230,7 @@ ApplicationWindow {
         playbackFailed = false
         stopped = false
         sourceLoaded = false
+        startAfterIndex = null
         restoredPosition = position
         transcodeKbps = 0
         transcodeLabel = ""
@@ -238,10 +240,17 @@ ApplicationWindow {
         advanceAtEnd.stop()
         skipFailedTrack.stop()
         waitingForEncoder = false
+        startAfterIndex = null
         if (!hasTrack) return
         stopped = false
         sourceLoaded = false
         var item = queueData.get(queueIndex)
+        if (!library.isAvailable(item.source, item.path) && library.scanning) {
+            // The saved queue is restored before the library index is complete: wait for it instead of skipping the track.
+            prepareCurrent(seekMs > 0 ? seekMs : 0)
+            startAfterIndex = { autoPlay: autoPlay, seekMs: seekMs }
+            return
+        }
         if (!library.isAvailable(item.source, item.path)) {
             var skip = library.advance(queueArray(), queueIndex, 1, repeatMode, true)
             if (skip < 0) {
@@ -295,6 +304,7 @@ ApplicationWindow {
         if (autoPlay) player.play()
         else player.pause()
     }
+    property var startAfterIndex: null // {autoPlay, seekMs}: Play was pressed while the index was still being built
     property bool pendingStartAutoPlay: false
     function askOriginalQuality(item, plan, autoPlay, seekMs) {
         app.activate()
@@ -369,6 +379,7 @@ ApplicationWindow {
     // Stop: playback ends and the track is rewound; Play starts the current track again from 0.
     function stopPlayback() {
         advanceAtEnd.stop()
+        startAfterIndex = null
         if (!hasTrack) return
         buffering = false
         player.stop()
@@ -431,7 +442,7 @@ ApplicationWindow {
     }
     function saveSoon() { saveTimer.restart() }
     function tryRestore() {
-        if (restored || library.scanning) return
+        if (restored) return
         restored = true
         var saved = library.loadQueue()
         if (saved.items.length === 0) return
@@ -457,7 +468,12 @@ ApplicationWindow {
         target: library
         onScanChanged: {
             app.tryRestore()
-            if (!library.scanning && app.hasTrack) {
+            if (library.scanning) return
+            if (app.startAfterIndex) {
+                var pending = app.startAfterIndex
+                app.startAfterIndex = null
+                app.startCurrent(pending.autoPlay, pending.seekMs)
+            } else if (app.hasTrack) {
                 // A track that is still loaded keeps its details when its source was just switched off.
                 var info = app.infoOf(queueData.get(app.queueIndex))
                 if (!info.missing || !app.sourceLoaded) app.nowPlaying = info

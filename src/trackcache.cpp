@@ -7,6 +7,11 @@
 #include <atomic>
 #include <limits>
 
+namespace {
+// Local files use the empty source id; a null QString would be bound as NULL, which the column rejects.
+QString boundSource(const QString &sourceId) { return sourceId.isNull() ? QStringLiteral("") : sourceId; }
+}
+
 TrackCache::TrackCache(const QString &databasePath)
 {
     static std::atomic<int> counter(0);
@@ -34,6 +39,10 @@ TrackCache::TrackCache(const QString &databasePath)
         db.rollback();
         return;
     }
+    if (!columns.contains(QStringLiteral("indexedDurationMs")) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN indexedDurationMs INTEGER"))) {
+        db.rollback();
+        return;
+    }
     m_open = db.commit();
 }
 
@@ -48,8 +57,8 @@ QHash<QString, LocalTrack> TrackCache::load(const QString &sourceId) const
     QHash<QString, LocalTrack> result;
     if (!m_open) return result;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
-    query.prepare(QStringLiteral("SELECT path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist FROM tracks WHERE source = ?"));
-    query.addBindValue(sourceId);
+    query.prepare(QStringLiteral("SELECT path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs FROM tracks WHERE source = ?"));
+    query.addBindValue(boundSource(sourceId));
     if (!query.exec()) return result;
     while (query.next()) {
         LocalTrack t;
@@ -67,6 +76,7 @@ QHash<QString, LocalTrack> TrackCache::load(const QString &sourceId) const
         t.lossless = query.value(10).toBool();
         t.year = query.value(11).toInt();
         t.albumArtist = query.value(12).toString();
+        t.indexedDurationMs = query.value(13).toInt();
         t.needsMetadataRefresh = query.isNull(11) || query.isNull(12);
         t.hasAudioProperties = !query.isNull(8);
         if (!t.hasAudioProperties && t.durationSeconds > 0 && t.size > 0)
@@ -82,10 +92,10 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
     if (!db.transaction()) return false;
     QSqlQuery query(db);
-    query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist) "
-                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
+    query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
     for (const LocalTrack &t : tracks) {
-        query.addBindValue(sourceId);
+        query.addBindValue(boundSource(sourceId));
         query.addBindValue(t.path);
         query.addBindValue(t.size);
         query.addBindValue(t.mtime);
@@ -99,6 +109,7 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
         query.addBindValue(t.lossless);
         query.addBindValue(t.year);
         query.addBindValue(t.albumArtist.isEmpty() ? QStringLiteral("") : t.albumArtist);
+        query.addBindValue(t.indexedDurationMs);
         if (!query.exec()) { db.rollback(); return false; }
     }
     return db.commit();
@@ -112,7 +123,7 @@ bool TrackCache::remove(const QString &sourceId, const QStringList &paths)
     QSqlQuery query(db);
     query.prepare(QStringLiteral("DELETE FROM tracks WHERE source = ? AND path = ?"));
     for (const QString &path : paths) {
-        query.addBindValue(sourceId);
+        query.addBindValue(boundSource(sourceId));
         query.addBindValue(path);
         if (!query.exec()) { db.rollback(); return false; }
     }
@@ -124,6 +135,6 @@ bool TrackCache::removeSource(const QString &sourceId)
     if (!m_open) return false;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
     query.prepare(QStringLiteral("DELETE FROM tracks WHERE source = ?"));
-    query.addBindValue(sourceId);
+    query.addBindValue(boundSource(sourceId));
     return query.exec();
 }

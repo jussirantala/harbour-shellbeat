@@ -7,7 +7,7 @@
 #include <QString>
 #include <QVector>
 
-// SQLite cache of remote scan results keyed by source id + path. One instance per thread.
+// SQLite cache of scan results keyed by source id + path; local files use the empty source id. One instance per thread.
 class TrackCache
 {
 public:

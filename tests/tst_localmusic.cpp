@@ -230,6 +230,29 @@ void testGrouping(const QDir &d)
     CHECK(unknown.size() == 1 && scan.tracks.at(unknown[0]).title == "untagged");
     // A second scan of the same folder twice does not duplicate tracks.
     CHECK(scanLocalMusic({lib.path(), lib.path()}).tracks.size() == 5);
+    // Unchanged files come from the cache; a changed size or modification time reads the file again.
+    {
+        const QString one = QDir(lib.path()).filePath("sub/2.mp3");
+        const LocalScan first = scanLocalMusic({lib.path()});
+        QHash<QString, LocalTrack> cached;
+        for (const LocalTrack &t : first.tracks) cached.insert(t.path, t);
+        CHECK(first.tracks.at(0).size > 0 && first.tracks.at(0).mtime > 0);
+        const QString oneCanonical = QFileInfo(one).canonicalFilePath();
+        CHECK(cached.contains(oneCanonical));
+        cached[oneCanonical].title = "Cached title";
+        CHECK(cachedTrackIsCurrent(cached[oneCanonical], cached[oneCanonical].size, cached[oneCanonical].mtime));
+        const auto titleOf = [&](const LocalScan &scan) {
+            for (const LocalTrack &t : scan.tracks) { if (t.path == oneCanonical) return t.title; }
+            return QString();
+        };
+        CHECK(titleOf(scanLocalMusic({lib.path()}, nullptr, &cached)) == "Cached title");
+        cached[oneCanonical].mtime -= 5; // the file changed since it was cached
+        CHECK(!cachedTrackIsCurrent(cached[oneCanonical], cached[oneCanonical].size, first.tracks.at(0).mtime));
+        CHECK(titleOf(scanLocalMusic({lib.path()}, nullptr, &cached)) == "alpha");
+        cached[oneCanonical].mtime += 5;
+        cached[oneCanonical].size += 1;
+        CHECK(titleOf(scanLocalMusic({lib.path()}, nullptr, &cached)) == "alpha");
+    }
     // A cancelled scan stops without reading anything.
     std::atomic_bool cancelled(true);
     CHECK(scanLocalMusic({lib.path()}, &cancelled).tracks.isEmpty());

@@ -1,6 +1,7 @@
 #include "localmusic.h"
 #include "mp4boxes.h"
 
+#include <QDateTime>
 #include <QDirIterator>
 #include <QFile>
 #include <QIODevice>
@@ -555,7 +556,12 @@ void AlbumIndex::rebuild(const LocalScan &scan)
     }
 }
 
-LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *cancel)
+bool cachedTrackIsCurrent(const LocalTrack &cached, qint64 size, qint64 mtime)
+{
+    return cached.size == size && cached.mtime == mtime && cached.hasAudioProperties && !cached.needsMetadataRefresh;
+}
+
+LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *cancel, const QHash<QString, LocalTrack> *cached)
 {
     LocalScan scan;
     QSet<QString> seen;
@@ -576,7 +582,17 @@ LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *can
             const QString path = info.canonicalFilePath();
             if (path.isEmpty() || seen.contains(path)) continue;
             seen.insert(path);
-            scan.tracks.append(readLocalTrack(path));
+            const qint64 size = info.size();
+            const qint64 mtime = info.lastModified().toMSecsSinceEpoch() / 1000;
+            const auto known = cached ? cached->constFind(path) : QHash<QString, LocalTrack>::const_iterator();
+            if (cached && known != cached->constEnd() && cachedTrackIsCurrent(known.value(), size, mtime)) {
+                scan.tracks.append(known.value());
+                continue;
+            }
+            LocalTrack track = readLocalTrack(path);
+            track.size = size;
+            track.mtime = mtime;
+            scan.tracks.append(track);
         }
     }
     return scan;
