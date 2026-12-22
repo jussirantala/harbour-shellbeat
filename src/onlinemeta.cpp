@@ -51,7 +51,10 @@ QByteArray musicBrainzSearchUrl(const QString &artist, const QString &album)
     query.addQueryItem(QStringLiteral("fmt"), QStringLiteral("json"));
     query.addQueryItem(QStringLiteral("limit"), QStringLiteral("5"));
     url.setQuery(query);
-    return url.toEncoded();
+    // QUrlQuery leaves "+" as it is, and the servers read it as a space ("A + B" became "A   B").
+    QByteArray encoded = url.toEncoded();
+    encoded.replace('+', "%2B");
+    return encoded;
 }
 
 QStringList parseMusicBrainzReleaseIds(const QByteArray &json, int maxIds)

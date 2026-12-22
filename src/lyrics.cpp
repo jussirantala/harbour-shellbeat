@@ -261,7 +261,10 @@ QByteArray lrclibGetUrl(const QString &artist, const QString &title, const QStri
     if (!album.isEmpty()) query.addQueryItem(QStringLiteral("album_name"), album);
     if (durationSeconds > 0) query.addQueryItem(QStringLiteral("duration"), QString::number(durationSeconds));
     url.setQuery(query);
-    return url.toEncoded();
+    // QUrlQuery leaves "+" as it is, and the servers read it as a space ("A + B" became "A   B").
+    QByteArray encoded = url.toEncoded();
+    encoded.replace('+', "%2B");
+    return encoded;
 }
 
 bool parseLrclibResponse(const QByteArray &json, Lyrics *out)

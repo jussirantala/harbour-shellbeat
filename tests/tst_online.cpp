@@ -212,6 +212,12 @@ void testLrclib()
     CHECK(q.queryItemValue("track_name", QUrl::FullyDecoded) == "Song: \"x\"");
     CHECK(q.queryItemValue("album_name") == "Album" && q.queryItemValue("duration") == "215");
     CHECK(!QUrlQuery(QUrl::fromEncoded(lrclibGetUrl("A", "T", "", 0))).hasQueryItem("duration"));
+    {
+        const QByteArray plus = lrclibGetUrl("A + B", "C+D", "", 0);
+        CHECK(!plus.contains('+') && plus.contains("A%20%2B%20B") && plus.contains("C%2BD"));
+        const QByteArray mb = musicBrainzSearchUrl("Me + You", "X+Y");
+        CHECK(!mb.contains('+') && mb.contains("%2B"));
+    }
     CHECK(!QUrlQuery(QUrl::fromEncoded(lrclibGetUrl("A", "T", "", 0))).hasQueryItem("album_name"));
 
     Lyrics l;
