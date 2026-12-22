@@ -1194,7 +1194,7 @@ QVariantMap Library::trackInfo(int row) const
                        {QStringLiteral("artistLabel"), t.artist.isEmpty() ? tr("Unknown artist") : t.artist},
                        {QStringLiteral("albumLabel"), albumTitle.isEmpty() ? tr("Unknown album") : albumTitle},
                        {QStringLiteral("number"), t.number}, {QStringLiteral("duration"), t.durationSeconds},
-                       {QStringLiteral("indexedDurationMs"), t.indexedDurationMs},
+                       {QStringLiteral("indexedDurationMs"), t.indexedDurationMs}, {QStringLiteral("bitrate"), t.bitrate},
                        {QStringLiteral("format"), QFileInfo(t.path).suffix().toUpper()}, {QStringLiteral("source"), source},
                        {QStringLiteral("cover"), coverUrl(row)}};
 }

@@ -228,7 +228,7 @@ public:
 
     // Lyrics of a track; the answer arrives with lyricsReady: {found, synced, origin, sidecarExtension, lines:[{t, text}], plain, askedOnline}
     Q_INVOKABLE void requestLyrics(const QString &source, const QString &path);
-    // {title, artist, album, artistLabel, albumLabel, number, duration, format, source, cover}
+    // {title, artist, album, artistLabel, albumLabel, number, duration, format, bitrate (bits per second, 0 = unknown), source, cover}
     Q_INVOKABLE QVariantMap trackInfo(int row) const;
     // Cached cover file for a cover URL as a file:// URL (empty if the cover has not been loaded yet); for MPRIS.
     Q_INVOKABLE QString coverFileUrl(const QString &coverUrl) const;

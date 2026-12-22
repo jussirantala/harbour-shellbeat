@@ -13,6 +13,13 @@ Page {
         : Math.min(Math.max(Theme.itemSizeHuge, height - 2 * Theme.paddingLarge), width * 0.4)
     // "Show lyrics" on a track without lyrics shows the empty state in place of the cover until the track changes.
     property bool emptyLyricsShown: false
+    // The bitrate being played, from the library (the average for VBR): the original file's, also when Data saver keeps the
+    // original because it is already small. A Data saver transcode names its target bitrate in its own label.
+    readonly property string bitrateText: {
+        var kbps = Math.round((info.bitrate || 0) / 1000)
+        if (window.transcodeKbps > 0 || kbps <= 0) return ""
+        return qsTr("%1 kbps").arg(Number(kbps).toLocaleString(Qt.locale(), "f", 0))
+    }
     readonly property real artworkInset: isPortrait ? Math.max(0, portraitArtworkHeight - coverSize) / 2 : 0
 
     Connections {
@@ -231,6 +238,7 @@ Page {
                     }
                 }
                 Item {
+                    objectName: "playbackInfoBox"
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * x
                     height: visible ? playbackInfo.height + 2 * Theme.paddingMedium : 0
@@ -242,9 +250,11 @@ Page {
                     }
                     Column {
                         id: playbackInfo
+                        objectName: "playbackInfo"
                         x: Theme.paddingMedium
                         y: Theme.paddingMedium
                         width: parent.width - 2 * x
+                        spacing: Theme.paddingSmall
                         Label {
                             width: parent.width
                             visible: text !== ""
@@ -256,6 +266,7 @@ Page {
                         }
                         Label {
                             id: playbackInfoDetails
+                            objectName: "playbackInfoDetails"
                             width: parent.width
                             visible: text !== ""
                             color: Theme.secondaryColor
@@ -263,6 +274,7 @@ Page {
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             text: [window.transcodeLabel || info.format || "",
+                                   page.bitrateText,
                                    window.shuffle ? qsTr("Shuffle") : "",
                                    window.repeatMode === 1 ? qsTr("Repeat all") : window.repeatMode === 2 ? qsTr("Repeat one") : ""]
                                   .filter(function(label) { return label !== "" }).join(" · ")

@@ -990,6 +990,67 @@ int largeQueueStaysCheap()
     return 0;
 }
 
+// The Now playing info box: a gap between the source and details lines, equal padding on all sides, and the bitrate being
+// played (the file's for the original, the target for Data saver, nothing when unknown).
+int nowPlayingInfoBoxShowsBitrateAndSpacing()
+{
+    QueueLibraryStub library;
+    PageStackStub pageStack;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    engine.rootContext()->setContextProperty(QStringLiteral("pageStack"), &pageStack);
+    QQmlComponent appComponent(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(appComponent.create());
+    CHECK(window);
+    engine.rootContext()->setContextProperty(QStringLiteral("__silica_applicationwindow_instance"), window.data());
+    QQmlComponent pageComponent(&engine, QUrl(QStringLiteral("qrc:/qml/PlayerPage.qml")));
+    QScopedPointer<QObject> page(pageComponent.create());
+    if (!page) std::fprintf(stderr, "%s\n", qPrintable(pageComponent.errorString()));
+    CHECK(page);
+    QQuickItem *column = page->findChild<QQuickItem *>(QStringLiteral("playbackInfo"));
+    QQuickItem *box = page->findChild<QQuickItem *>(QStringLiteral("playbackInfoBox"));
+    QQuickItem *details = page->findChild<QQuickItem *>(QStringLiteral("playbackInfoDetails"));
+    CHECK(column && box && details);
+    const auto show = [&](const QString &format, int bitrateBps, int transcodeKbps, const QString &label) {
+        window->setProperty("transcodeKbps", transcodeKbps);
+        window->setProperty("transcodeLabel", label);
+        window->setProperty("nowPlaying", QVariantMap{{QStringLiteral("title"), QStringLiteral("t")}, {QStringLiteral("source"), QStringLiteral("SFTP · Server")},
+                                                      {QStringLiteral("format"), format}, {QStringLiteral("bitrate"), bitrateBps}});
+        return details->property("text").toString();
+    };
+    const QString thousands = QStringLiteral("1") + QLocale().groupSeparator() + QStringLiteral("411");
+    CHECK(show(QStringLiteral("MP3"), 320000, 0, QString()) == QStringLiteral("MP3 · 320 kbps"));
+    CHECK(show(QStringLiteral("FLAC"), 1411200, 0, QString()) == QStringLiteral("FLAC · ") + thousands + QStringLiteral(" kbps"));
+    CHECK(show(QStringLiteral("MP3"), 0, 0, QString()) == QStringLiteral("MP3"));
+    CHECK(show(QStringLiteral("MP3"), 320000, 96, QStringLiteral("Opus 96 kbps · Data saver")) == QStringLiteral("Opus 96 kbps · Data saver"));
+    CHECK(show(QStringLiteral("MP3"), 128000, 0, QStringLiteral("MP3 · Original, already small")) == QStringLiteral("MP3 · Original, already small · 128 kbps"));
+    window->setProperty("shuffle", true);
+    CHECK(show(QStringLiteral("OGG"), 0, 0, QString()) == QStringLiteral("OGG · Shuffle"));
+    CHECK(show(QStringLiteral("OGG"), 192000, 0, QString()) == QStringLiteral("OGG · 192 kbps · Shuffle"));
+    QQuickWindow quickWindow;
+    quickWindow.resize(540, 960);
+    auto *pageItem = qobject_cast<QQuickItem *>(page.data());
+    pageItem->setParentItem(quickWindow.contentItem());
+    pageItem->setSize(QSizeF(540, 960));
+    pageItem->setVisible(true); // a Silica Page is only visible while it is on the page stack
+    QCoreApplication::processEvents();
+    // The headless window never polishes, so the Column does not position its children here: the declared relations are
+    // checked instead. Both lines show, a paddingSmall apart, and the box adds a paddingMedium on every side.
+    QQmlComponent themeComponent(&engine);
+    themeComponent.setData("import QtQuick 2.0\nimport Sailfish.Silica 1.0\nQtObject { property real small: Theme.paddingSmall; property real medium: Theme.paddingMedium }",
+                           QUrl(QStringLiteral("qrc:/qml/ThemeProbe.qml")));
+    QScopedPointer<QObject> theme(themeComponent.create());
+    CHECK(theme && theme->property("small").toReal() > 0 && theme->property("medium").toReal() > 0);
+    QQuickItem *source = column->childItems().at(0);
+    CHECK(source->isVisible() && details->isVisible());
+    CHECK(qFuzzyCompare(column->property("spacing").toReal(), theme->property("small").toReal()));
+    CHECK(qFuzzyCompare(column->x(), theme->property("medium").toReal()) && qFuzzyCompare(column->y(), theme->property("medium").toReal()));
+    CHECK(qFuzzyCompare(box->width(), column->width() + 2 * column->x()));
+    CHECK(qFuzzyCompare(box->height(), column->height() + 2 * theme->property("medium").toReal()));
+    std::puts("Now playing info box: spacing, equal padding and the bitrate being played");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -1003,7 +1064,8 @@ int main(int argc, char **argv)
         || libraryPageOpensAlbumWithItsLabel() || libraryPageMenuIsAboveTheTabs()
         || failureStreakStopsSkipping()
         || queueRestoresBeforeTheIndexIsReady()
-        || largeQueueStaysCheap();
+        || largeQueueStaysCheap()
+        || nowPlayingInfoBoxShowsBitrateAndSpacing();
 }
 
 #include "tst_queueqml.moc"

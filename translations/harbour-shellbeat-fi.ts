@@ -670,7 +670,12 @@
 <context>
     <name>PlayerPage</name>
     <message>
-        <location filename="../qml/PlayerPage.qml" line="+22" />
+        <location filename="../qml/PlayerPage.qml" line="+12" />
+        <source>%1 kbps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+23" />
         <source>Find guitar or bass tabs…</source>
         <translation>Etsi kitara- tai bassotabit…</translation>
     </message>
