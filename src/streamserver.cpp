@@ -2,6 +2,7 @@
 
 #include "httprange.h"
 #include "mp4boxes.h"
+#include "socketwrite.h"
 #include "sshclient.h"
 #include "transcode.h"
 
@@ -59,9 +60,9 @@ int statusFor(GrowingFile::Failure failure, const char **text)
     }
 }
 
-// Serves the Ogg Opus transcode that the cache job collects from ffmpeg. The server runs ahead of the player without
-// backpressure; the headers are sent only once the first output exists so that a failing command can still be answered
-// with an error.
+// Serves the Ogg Opus transcode that the cache job collects from ffmpeg. The socket buffer is bounded, so a paused
+// player makes this thread wait with the connection open, while the cache job runs ahead of the player. The headers
+// are sent only once the first output exists so that a failing command can still be answered with an error.
 void serveTranscoded(QTcpSocket &socket, bool headOnly, StreamCache &cache, const StreamCache::Request &request, const QThread *thread)
 {
     const QByteArray head = "HTTP/1.1 200 OK\r\nContent-Type: audio/ogg\r\nAccept-Ranges: none\r\nConnection: close\r\n\r\n";
@@ -79,18 +80,16 @@ void serveTranscoded(QTcpSocket &socket, bool headOnly, StreamCache &cache, cons
         const qint64 got = job->file.read(at, chunk.data(), chunk.size(), gone);
         if (got == 0) break; // the whole stream was sent
         if (got < 0) { if (!gone()) socket.abort(); return; } // truncated: let the player see a broken stream
-        socket.write(chunk.constData(), got);
-        if (!socket.waitForBytesWritten(30000)) return;
+        if (!writeBounded(socket, chunk.constData(), got, thread)) return;
         at += got;
     }
-    socket.waitForBytesWritten(5000);
-    socket.disconnectFromHost();
+    flushAndClose(socket, thread);
 }
 
 // Writes the response head and the requested part of the file; read(offset, buffer, length) supplies the bytes.
 // read returns the bytes read, 0 or -1 on failure (the connection is dropped) and -2 when the player went away.
 template <typename Reader>
-void sendFile(QTcpSocket &socket, bool headOnly, const QString &path, qint64 size, const QByteArray &rangeHeader, Reader read)
+void sendFile(QTcpSocket &socket, bool headOnly, const QString &path, qint64 size, const QByteArray &rangeHeader, const QThread *thread, Reader read)
 {
     const ByteRange range = parseRangeHeader(rangeHeader, size);
     if (range.kind == ByteRange::Unsatisfiable) {
@@ -112,13 +111,11 @@ void sendFile(QTcpSocket &socket, bool headOnly, const QString &path, qint64 siz
             const qint64 got = read(at, chunk.data(), qMin<qint64>(chunk.size(), end - at + 1));
             if (got == -2) return; // the player seeked or stopped
             if (got <= 0) { socket.abort(); return; }
-            socket.write(chunk.constData(), got);
-            if (!socket.waitForBytesWritten(30000)) return; // bounded buffering: wait for the player to consume
+            if (!writeBounded(socket, chunk.constData(), got, thread)) return; // waits for the player, however long it pauses
             at += got;
         }
     }
-    socket.waitForBytesWritten(5000);
-    socket.disconnectFromHost();
+    flushAndClose(socket, thread);
 }
 
 // Without a usable cache (or for a file too big for it) the file is read straight from the server as the player consumes it.
@@ -142,7 +139,7 @@ void serveDirect(QTcpSocket &socket, bool headOnly, const SftpSource &source, co
         if (!hasMp4Initialization(device)) { reply(socket, 415, "Unsupported Media Type"); return; }
         if (playerGone(socket, thread)) return;
     }
-    sendFile(socket, headOnly, path, file.size(), rangeHeader, [&](qint64 at, char *buffer, qint64 length) -> qint64 {
+    sendFile(socket, headOnly, path, file.size(), rangeHeader, thread, [&](qint64 at, char *buffer, qint64 length) -> qint64 {
         if (thread->isInterruptionRequested() || socket.state() != QAbstractSocket::ConnectedState) return -2;
         return file.readAt(at, buffer, length);
     });
@@ -168,7 +165,7 @@ void serveCached(QTcpSocket &socket, bool headOnly, StreamCache &cache, const St
         return;
     }
     if (state != GrowingFile::Ready) return;
-    sendFile(socket, headOnly, request.path, job->file.size(), rangeHeader, [&](qint64 at, char *buffer, qint64 length) -> qint64 {
+    sendFile(socket, headOnly, request.path, job->file.size(), rangeHeader, thread, [&](qint64 at, char *buffer, qint64 length) -> qint64 {
         const qint64 got = job->file.read(at, buffer, length, gone);
         return got < 0 && gone() ? -2 : got;
     });

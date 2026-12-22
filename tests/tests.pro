@@ -1,5 +1,5 @@
 TEMPLATE = subdirs
-SUBDIRS = tst_localmusic tst_library tst_growingfile tst_streamcache tst_remote tst_settings tst_playlists tst_online tst_coverprovider sftp_cli
+SUBDIRS = tst_localmusic tst_library tst_growingfile tst_streamcache tst_remote tst_settings tst_playlists tst_online tst_coverprovider tst_socketwrite sftp_cli
 tst_localmusic.file = tst_localmusic.pro
 tst_library.file = tst_library.pro
 tst_growingfile.file = tst_growingfile.pro
@@ -9,4 +9,5 @@ tst_settings.file = tst_settings.pro
 tst_playlists.file = tst_playlists.pro
 tst_online.file = tst_online.pro
 tst_coverprovider.file = tst_coverprovider.pro
+tst_socketwrite.file = tst_socketwrite.pro
 sftp_cli.file = sftp_cli.pro
