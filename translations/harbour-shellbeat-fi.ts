@@ -552,6 +552,16 @@
         <translation>Korkea · 128 kbps · noin 58 Mt/h</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>Very high · 256 kbps · about 115 MB/h</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Maximum · 320 kbps · about 144 MB/h</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+8" />
         <source>A smaller audio stream for SFTP tracks. Nothing is saved on the server. Needs ffmpeg on the server.</source>
         <translation>Pienempi äänivirta SFTP-kappaleille. Palvelimelle ei tallenneta mitään. Palvelimelle on asennettava ffmpeg.</translation>

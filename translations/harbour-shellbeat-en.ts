@@ -585,6 +585,16 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>Very high · 256 kbps · about 115 MB/h</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Maximum · 320 kbps · about 144 MB/h</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="-6"/>
         <source>Data saver sound quality</source>
         <translation type="unfinished"></translation>

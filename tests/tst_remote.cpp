@@ -352,7 +352,10 @@ void testTranscodeCommand()
     CHECK(ffmpegTranscodeCommand("", 0, 64).isEmpty());
     CHECK(ffmpegTranscodeCommand(QString("/a") + QChar(0) + "b", 0, 64).isEmpty());
     CHECK(ffmpegTranscodeCommand("/a.mp3", 0, 0).isEmpty());
-    CHECK(opusKbpsForPreset(0) == 64 && opusKbpsForPreset(1) == 96 && opusKbpsForPreset(2) == 128 && opusKbpsForPreset(3) == 0);
+    CHECK(opusKbpsForPreset(0) == 64 && opusKbpsForPreset(1) == 96 && opusKbpsForPreset(2) == 128 && opusKbpsForPreset(3) == 256 && opusKbpsForPreset(4) == 320 && opusKbpsForPreset(5) == 0 && opusKbpsForPreset(-1) == 0);
+    CHECK(ffmpegTranscodeCommand("/a.flac", 0, 256).contains("-c:a libopus -b:a 256k -f ogg -"));
+    CHECK(ffmpegTranscodeCommand("/a.flac", 0, 320).contains("-c:a libopus -b:a 320k -f ogg -"));
+    CHECK(originalSmallEnough(320000, 256) && originalSmallEnough(320000, 320) && !originalSmallEnough(320000, 128)); // a 320 kbps MP3 plays as the original at 256 and 320
     CHECK(ffmpegCheckCommand().contains("libopus"));
     CHECK(originalSmallEnough(64000, 96) && originalSmallEnough(96000, 96));     // below, equal
     CHECK(originalSmallEnough(120000, 96) && !originalSmallEnough(120001, 96));  // exactly 1.25x, just above

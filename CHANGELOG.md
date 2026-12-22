@@ -2,6 +2,10 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## Unreleased
+
+- **Data saver** has two new options in Settings → Playback preferences → Data saver sound quality: 256 kbps ("Very high", about 115 MB/h) and 320 kbps ("Maximum", about 144 MB/h). Existing choices (64, 96, 128) and the default (96) are unchanged. Tracks whose known bitrate is at most 1.25 times the target still play as the original, so a 320 kbps MP3 plays unchanged at 256 and 320 kbps.
+
 ## 0.5.2 - 2026-12-22
 
 - Punctuation and spacing no longer separate artists: AC/DC, AC-DC, AC DC and ACDC are one artist, "1200 Mic's" and "1200 Mics" too, and Guns N' Roses equals Guns N Roses (Simon & Garfunkel still equals Simon and Garfunkel). Letters and numbers of any script count; names made only of symbols (`!!!`, `÷`) stay separate from each other and from other names. Album titles use the same matching (titles that differ only in case, accents, punctuation and spacing are one title), and search ignores punctuation and spaces too (`acdc` and `ac dc` both find AC/DC). The label shown is still the spelling with the most capitals, then the most tracks, so AC/DC wins over ACDC when it has more tracks. The files' tags are not changed.

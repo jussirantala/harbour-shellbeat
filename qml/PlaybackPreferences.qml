@@ -35,6 +35,8 @@ Page {
                     MenuItem { text: qsTr("Low · 64 kbps · about 29 MB/h"); onClicked: library.qualityPreset = 0 }
                     MenuItem { text: qsTr("Balanced · 96 kbps · about 43 MB/h"); onClicked: library.qualityPreset = 1 }
                     MenuItem { text: qsTr("High · 128 kbps · about 58 MB/h"); onClicked: library.qualityPreset = 2 }
+                    MenuItem { text: qsTr("Very high · 256 kbps · about 115 MB/h"); onClicked: library.qualityPreset = 3 }
+                    MenuItem { text: qsTr("Maximum · 320 kbps · about 144 MB/h"); onClicked: library.qualityPreset = 4 }
                 }
             }
             Label {

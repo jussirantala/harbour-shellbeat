@@ -24,6 +24,8 @@ int opusKbpsForPreset(int preset)
     case 0: return 64;
     case 1: return 96;
     case 2: return 128;
+    case 3: return 256;
+    case 4: return 320;
     }
     return 0;
 }

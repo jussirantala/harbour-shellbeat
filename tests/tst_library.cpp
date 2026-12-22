@@ -217,6 +217,30 @@ int main(int argc, char **argv)
         CHECK(!again.isAvailable(QString(), fixture.fileName()));
         CHECK(again.trackCount() == 1);
     }
+    // The Data saver quality preset persists, including 256 and 320 kbps (index 3 = 256, index 4 = 320); unknown values are rejected.
+    {
+        Library quality;
+        CHECK(quality.qualityPreset() == 1); // default stays Balanced (96 kbps)
+        quality.setQualityPreset(4);
+        quality.setQualityPreset(5);
+        quality.setQualityPreset(-1);
+        CHECK(quality.qualityPreset() == 4);
+    }
+    {
+        Library reloaded;
+        CHECK(reloaded.qualityPreset() == 4);
+        reloaded.setQualityPreset(3);
+    }
+    {
+        Library reloaded;
+        CHECK(reloaded.qualityPreset() == 3); // 256 kbps is not clamped
+        reloaded.setQualityPreset(2);
+    }
+    {
+        Library reloaded;
+        CHECK(reloaded.qualityPreset() == 2);
+        reloaded.setQualityPreset(1);
+    }
     // Old cache rows (NULL MusicBrainz ids) never start a server scan at launch, whether the source is on or off: the
     // local folder is read (and its old rows refreshed) and published without any server work. Server rows are read again
     // by the next scan the user starts.

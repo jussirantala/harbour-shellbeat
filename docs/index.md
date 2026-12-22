@@ -69,7 +69,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
 - **Read-ahead:** SFTP tracks are downloaded in the background into a temporary file in the app's private cache
   while they play (deleted afterwards), so weak connections cause fewer gaps. If the music still runs out,
   Shellbeat pauses with "Buffering… N %" and continues after about 10 seconds are buffered.
-- **Data saver:** your server sends a smaller Ogg Opus stream (64, 96 or 128 kbps) made with
+- **Data saver:** your server sends a smaller Ogg Opus stream (64, 96, 128, 256 or 320 kbps) made with
   `ffmpeg` (tracks already at or near that bitrate play unchanged). It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
   [Server setup](server-setup/).
 - **Online lookups (covers, lyrics, tab search) are opt-in and off by default.** See

@@ -1438,12 +1438,12 @@ void Library::setQualityMode(int mode)
 
 int Library::qualityPreset() const
 {
-    return qBound(0, m_settings.value(QStringLiteral("qualityPreset"), 1).toInt(), 2);
+    return qBound(0, m_settings.value(QStringLiteral("qualityPreset"), 1).toInt(), 4);
 }
 
 void Library::setQualityPreset(int preset)
 {
-    if (preset < 0 || preset > 2 || preset == qualityPreset()) return;
+    if (preset < 0 || preset > 4 || preset == qualityPreset()) return;
     m_settings.setValue(QStringLiteral("qualityPreset"), preset);
     emit qualityChanged();
 }
