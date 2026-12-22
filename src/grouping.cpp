@@ -111,21 +111,61 @@ QString ampersandForAnd(const QString &folded)
     }
     return words.join(QLatin1Char(' '));
 }
+
+// The text of a name before the "and" mapping and the stripping: invisible characters removed, quotes and dashes made plain,
+// NFKD with the accents of Latin and Greek letters dropped, whitespace collapsed, case folded.
+QString foldedText(const QString &text)
+{
+    QString result = plainPunctuation(withoutInvisible(text)).normalized(QString::NormalizationForm_KD);
+    result = withoutAccents(result).normalized(QString::NormalizationForm_C); // NFC puts Hangul and kana back together
+    return plainLetters(withoutInvisible(result).simplified().toCaseFolded());
+}
+
+// Letters and numbers of any script stay, and so do their combining marks (Devanagari vowel signs, Hebrew and Arabic points
+// change the letter). Spaces, punctuation and symbols are dropped.
+bool belongsToKey(uint ucs4)
+{
+    switch (QChar::category(ucs4)) {
+    case QChar::Letter_Uppercase: case QChar::Letter_Lowercase: case QChar::Letter_Titlecase: case QChar::Letter_Modifier:
+    case QChar::Letter_Other: case QChar::Number_DecimalDigit: case QChar::Number_Letter: case QChar::Number_Other:
+    case QChar::Mark_NonSpacing: case QChar::Mark_SpacingCombining: case QChar::Mark_Enclosing:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Only the letters and numbers of the text. A text with none ("!!!", "÷") keeps its characters, so that such names do not all
+// become one empty key.
+QString lettersAndNumbers(const QString &text)
+{
+    QString result;
+    result.reserve(text.size());
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        if (ch.isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate()) {
+            if (belongsToKey(QChar::surrogateToUcs4(ch, text.at(i + 1)))) result.append(ch).append(text.at(i + 1));
+            ++i;
+        } else if (belongsToKey(ch.unicode())) {
+            result.append(ch);
+        }
+    }
+    return result.isEmpty() ? text : result;
+}
 }
 
 QString key(const QString &text)
 {
-    QString result = plainPunctuation(withoutInvisible(text)).normalized(QString::NormalizationForm_KD);
-    result = withoutAccents(result).normalized(QString::NormalizationForm_C); // NFC puts Hangul and kana back together
-    return ampersandForAnd(plainLetters(withoutInvisible(result).simplified().toCaseFolded()));
+    return lettersAndNumbers(ampersandForAnd(foldedText(text)));
 }
 
 QString searchText(const QString &text)
 {
-    const QString plain = key(text);
-    if (!plain.contains(QLatin1String(" & "))) return plain;
-    QString spelled = plain;
-    return plain + QLatin1Char('\n') + spelled.replace(QLatin1String(" & "), QLatin1String(" and "));
+    const QString mapped = ampersandForAnd(foldedText(text));
+    const QString plain = lettersAndNumbers(mapped);
+    if (!mapped.contains(QLatin1String(" & "))) return plain;
+    QString spelled = mapped;
+    return plain + QLatin1Char('\n') + lettersAndNumbers(spelled.replace(QLatin1String(" & "), QLatin1String(" and ")));
 }
 
 QStringList musicBrainzIds(const QString &text)
@@ -222,6 +262,9 @@ void ArtistGroups::build(const LocalScan &scan)
 
     // Every credit is a name, with the MusicBrainz id the tags give it (if any).
     struct Credit { QString name; QString id; };
+    const auto mainArtist = [](const QString &credit) {
+        return Grouping::splitFeatured(credit).main;
+    };
     QVector<QVector<Credit>> performers(count);
     QVector<Credit> credits(count);
     QHash<QString, QSet<QString>> idsOfName; // name key -> ids that tracks with this name carry
@@ -231,7 +274,7 @@ void ArtistGroups::build(const LocalScan &scan)
             // Several names: each is a performer, with the id at the same place when the tag has one id for every name.
             const bool paired = track.artistMbids.size() == track.artistValues.size();
             for (int i = 0; i < track.artistValues.size(); ++i)
-                performers[row].append({Grouping::splitFeatured(track.artistValues.at(i)).main, paired ? track.artistMbids.at(i) : QString()});
+                performers[row].append({mainArtist(track.artistValues.at(i)), paired ? track.artistMbids.at(i) : QString()});
         } else {
             const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist);
             performers[row].append({artist.main, singleId(track.artistMbids, !artist.featured.isEmpty())});
@@ -240,7 +283,7 @@ void ArtistGroups::build(const LocalScan &scan)
             credits[row] = performers.at(row).first(); // the first performer
         } else if (track.albumArtistValues.size() > 1) {
             const bool paired = track.albumArtistMbids.size() == track.albumArtistValues.size();
-            credits[row] = {Grouping::splitFeatured(track.albumArtistValues.first()).main, paired ? track.albumArtistMbids.first() : QString()};
+            credits[row] = {mainArtist(track.albumArtistValues.first()), paired ? track.albumArtistMbids.first() : QString()};
         } else {
             const Grouping::FeaturedCredit albumArtist = Grouping::splitFeatured(track.albumArtist);
             credits[row] = {albumArtist.main, singleId(track.albumArtistMbids, !albumArtist.featured.isEmpty())};

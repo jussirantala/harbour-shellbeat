@@ -476,8 +476,7 @@ void testCaseInsensitiveGrouping()
     CHECK(Grouping::key("Two   Words") == Grouping::key("two words"));
     CHECK(Grouping::key(QString::fromUtf8("Wait\xE2\x80\xA6")) == Grouping::key("wait..."));
     CHECK(Grouping::key("").isEmpty() && Grouping::key("  \t ").isEmpty());
-    // Different names stay different: no punctuation removal, no "The" handling.
-    CHECK(Grouping::key("AC/DC") != Grouping::key("AC DC"));
+    // There is no "The" handling.
     CHECK(Grouping::key("The Who") != Grouping::key("Who"));
     // Labels: most uppercase wins, then more tracks, then the lexically smallest.
     CHECK(Grouping::chooseLabel({{"abba", 5}, {"ABBA", 1}, {"Abba", 9}}) == "ABBA");
@@ -538,7 +537,7 @@ void testAccentGrouping()
     CHECK(Grouping::key(u("\xE3\x81\x8B")) != Grouping::key(u("\xE3\x81\x8C")));                  // か against が
     CHECK(Grouping::key(u("\xEA\xB0\x80")) == u("\xEA\xB0\x80"));                                // Hangul stays whole
     CHECK(Grouping::key(u("\xE0\xA4\x95\xE0\xA4\xBF")) != Grouping::key(u("\xE0\xA4\x95")));      // Devanagari vowel sign
-    CHECK(Grouping::key("Mot\xC3\xB6rhead") != Grouping::key("Motor head"));
+    CHECK(Grouping::key("Mot\xC3\xB6rhead") != Grouping::key("Motorhed"));
 
     // The label of the group is the accented spelling.
     CHECK(Grouping::chooseLabel({{u("Mot\xC3\xB6rhead"), 1}, {"Motorhead", 1}}) == u("Mot\xC3\xB6rhead"));
@@ -581,12 +580,12 @@ void testAmpersandAndAnd()
     CHECK(Grouping::key("a and and b") == Grouping::key("a & & b"));
     // "and" inside words, at the ends of the text and without spaces on both sides stays.
     CHECK(Grouping::key("Sandy Landy") != Grouping::key("S & y L & y"));
-    CHECK(Grouping::key("Band") == "band" && Grouping::key("Brand New") == "brand new");
-    CHECK(Grouping::key("And One") == "and one" && Grouping::key("Dance and") == "dance and");
-    CHECK(Grouping::key("AC&DC") != Grouping::key("AC and DC") && Grouping::key("AC&DC") == "ac&dc");
-    CHECK(Grouping::key("Hall &Oates") != Grouping::key("Hall and Oates"));
-    // "+", "n'" and "ja" are not conjunctions here.
-    CHECK(Grouping::key("Fire + Ice") != Grouping::key("Fire and Ice"));
+    CHECK(Grouping::key("Band") == "band" && Grouping::key("Brand New") == "brandnew");
+    CHECK(Grouping::key("And One") == "andone" && Grouping::key("Dance and") == "danceand");
+    CHECK(Grouping::key("And One") != Grouping::key("One") && Grouping::key("Dance and") != Grouping::key("Dance"));
+    // Without spaces around it the "&" is punctuation like any other, and is dropped.
+    CHECK(Grouping::key("AC&DC") == "acdc" && Grouping::key("Hall &Oates") == Grouping::key("Hall and Oates"));
+    // "n'" and "ja" are not conjunctions here.
     CHECK(Grouping::key("Guns n' Roses") != Grouping::key("Guns and Roses"));
     CHECK(Grouping::key("Tom ja Jerry") != Grouping::key("Tom and Jerry"));
     CHECK(Grouping::key("Rock n Roll") != Grouping::key("Rock and Roll"));
@@ -615,7 +614,7 @@ void testAmpersandAndAnd()
     CHECK(index.keysForArtist("simon AND garfunkel") == index.keysForArtist("Simon & Garfunkel") && index.keysForArtist("Simon & Garfunkel").size() == 1);
     // Search finds either spelling, and "and" still finds words that contain it.
     CHECK(index.matches(0, Grouping::key("simon and garf")) && index.matches(1, Grouping::key("simon & garf")));
-    CHECK(index.matches(0, Grouping::key("simon and")) && index.matches(0, Grouping::key("simon &")));
+    CHECK(index.matches(0, Grouping::key("simon and")) && index.matches(0, Grouping::key("simon &")) && index.matches(1, Grouping::key("simon and")));
     CHECK(index.matches(2, Grouping::key("wind and fire")) && index.matches(2, Grouping::key("wind & fire")));
     CHECK(index.matches(4, Grouping::key("and")) && index.matches(0, Grouping::key("and")) && !index.matches(3, Grouping::key("and")));
 }
@@ -678,6 +677,90 @@ void testFeaturedArtists()
     CHECK(index.rowsForArtist("Pharrell") == (QVector<int>{4, 3})); // album by album: Collab, then Single
     // Search still finds the guest on the track.
     CHECK(index.matches(1, Grouping::key("romanthony")) && !index.matches(0, Grouping::key("romanthony")));
+}
+
+// Punctuation and spacing do not make artists or albums different; names of only symbols stay apart.
+void testPunctuationAndSpacing()
+{
+    const auto u = [](const char *text) { return QString::fromUtf8(text); };
+    CHECK(Grouping::key("AC/DC") == Grouping::key("ACDC") && Grouping::key("AC-DC") == Grouping::key("AC DC"));
+    CHECK(Grouping::key("AC/DC") == Grouping::key("AC-DC") && Grouping::key("ac/dc") == "acdc");
+    CHECK(Grouping::key("1200 Mic's") == Grouping::key("1200 Mics") && Grouping::key("1200 Mic's") == "1200mics");
+    CHECK(Grouping::key("Guns N' Roses") == Grouping::key("Guns N Roses") && Grouping::key("Guns N' Roses") == Grouping::key(u("Guns N\xE2\x80\x99 Roses")));
+    CHECK(Grouping::key("Simon & Garfunkel") == Grouping::key("Simon and Garfunkel"));
+    CHECK(Grouping::key("Earth, Wind & Fire") == Grouping::key("earth wind and fire"));
+    // Different letters or numbers still differ; there is no "The" handling.
+    CHECK(Grouping::key("AC/DC") != Grouping::key("AC/DC 2") && Grouping::key("Blink-182") != Grouping::key("Blink-183"));
+    CHECK(Grouping::key("Earth, Wind & Fire") != Grouping::key("Earth"));
+    CHECK(Grouping::key("Mot\xC3\xB6rhead") != Grouping::key("Motor head x"));
+    // Letters and numbers of any script stay, with the marks that belong to them.
+    CHECK(Grouping::key(u("\xD0\x9C\xD0\xB5\xD0\xBB\xD0\xBE\xD0\xB4\xD0\xB8\xD1\x8F")) == u("\xD0\xBC\xD0\xB5\xD0\xBB\xD0\xBE\xD0\xB4\xD0\xB8\xD1\x8F"));
+    CHECK(Grouping::key(u("\xE5\xAE\x87\xE5\xA4\xA7 - \xE3\x81\x8B")) == u("\xE5\xAE\x87\xE5\xA4\xA7\xE3\x81\x8B"));
+    CHECK(Grouping::key(u("\xE0\xA4\x95\xE0\xA4\xBF")) == u("\xE0\xA4\x95\xE0\xA4\xBF"));  // Devanagari keeps its vowel sign
+    CHECK(Grouping::key(u("\xF0\xA0\x80\x80 x")) == u("\xF0\xA0\x80\x80x"));                  // a letter outside the BMP
+    // Names without a letter or a number keep their characters, so they do not become one group.
+    CHECK(!Grouping::key("!!!").isEmpty() && !Grouping::key(u("\xC3\xB7")).isEmpty());
+    CHECK(Grouping::key("!!!") != Grouping::key(u("\xC3\xB7")) && Grouping::key("!!!") != Grouping::key("???"));
+    CHECK(Grouping::key("!!!") != Grouping::key("") && Grouping::key("!!!") != Grouping::key("Abba"));
+    CHECK(Grouping::key("!!!") == Grouping::key("  !!! "));
+    CHECK(Grouping::key("").isEmpty() && Grouping::key(" - ").size() > 0);
+    // Search text: stripped, and with "and" for the "&".
+    CHECK(Grouping::searchText("AC/DC") == "acdc" && Grouping::searchText("Simon & Garfunkel") == "simongarfunkel\nsimonandgarfunkel");
+    // Labels: AC/DC with the most tracks wins over ACDC; with equal tracks the lexically smallest does.
+    CHECK(Grouping::chooseLabel({{"AC/DC", 5}, {"ACDC", 1}}) == "AC/DC");
+    CHECK(Grouping::chooseLabel({{"AC/DC", 1}, {"ACDC", 1}, {"AC-DC", 1}}) == "AC-DC");
+    CHECK(Grouping::chooseLabel({{"AC/DC", 2}, {"ACDC", 1}}) == "AC/DC");
+
+    LocalScan scan;
+    const auto track = [&](const char *path, const QString &artist, const QString &albumArtist, const QString &album) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.albumArtist = albumArtist; t.album = album; t.title = path;
+        scan.tracks.append(t);
+    };
+    track("/a/1.mp3", "AC/DC", "", "Back in Black");
+    track("/a/2.mp3", "AC/DC", "", "Back in Black");
+    track("/a/3.mp3", "AC/DC", "", "Back in Black");
+    track("/b/1.mp3", "ACDC", "", "Highway to Hell");
+    track("/b/2.mp3", "AC-DC", "AC DC", "Highway To Hell!");
+    track("/d/1.mp3", "AC DC", "", "Other");
+    track("/m/1.mp3", "1200 Mic's", "", "One");
+    track("/m/2.mp3", "1200 Mics", "", "One");
+    track("/s/1.mp3", "!!!", "", "Symbols");
+    track("/s/2.mp3", u("\xC3\xB7"), "", "Symbols");
+    track("/s/3.mp3", "Abba", "", "Symbols");
+    track("/e/1.mp3", "Earth, Wind & Fire", "", "EWF");
+    track("/e/2.mp3", "Earth", "", "EWF");
+    AlbumIndex index;
+    index.rebuild(scan);
+    const ArtistGroups &artists = index.artists();
+    const QString acdc = artists.performers(0).value(0);
+    for (int row = 0; row < 6; ++row) CHECK(artists.performers(row) == QStringList{acdc});
+    CHECK(artists.label(acdc) == "AC/DC");
+    CHECK(artists.performers(6) == artists.performers(7) && artists.performers(6) != artists.performers(0));
+    CHECK(artists.label(artists.performers(6).value(0)).startsWith("1200 Mic"));
+    const QString bang = artists.performers(8).value(0), divide = artists.performers(9).value(0);
+    CHECK(bang != divide && bang != acdc && divide != acdc && bang != artists.performers(10).value(0));
+    CHECK(artists.label(bang) == "!!!" && artists.label(divide) == u("\xC3\xB7"));
+    CHECK(artists.performers(11) != artists.performers(12));
+    CHECK(artists.listed().size() == 7); // AC/DC, 1200 Mics, !!!, ÷, Abba, Earth Wind & Fire, Earth
+    // Albums: the same title apart from punctuation and case is one album; others stay apart.
+    CHECK(index.keyForRow(3) == index.keyForRow(4) && index.keyForRow(3) != index.keyForRow(0) && index.keyForRow(5) != index.keyForRow(4));
+    // Every way to the artist reaches all variants: names, ids, whole-artist playlist add and multi-select.
+    const QVector<int> all{0, 1, 2, 3, 4, 5};
+    QVector<int> sorted = index.rowsForArtist("ac dc");
+    std::sort(sorted.begin(), sorted.end());
+    CHECK(sorted == all);
+    QVector<int> byId = index.rowsForArtist(acdc), byName = index.rowsForArtist("AC-DC"), byCredit = index.rowsForArtist("ACDC");
+    std::sort(byId.begin(), byId.end()); std::sort(byName.begin(), byName.end()); std::sort(byCredit.begin(), byCredit.end());
+    CHECK(byId == all && byName == all && byCredit == all);
+    CHECK(index.keysForArtist("acdc") == index.keysForArtist(acdc) && index.keysForArtist(acdc).size() == 3);
+    // Search finds them with or without the punctuation and spaces.
+    for (const char *needle : {"acdc", "ac dc", "AC/DC", "ac-dc", "a c d c"})
+        for (int row = 0; row < 6; ++row) CHECK(index.matches(row, Grouping::key(needle)));
+    CHECK(!index.matches(6, Grouping::key("acdc")) && index.matches(6, Grouping::key("1200 mics")) && index.matches(7, Grouping::key("1200 mic's")));
+    CHECK(index.matches(8, Grouping::key("!!!")) && !index.matches(9, Grouping::key("!!!")));
+    // Multi-select and whole-artist add: the Library collects the rows of each picked artist.
+    CHECK(index.artists().resolve("AC DC") == acdc && index.artists().resolve("1200 Mics") == artists.performers(6).value(0));
 }
 
 // MusicBrainz ids: read from ID3 TXXX frames, Vorbis comments and freeform MP4 items; they decide the artist and the album.
@@ -1011,6 +1094,7 @@ int main(int argc, char **argv)
     testAccentGrouping();
     testAmpersandAndAnd();
     testFeaturedArtists();
+    testPunctuationAndSpacing();
     testMusicBrainzGrouping();
     testMultiValueArtists(d);
     testDuplicateWinners();

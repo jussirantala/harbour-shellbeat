@@ -298,6 +298,44 @@ int main(int argc, char **argv)
         SourceStore::saveSources(originalSources);
         CHECK(QFile::remove(local.fileName()) && QFile::remove(newLocal.fileName()));
     }
+    // Spellings that differ only in punctuation, spacing are one artist in the lists, in search, and in
+    // the whole-artist selections that playlists and the multi-select use.
+    {
+        SftpSource spellings;
+        spellings.id = SourceStore::newId(); spellings.name = "spellings"; spellings.host = "198.51.100.12"; spellings.port = 22;
+        const auto originalSources = SourceStore::loadSources();
+        SourceStore::saveSources(originalSources + QVector<SftpSource>{spellings});
+        const QVector<LocalTrack> rows{
+            track("/m/1.mp3", "Thunder", "AC/DC", "Back in Black", "", 1), track("/m/2.mp3", "Hells Bells", "AC/DC", "Back in Black", "", 2),
+            track("/n/1.mp3", "Rock Song", "ACDC", "Live", "AC DC", 1), track("/o/1.mp3", "Another", "AC-DC", "Other", "", 1)};
+        {
+            TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
+            CHECK(cache.isOpen() && cache.store(spellings.id, rows));
+        }
+        Library lists;
+        for (const char *needle : {"acdc", "ac dc", "AC/DC", "ac-dc"}) {
+            const QVariantList found = lists.artists(needle);
+            CHECK(found.size() == 1);
+            const QVariantMap row = found.first().toMap();
+            CHECK(row.value("label").toString() == "AC/DC" && row.value("tracks").toInt() == 4 && row.value("albums").toInt() == 3);
+            const QStringList expectedPaths{"/m/1.mp3", "/m/2.mp3", "/n/1.mp3", "/o/1.mp3"};
+            QStringList all = paths(lists.artistItems(row.value("name").toString()));
+            all.sort();
+            CHECK(all == expectedPaths);
+            CHECK(lists.albums(row.value("name").toString()).size() == 3);
+            CHECK(lists.allAlbums(needle).size() == 3);
+        }
+        // Multi-select adds the items of each picked artist, one list after the other.
+        const double picked = lists.createPlaylist("Picked artists");
+        CHECK(picked > 0);
+        CHECK(lists.addToPlaylist(picked, lists.artistItems("AC DC")));
+        QStringList entries = paths(lists.playlistEntries(picked));
+        entries.sort();
+        CHECK(entries == (QStringList{"/m/1.mp3", "/m/2.mp3", "/n/1.mp3", "/o/1.mp3"}));
+        TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
+        CHECK(cache.removeSource(spellings.id));
+        SourceStore::saveSources(originalSources);
+    }
     // Position-only saves are a small overlay on the saved queue; a full save wins again.
     {
         Library queues;

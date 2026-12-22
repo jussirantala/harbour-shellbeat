@@ -63,8 +63,8 @@ bool nameLess(const QString &a, const QString &b);
 // Use the album credit for grouping and display, without replacing the track's performer.
 QString albumCredit(const LocalTrack &track);
 
-// Which artist group every track belongs to. Artists are grouped by Grouping::key of their name, so "ABBA", "Abba" and
-// " abba " are one artist. A credit such as "X feat. Y" belongs to the main artist X; Y is only a guest of the track.
+// Which artist group every track belongs to. Artists are grouped by Grouping::key of their name, so "ABBA", "Abba",
+// " abba " and "AC/DC", "AC DC" are one artist. A credit such as "X feat. Y" belongs to the main artist X; Y is only a guest of the track.
 // A group id is an opaque string; names given to resolve() are accepted as well.
 class ArtistGroups
 {

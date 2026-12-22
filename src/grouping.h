@@ -10,10 +10,14 @@ namespace Grouping {
 
 // Grouping key of a name or title: invisible characters removed, typographic quotes, dashes and ellipses made plain,
 // compatibility forms decomposed (NFKD) and the accents of Latin and Greek letters dropped (a to ä, o to ö; ø, æ, œ, ß,
-// ł, đ and þ become o, ae, oe, ss, l, d and th), whitespace collapsed, case folded, and a standalone "and" written as "&". Empty text gives an empty key.
+// ł, đ and þ become o, ae, oe, ss, l, d and th), whitespace collapsed, case folded, and a standalone "and" written as "&".
+// Then everything that is not a letter or a number of any script (or a combining mark that belongs to one) is dropped,
+// spaces included: "AC/DC", "AC-DC", "AC DC" and "ACDC" share one key, "Guns N' Roses" and "Guns N Roses" too, and so do
+// "Simon & Garfunkel" and "Simon and Garfunkel". A text without any letter or number ("!!!", "÷") keeps its characters
+// instead, so such names stay apart. Empty text gives an empty key. Albums use the same key as artists.
 QString key(const QString &text);
 
-// What a search matches against: the key, and (when it has a " & ") the same key with "and" for the ampersand, so that
+// What a search matches against: the key, and (when the text has a " & ") the key with "and" for the ampersand, so that
 // "simon and" and "simon &" both find Simon & Garfunkel while a search for "and" still finds "Band".
 QString searchText(const QString &text);
 
