@@ -658,12 +658,22 @@ void AlbumIndex::rebuild(const LocalScan &scan)
         m_albumLabels.insert(it.key(), Grouping::chooseLabel(titles));
     }
     m_sortedKeys = m_rowsByKey.keys();
+    struct AlbumSortKey {
+        QString title, titleKey;
+        QString credit, creditKey;
+    };
+    QHash<QString, AlbumSortKey> sortKeys;
+    sortKeys.reserve(m_sortedKeys.size());
+    for (const QString &key : m_sortedKeys) {
+        const QString title = m_albumLabels.value(key);
+        const QString credit = m_groups.label(m_groups.credit(m_rowsByKey.value(key).first()));
+        sortKeys.insert(key, {title, Grouping::key(title), credit, Grouping::key(credit)});
+    }
     std::sort(m_sortedKeys.begin(), m_sortedKeys.end(), [&](const QString &a, const QString &b) {
-        const QString &titleA = m_albumLabels.value(a), &titleB = m_albumLabels.value(b);
-        if (Grouping::key(titleA) != Grouping::key(titleB)) return nameLess(titleA, titleB);
-        const QString creditA = m_groups.label(m_groups.credit(m_rowsByKey.value(a).first()));
-        const QString creditB = m_groups.label(m_groups.credit(m_rowsByKey.value(b).first()));
-        if (Grouping::key(creditA) != Grouping::key(creditB)) return nameLess(creditA, creditB);
+        const AlbumSortKey &left = sortKeys.constFind(a).value();
+        const AlbumSortKey &right = sortKeys.constFind(b).value();
+        if (left.titleKey != right.titleKey) return nameLess(left.title, right.title);
+        if (left.creditKey != right.creditKey) return nameLess(left.credit, right.credit);
         return a < b;
     });
     for (const QString &key : m_sortedKeys) {
