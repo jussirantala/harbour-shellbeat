@@ -83,11 +83,11 @@
     <name>Library</name>
     <message>
         <source>Trust the host key of the main address first. The alternative address is only used when it presents the same key.</source>
-        <translation>Luota ensin pääosoitteen isäntäavaimeen. Vaihtoehtoista osoitetta käytetään vain, jos se esittää saman avaimen.</translation>
+        <translation>Luota ensin pääosoitteen isäntäavaimeen. Vaihtoehtoista osoitetta käytetään vain, jos se tarjoaa saman avaimen.</translation>
     </message>
     <message>
         <source>WARNING: the alternative address (%1) presents a different host key than the main address. It will not be used.</source>
-        <translation>VAROITUS: vaihtoehtoinen osoite (%1) esittää eri isäntäavaimen kuin pääosoite. Sitä ei käytetä.</translation>
+        <translation>VAROITUS: vaihtoehtoinen osoite (%1) tarjoaa eri isäntäavaimen kuin pääosoite. Sitä ei käytetä.</translation>
     </message>
     <message>
         <source>Connected. Music folder found.</source>
@@ -99,7 +99,7 @@
     </message>
     <message>
         <source>Enter the alternative address as a host name or address, optionally followed by :port</source>
-        <translation>Anna vaihtoehtoinen osoite palvelimen nimenä tai osoitteena, halutessasi muodossa osoite:portti</translation>
+        <translation>Anna vaihtoehtoinen osoite palvelimen nimenä tai IP-osoitteena, halutessasi muodossa osoite:portti</translation>
     </message>
     <message>
         <location filename="../src/library.cpp" line="+26" />
@@ -909,7 +909,7 @@
     </message>
     <message>
         <source>Used when the main address can't be reached, for example over a VPN.</source>
-        <translation>Käytetään, kun pääosoitteeseen ei saada yhteyttä, esimerkiksi VPN:n kautta.</translation>
+        <translation>Esimerkiksi VPN-osoite. Käytetään, kun pääosoitteeseen ei saada yhteyttä.</translation>
     </message>
     <message>
         <source>Main address: %1</source>
@@ -925,11 +925,11 @@
     </message>
     <message>
         <source>Key the alternative address presents:</source>
-        <translation>Vaihtoehtoisen osoitteen esittämä avain:</translation>
+        <translation>Vaihtoehtoisen osoitteen tarjoama avain:</translation>
     </message>
     <message>
         <source>The alternative address is only used when it presents the same key as the main address. If this is the same server, fix the key on the main address first; otherwise check the address.</source>
-        <translation>Vaihtoehtoista osoitetta käytetään vain, jos se esittää saman avaimen kuin pääosoite. Jos kyseessä on sama palvelin, korjaa ensin pääosoitteen avain. Muussa tapauksessa tarkista osoite.</translation>
+        <translation>Vaihtoehtoista osoitetta käytetään vain, jos se tarjoaa saman avaimen kuin pääosoite. Jos kyseessä on sama palvelin, korjaa ensin pääosoitteen avain. Muussa tapauksessa tarkista osoite.</translation>
     </message>
     <message>
         <source>Enter a valid port number first.</source>
@@ -941,7 +941,7 @@
     </message>
     <message>
         <source>Key the server presents now:</source>
-        <translation>Palvelimen nyt esittämä avain:</translation>
+        <translation>Palvelimen nyt tarjoama avain:</translation>
     </message>
     <message>
         <source>Replace the trusted key only if you know why it changed, for example the server was reinstalled. Check the new fingerprint with the server's owner first.</source>
