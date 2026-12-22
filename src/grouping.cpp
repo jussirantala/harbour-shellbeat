@@ -192,6 +192,20 @@ FeaturedCredit splitFeatured(const QString &credit)
     return {main, guest};
 }
 
+QString withoutTopicSuffix(const QString &name)
+{
+    const QString plain = tidy(name);
+    if (!plain.endsWith(QLatin1String(" topic"), Qt::CaseInsensitive)) return name;
+    QString rest = plain.left(plain.size() - 6);
+    if (rest.isEmpty()) return name;
+    const QChar dash = rest.at(rest.size() - 1);
+    if (dash.category() != QChar::Punctuation_Dash && dash.unicode() != 0x2212) return name;
+    rest.chop(1);
+    if (!rest.endsWith(QLatin1Char(' '))) return name;
+    rest = rest.trimmed();
+    return rest.isEmpty() ? name : rest;
+}
+
 namespace {
 int upperCount(const QString &text)
 {
@@ -237,8 +251,8 @@ QString ArtistGroups::resolve(const QString &idOrName) const
     if (m_groups.contains(idOrName)) return idOrName;
     const QString byName = m_byName.value(Grouping::key(idOrName));
     if (!byName.isEmpty()) return byName;
-    // A credit with a featured part ("X feat. Y") is the artist X.
-    return m_byName.value(Grouping::key(Grouping::splitFeatured(idOrName).main));
+    // A credit with a featured part ("X feat. Y") is the artist X, and "X - Topic" is X.
+    return m_byName.value(Grouping::key(Grouping::withoutTopicSuffix(Grouping::splitFeatured(idOrName).main)));
 }
 
 namespace {
@@ -263,7 +277,7 @@ void ArtistGroups::build(const LocalScan &scan)
     // Every credit is a name, with the MusicBrainz id the tags give it (if any).
     struct Credit { QString name; QString id; };
     const auto mainArtist = [](const QString &credit) {
-        return Grouping::splitFeatured(credit).main;
+        return Grouping::withoutTopicSuffix(Grouping::splitFeatured(credit).main);
     };
     QVector<QVector<Credit>> performers(count);
     QVector<Credit> credits(count);
@@ -277,7 +291,7 @@ void ArtistGroups::build(const LocalScan &scan)
                 performers[row].append({mainArtist(track.artistValues.at(i)), paired ? track.artistMbids.at(i) : QString()});
         } else {
             const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist);
-            performers[row].append({artist.main, singleId(track.artistMbids, !artist.featured.isEmpty())});
+            performers[row].append({Grouping::withoutTopicSuffix(artist.main), singleId(track.artistMbids, !artist.featured.isEmpty())});
         }
         if (track.albumArtist.isEmpty()) {
             credits[row] = performers.at(row).first(); // the first performer
@@ -286,7 +300,7 @@ void ArtistGroups::build(const LocalScan &scan)
             credits[row] = {mainArtist(track.albumArtistValues.first()), paired ? track.albumArtistMbids.first() : QString()};
         } else {
             const Grouping::FeaturedCredit albumArtist = Grouping::splitFeatured(track.albumArtist);
-            credits[row] = {albumArtist.main, singleId(track.albumArtistMbids, !albumArtist.featured.isEmpty())};
+            credits[row] = {Grouping::withoutTopicSuffix(albumArtist.main), singleId(track.albumArtistMbids, !albumArtist.featured.isEmpty())};
         }
         for (const Credit &credit : performers.at(row))
             if (!credit.id.isEmpty()) idsOfName[Grouping::key(credit.name)].insert(credit.id);

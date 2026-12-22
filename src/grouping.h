@@ -34,6 +34,10 @@ struct FeaturedCredit {
 };
 FeaturedCredit splitFeatured(const QString &credit);
 
+// The artist name without a trailing " - Topic" (any case, any dash with spaces around it), as YouTube Music tags artists:
+// "Aaliyah - Topic" is "Aaliyah". A name that is only "Topic" is returned as it is.
+QString withoutTopicSuffix(const QString &name);
+
 // The text for display: invisible characters removed and whitespace collapsed, otherwise as tagged.
 QString tidy(const QString &text);
 

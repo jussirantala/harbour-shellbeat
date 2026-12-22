@@ -298,7 +298,7 @@ int main(int argc, char **argv)
         SourceStore::saveSources(originalSources);
         CHECK(QFile::remove(local.fileName()) && QFile::remove(newLocal.fileName()));
     }
-    // Spellings that differ only in punctuation, spacing are one artist in the lists, in search, and in
+    // Spellings that differ only in punctuation, spacing or a "- Topic" suffix are one artist in the lists, in search, and in
     // the whole-artist selections that playlists and the multi-select use.
     {
         SftpSource spellings;
@@ -307,7 +307,8 @@ int main(int argc, char **argv)
         SourceStore::saveSources(originalSources + QVector<SftpSource>{spellings});
         const QVector<LocalTrack> rows{
             track("/m/1.mp3", "Thunder", "AC/DC", "Back in Black", "", 1), track("/m/2.mp3", "Hells Bells", "AC/DC", "Back in Black", "", 2),
-            track("/n/1.mp3", "Rock Song", "ACDC", "Live", "AC DC", 1), track("/o/1.mp3", "Another", "AC-DC", "Other", "", 1)};
+            track("/n/1.mp3", "Rock Song", "ACDC", "Live", "AC DC", 1), track("/o/1.mp3", "Another", "AC-DC", "Other", "", 1),
+            track("/p/1.mp3", "Never Gonna", "Aaliyah - Topic", "Single", "", 1), track("/p/2.mp3", "Try Again", "Aaliyah", "Single", "", 2)};
         {
             TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
             CHECK(cache.isOpen() && cache.store(spellings.id, rows));
@@ -329,9 +330,11 @@ int main(int argc, char **argv)
         const double picked = lists.createPlaylist("Picked artists");
         CHECK(picked > 0);
         CHECK(lists.addToPlaylist(picked, lists.artistItems("AC DC")));
+        CHECK(lists.addToPlaylist(picked, lists.artistItems("aaliyah - topic")));
         QStringList entries = paths(lists.playlistEntries(picked));
         entries.sort();
-        CHECK(entries == (QStringList{"/m/1.mp3", "/m/2.mp3", "/n/1.mp3", "/o/1.mp3"}));
+        CHECK(entries == (QStringList{"/m/1.mp3", "/m/2.mp3", "/n/1.mp3", "/o/1.mp3", "/p/1.mp3", "/p/2.mp3"}));
+        CHECK(lists.artists("aaliyah").size() == 1 && lists.artists("aaliyah").first().toMap().value("label").toString() == "Aaliyah");
         TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
         CHECK(cache.removeSource(spellings.id));
         SourceStore::saveSources(originalSources);

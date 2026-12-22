@@ -763,6 +763,44 @@ void testPunctuationAndSpacing()
     CHECK(index.artists().resolve("AC DC") == acdc && index.artists().resolve("1200 Mics") == artists.performers(6).value(0));
 }
 
+// "Artist - Topic" (YouTube Music) is the artist.
+void testTopicSuffix()
+{
+    const auto u = [](const char *text) { return QString::fromUtf8(text); };
+    CHECK(Grouping::withoutTopicSuffix("Aaliyah - Topic") == "Aaliyah");
+    CHECK(Grouping::withoutTopicSuffix("Aaliyah - TOPIC") == "Aaliyah" && Grouping::withoutTopicSuffix("Aaliyah  -  topic ") == "Aaliyah");
+    CHECK(Grouping::withoutTopicSuffix(u("Aaliyah \xE2\x80\x93 Topic")) == "Aaliyah" && Grouping::withoutTopicSuffix(u("Aaliyah \xE2\x80\x94 Topic")) == "Aaliyah");
+    CHECK(Grouping::withoutTopicSuffix("Earth, Wind & Fire - Topic") == "Earth, Wind & Fire");
+    CHECK(Grouping::withoutTopicSuffix("Topic") == "Topic" && Grouping::withoutTopicSuffix("- Topic") == "- Topic");
+    CHECK(Grouping::withoutTopicSuffix("Aaliyah-Topic") == "Aaliyah-Topic" && Grouping::withoutTopicSuffix("Aaliyah Topic") == "Aaliyah Topic");
+    CHECK(Grouping::withoutTopicSuffix("Aaliyah - Topics") == "Aaliyah - Topics" && Grouping::withoutTopicSuffix("Topic - Aaliyah") == "Topic - Aaliyah");
+    CHECK(Grouping::withoutTopicSuffix("Aaliyah") == "Aaliyah" && Grouping::withoutTopicSuffix("").isEmpty());
+
+    LocalScan scan;
+    const auto track = [&](const char *path, const char *artist, const char *albumArtist, const char *album) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.albumArtist = albumArtist; t.album = album; t.title = path;
+        scan.tracks.append(t);
+    };
+    track("/a/1.mp3", "Aaliyah - Topic", "", "One in a Million");
+    track("/a/2.mp3", "Aaliyah", "", "One in a Million");
+    track("/a/3.mp3", "Aaliyah", "Aaliyah - Topic", "Age Ain't Nothing");
+    track("/t/1.mp3", "Topic", "", "Single");
+    track("/t/2.mp3", "Topic - Topic", "", "Single");
+    AlbumIndex index;
+    index.rebuild(scan);
+    const ArtistGroups &artists = index.artists();
+    CHECK(artists.performers(0) == artists.performers(1) && artists.performers(1) == artists.performers(2));
+    CHECK(artists.label(artists.performers(0).value(0)) == "Aaliyah");
+    CHECK(artists.credit(2) == artists.performers(0).value(0));
+    CHECK(artists.performers(3) == artists.performers(4) && artists.performers(3) != artists.performers(0));
+    CHECK(artists.label(artists.performers(3).value(0)) == "Topic");
+    CHECK(artists.listed().size() == 2);
+    CHECK(artists.resolve("Aaliyah - Topic") == artists.performers(0).value(0) && artists.resolve("aaliyah") == artists.performers(0).value(0));
+    CHECK(index.rowsForArtist("Aaliyah - Topic").size() == 3 && index.keysForArtist("Aaliyah - Topic") == index.keysForArtist("Aaliyah"));
+    CHECK(index.matches(0, Grouping::key("aaliyah")));
+}
+
 // MusicBrainz ids: read from ID3 TXXX frames, Vorbis comments and freeform MP4 items; they decide the artist and the album.
 const char *const idA = "11111111-2222-3333-4444-555555555555";
 const char *const idB = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -1095,6 +1133,7 @@ int main(int argc, char **argv)
     testAmpersandAndAnd();
     testFeaturedArtists();
     testPunctuationAndSpacing();
+    testTopicSuffix();
     testMusicBrainzGrouping();
     testMultiValueArtists(d);
     testDuplicateWinners();
