@@ -8,55 +8,32 @@ Page {
     property int tab: 0 // 0 artists, 1 albums, 2 playlists
     property string filterText
     property int refresh: 0
+    onStatusChanged: if (status === PageStatus.Deactivating) search.focus = false
+    onTabChanged: if (tab === 2) search.focus = false
 
-    // One normalised row list for all tabs: {kind, title, subtitle, cover, artist, albumKey, artistLabel, id, count}
-    function build() {
-        refresh
-        library.trackCount
-        var rows = []
-        var i
-        if (tab === 0) {
-            var artists = library.artists(filterText)
-            for (i = 0; i < artists.length; ++i) {
-                rows.push({
-                    kind: 0, title: artists[i].label, cover: artists[i].cover, artist: artists[i].name,
-                    subtitle: qsTr("%n album(s)", "", artists[i].albums) + " · " + qsTr("%n track(s)", "", artists[i].tracks)
-                })
-            }
-        } else if (tab === 1) {
-            var albums = library.allAlbums(filterText)
-            for (i = 0; i < albums.length; ++i) {
-                rows.push({
-                    kind: 1, title: albums[i].label, cover: albums[i].cover, albumKey: albums[i].albumKey,
-                    artistLabel: albums[i].artistLabel,
-                    subtitle: albums[i].artistLabel + " · " + (albums[i].year > 0 ? albums[i].year : qsTr("%n track(s)", "", albums[i].tracks))
-                })
-            }
-        } else {
-            var lists = library.playlists()
-            for (i = 0; i < lists.length; ++i) {
-                rows.push({ kind: 2, title: lists[i].name, id: lists[i].id, count: lists[i].count, cover: "",
-                            subtitle: qsTr("%n track(s)", "", lists[i].count) })
-            }
+    property var rows: {
+        if (tab === 2) {
+            refresh
+            return library.playlists()
         }
-        return rows
+        library.trackCount // refresh even when the new index has the same number of tracks
+        return tab === 0 ? library.artists(filterText) : library.allAlbums(filterText)
     }
-    property var rows: build()
 
     function itemsFor(row) {
-        if (row.kind === 0) return library.artistItems(row.artist)
-        if (row.kind === 1) return library.albumItems(row.albumKey)
+        if (tab === 0) return library.artistItems(row.name)
+        if (tab === 1) return library.albumItems(row.albumKey)
         return window.playlistItems(row.id, false)
     }
     // An artist with a single album opens that album directly; the artist page would only list it.
     function openArtist(row) {
-        var albums = library.albums(row.artist)
+        var albums = library.albums(row.name)
         if (albums.length === 1)
             pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
                 albumKey: albums[0].albumKey, albumLabel: albums[0].label, artistLabel: albums[0].artistLabel
             })
         else
-            pageStack.push(Qt.resolvedUrl("AlbumsPage.qml"), { artist: row.artist, artistLabel: row.title })
+            pageStack.push(Qt.resolvedUrl("AlbumsPage.qml"), { artist: row.name, artistLabel: row.label })
     }
     function countText() {
         var n = rows.length
@@ -74,9 +51,83 @@ Page {
         onPlaylistsChanged: page.refresh++
     }
 
+    // Qt Quick recreates a ListView header on model replacement. Keep the editor outside it.
+    Column {
+        id: browseHeader
+        width: page.width
+        PageHeader {
+            title: qsTr("Library")
+            description: library.indexingScan ? qsTr("Updating library…")
+                         : library.scanning ? qsTr("Scanning sources…")
+                         : qsTr("%1 tracks · %2 sources").arg(library.trackCount).arg(library.activeSourceCount)
+            BusyIndicator {
+                anchors {
+                    left: parent.left
+                    leftMargin: Theme.horizontalPageMargin
+                    verticalCenter: parent.verticalCenter
+                }
+                size: BusyIndicatorSize.Small
+                running: library.scanning
+            }
+        }
+        SearchField {
+            id: search
+            objectName: "librarySearch"
+            visible: page.tab !== 2
+            width: parent.width
+            height: visible ? implicitHeight : 0
+            placeholderText: qsTr("Artist, album or track")
+            inputMethodHints: Qt.ImhNoPredictiveText
+            onTextChanged: page.filterText = text
+            EnterKey.iconSource: "image://theme/icon-m-enter-close"
+            EnterKey.onClicked: focus = false
+        }
+        Row {
+            width: parent.width
+            Repeater {
+                model: [qsTr("Artists"), qsTr("Albums"), qsTr("Playlists")]
+                delegate: BackgroundItem {
+                    width: browseHeader.width / 3
+                    height: Theme.itemSizeSmall
+                    onClicked: page.tab = index
+                    Label {
+                        anchors.centerIn: parent
+                        text: modelData
+                        color: index === page.tab ? Theme.highlightColor : Theme.primaryColor
+                    }
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: Theme.paddingSmall / 2
+                        color: Theme.highlightColor
+                        visible: index === page.tab
+                    }
+                }
+            }
+        }
+        Label {
+            x: Theme.horizontalPageMargin
+            width: parent.width - 2 * x
+            height: implicitHeight + Theme.paddingSmall
+            wrapMode: Text.Wrap
+            verticalAlignment: Text.AlignVCenter
+            color: Theme.secondaryColor
+            font.pixelSize: Theme.fontSizeExtraSmall
+            textFormat: Text.PlainText
+            text: page.countText()
+                  + (page.filterText !== "" && page.tab !== 2 ? " · " + qsTr("matching “%1”").arg(page.filterText) : "")
+                  + (library.unavailableFolders ? "\n" + qsTr("Unavailable folders: %1").arg(library.unavailableFolders) : "")
+        }
+    }
+
     SilicaListView {
         id: list
-        anchors.fill: parent
+        anchors {
+            top: browseHeader.bottom
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
         anchors.bottomMargin: miniPlayer.height + selection.height
         clip: true
         model: page.rows
@@ -104,70 +155,6 @@ Page {
             }
         }
 
-        header: Column {
-            width: list.width
-            PageHeader {
-                title: qsTr("Library")
-                description: library.scanning ? qsTr("Scanning sources…")
-                             : qsTr("%1 tracks · %2 sources").arg(library.trackCount).arg(library.activeSourceCount)
-                BusyIndicator {
-                    anchors {
-                        left: parent.left
-                        leftMargin: Theme.horizontalPageMargin
-                        verticalCenter: parent.verticalCenter
-                    }
-                    size: BusyIndicatorSize.Small
-                    running: library.scanning
-                }
-            }
-            SearchField {
-                visible: page.tab !== 2
-                width: parent.width
-                height: visible ? implicitHeight : 0
-                placeholderText: qsTr("Artist, album or track")
-                inputMethodHints: Qt.ImhNoPredictiveText
-                onTextChanged: page.filterText = text
-                EnterKey.iconSource: "image://theme/icon-m-enter-close"
-                EnterKey.onClicked: focus = false
-            }
-            Row {
-                width: parent.width
-                Repeater {
-                    model: [qsTr("Artists"), qsTr("Albums"), qsTr("Playlists")]
-                    delegate: BackgroundItem {
-                        width: list.width / 3
-                        height: Theme.itemSizeSmall
-                        onClicked: page.tab = index
-                        Label {
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: index === page.tab ? Theme.highlightColor : Theme.primaryColor
-                        }
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: Theme.paddingSmall / 2
-                            color: Theme.highlightColor
-                            visible: index === page.tab
-                        }
-                    }
-                }
-            }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                height: implicitHeight + Theme.paddingSmall
-                wrapMode: Text.Wrap
-                verticalAlignment: Text.AlignVCenter
-                color: Theme.secondaryColor
-                font.pixelSize: Theme.fontSizeExtraSmall
-                textFormat: Text.PlainText
-                text: page.countText()
-                      + (page.filterText !== "" && page.tab !== 2 ? " · " + qsTr("matching “%1”").arg(page.filterText) : "")
-                      + (library.unavailableFolders ? "\n" + qsTr("Unavailable folders: %1").arg(library.unavailableFolders) : "")
-            }
-        }
-
         ViewPlaceholder {
             enabled: !library.scanning && list.count === 0
             text: page.tab === 2 ? qsTr("No playlists yet")
@@ -185,9 +172,9 @@ Page {
             onClicked: {
                 if (selection.active)
                     selection.toggle(index)
-                else if (modelData.kind === 0)
+                else if (page.tab === 0)
                     page.openArtist(modelData)
-                else if (modelData.kind === 1)
+                else if (page.tab === 1)
                     pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
                         albumKey: modelData.albumKey, albumLabel: modelData.title, artistLabel: modelData.artistLabel
                     })
@@ -211,14 +198,14 @@ Page {
                 x: Theme.horizontalPageMargin
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.itemSizeMedium - Theme.paddingSmall
-                source: modelData.cover
-                visible: modelData.kind !== 2
+                source: page.tab === 2 ? "" : modelData.cover
+                visible: page.tab !== 2
             }
             Icon {
                 x: thumb.x + (thumb.width - width) / 2
                 anchors.verticalCenter: parent.verticalCenter
                 source: "image://theme/icon-m-media-playlists"
-                visible: modelData.kind === 2
+                visible: page.tab === 2
             }
             Column {
                 anchors {
@@ -233,7 +220,7 @@ Page {
                     truncationMode: TruncationMode.Fade
                     textFormat: Text.PlainText
                     color: item.highlighted ? Theme.highlightColor : Theme.primaryColor
-                    text: modelData.title
+                    text: page.tab === 2 ? modelData.name : modelData.label
                 }
                 Label {
                     width: parent.width
@@ -241,7 +228,9 @@ Page {
                     font.pixelSize: Theme.fontSizeExtraSmall
                     truncationMode: TruncationMode.Fade
                     textFormat: Text.PlainText
-                    text: modelData.subtitle
+                    text: page.tab === 0 ? qsTr("%n album(s)", "", modelData.albums) + " · " + qsTr("%n track(s)", "", modelData.tracks)
+                          : page.tab === 1 ? modelData.artistLabel + " · " + (modelData.year > 0 ? modelData.year : qsTr("%n track(s)", "", modelData.tracks))
+                          : qsTr("%n track(s)", "", modelData.count)
                 }
             }
         }

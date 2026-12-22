@@ -5,6 +5,9 @@
 #include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickItem>
+#include <QQuickWindow>
+#include <QPointer>
+#include <QKeyEvent>
 #include <QScopedPointer>
 #include <QDataStream>
 #include <QElapsedTimer>
@@ -55,10 +58,26 @@ public:
     Q_INVOKABLE void stopStreaming() { ++streamStops; }
     QVariantMap stream; // what the read-ahead cache reports
     Q_INVOKABLE QVariantMap streamState() const { return stream; }
-    Q_INVOKABLE QVariantList artists(const QString &) const { return {}; }
+    Q_PROPERTY(bool indexingScan MEMBER indexingScan CONSTANT)
+    bool indexingScan = false;
+    Q_PROPERTY(int trackCount READ trackCount NOTIFY libraryChanged)
+    Q_PROPERTY(int activeSourceCount READ trackCount CONSTANT)
+    Q_PROPERTY(int sourceCount READ trackCount CONSTANT)
+    Q_PROPERTY(int unavailableFolders MEMBER unavailableFolders CONSTANT)
+    int unavailableFolders = 0;
+    int trackCount() const { return 1; }
+    QString searchArtist = QStringLiteral("Sample");
+    Q_INVOKABLE QVariantList artists(const QString &filter) const {
+        return searchArtist.contains(filter, Qt::CaseInsensitive)
+            ? QVariantList{QVariantMap{{"name", searchArtist}, {"label", searchArtist}, {"tracks", 1}, {"albums", 1}, {"cover", ""}}}
+            : QVariantList{};
+    }
+    Q_INVOKABLE QVariantList playlists() const { return {}; }
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
     void scanChanged();
+    void libraryChanged();
+    void playlistsChanged();
     void lyricsReady(const QString &source, const QString &path, const QVariantMap &result);
 };
 
@@ -690,6 +709,58 @@ int playlistSelectionUsesVisibleOrderAndExactTrackRefs()
     return 0;
 }
 
+int libraryPageSearchKeepsEditorFocus()
+{
+    QueueLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/LibraryPage.qml")));
+    QScopedPointer<QObject> page(component.create());
+    if (!page) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(page);
+    QQuickWindow window;
+    window.resize(540, 960);
+    auto *pageItem = qobject_cast<QQuickItem *>(page.data());
+    pageItem->setParentItem(window.contentItem());
+    pageItem->setSize(QSizeF(540, 960));
+    QCoreApplication::processEvents();
+    QPointer<QQuickItem> field = page->findChild<QQuickItem *>(QStringLiteral("librarySearch"));
+    CHECK(field);
+    QPointer<QQuickItem> editor = field->findChild<QQuickItem *>(QStringLiteral("textEditor"));
+    CHECK(editor);
+    editor->forceActiveFocus();
+    CHECK(window.activeFocusItem() == editor);
+    const auto type = [&](int key, const QString &text) {
+        QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier, text);
+        QCoreApplication::sendEvent(&window, &press);
+        QCoreApplication::processEvents();
+    };
+    const auto rows = [&] { return page->property("rows").value<QJSValue>().toVariant().toList().size(); };
+    for (const auto &step : QList<QPair<int, QString>>{{Qt::Key_S, "s"}, {Qt::Key_A, "a"}, {Qt::Key_X, "x"}}) {
+        type(step.first, step.second);
+        CHECK(field && editor && window.activeFocusItem() == editor);
+    }
+    CHECK(field->property("text").toString() == "sax" && rows() == 0);
+    type(Qt::Key_Backspace, QString());
+    CHECK(field->property("text").toString() == "sa" && rows() == 1);
+    library.searchArtist = QStringLiteral("Different artist");
+    emit library.libraryChanged();
+    CHECK(rows() == 0 && field && editor && window.activeFocusItem() == editor);
+    auto *clearButton = field->property("rightItem").value<QQuickItem *>();
+    void *mouseEvent = nullptr; // SearchField’s clear handler does not read the mouse event.
+    CHECK(clearButton && QMetaObject::invokeMethod(clearButton, "clicked", QGenericArgument("QQuickMouseEvent*", &mouseEvent)));
+    CHECK(field->property("text").toString().isEmpty() && rows() == 1 && window.activeFocusItem() == editor);
+    CHECK(field->setProperty("focus", false)); // the Enter key dismisses focus
+    emit library.libraryChanged();
+    CHECK(window.activeFocusItem() != editor);
+    editor->forceActiveFocus();
+    CHECK(page->setProperty("tab", 2));
+    CHECK(page->setProperty("tab", 0));
+    CHECK(field && editor && window.activeFocusItem() != editor);
+    std::puts("LibraryPage search editor survives matches, no matches, backspace, clear and refresh");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -699,7 +770,7 @@ int main(int argc, char **argv)
         || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
-        || playlistSelectionUsesVisibleOrderAndExactTrackRefs();
+        || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus();
 }
 
 #include "tst_queueqml.moc"

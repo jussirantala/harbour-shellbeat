@@ -22,7 +22,8 @@ Sailjail sandbox) but is not in the store yet.
   connection.
 - **Server-side scan:** when `ffprobe` is available on the server (also found in `~/.local/bin` and
   `~/bin`), tags are read there and only metadata travels over the network. Without it, Shellbeat falls
-  back to SFTP and reads tags from parts of each file. Unchanged files are skipped on rescans.
+  back to SFTP and reads tags from parts of each file. Unchanged files are skipped on rescans. The previous
+  library stays available while scan results are indexed.
 - **Per-source switch:** every folder and server on the Sources page has an on/off switch (on by
   default, kept across restarts and upgrades). A source that is off disappears from the library, search,
   counts and the app cover, and is never scanned or connected to (no ffprobe, cover or lyrics lookups).
@@ -69,7 +70,8 @@ Sailjail sandbox) but is not in the store yet.
 
 ### Library
 
-- Artists, albums and tracks tabs, search, and album and artist pages. Album years appear when available. An artist with a single album opens that album directly.
+- Artists, albums and tracks tabs, search, and album and artist pages. Search keeps focus as results change.
+  Album years appear when available. An artist with a single album opens that album directly.
   Compilations in the same release folder use the album-artist tag to appear together without changing individual track credits.
   Same-titled releases in separate folders stay separate, while standard CD/Disc/Disk subfolders can share one album.
 - Now playing uses the available space for square artwork or lyrics, with seek and playback controls above a source card. The mini player stays visible on Sources.

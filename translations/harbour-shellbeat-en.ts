@@ -261,6 +261,10 @@
 </context>
 <context>
     <name>LibraryPage</name>
+    <message>
+        <source>Updating library…</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <location filename="../qml/LibraryPage.qml" line="+23"/>
         <location line="+31"/>
@@ -1055,6 +1059,10 @@
 </context>
 <context>
     <name>SourcesPage</name>
+    <message>
+        <source>Updating library…</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <location filename="../qml/SourcesPage.qml" line="+25"/>
         <source>Scan all sources</source>
