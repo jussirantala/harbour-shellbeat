@@ -15,8 +15,9 @@ serve your music files over SSH.
 
 **Current version: 0.5.2**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
 with the Sailfish SDK and checked by the Harbour validator, but has not been tested on a 32-bit device yet.
-Build it from source as described in [Development](development/); earlier aarch64 RPMs are on the
-[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases).
+Download the aarch64 or armv7hl RPM and the SHA256SUMS file from the
+[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases), or build it from source as
+described in [Development](development/).
 
 ## Screenshots
 
@@ -37,6 +38,8 @@ Screenshots show music stored on the phone and in the cache; server details are 
 
 - **Sources:** SFTP servers and local folders (home Music folder, SD card), merged into one library.
   Album headers and lists show the album year when the tags have one.
+- **Alternative address:** an optional second address for a server (for example a VPN address), used only
+  with the same host key.
 - **Login:** a private key (with optional passphrase), or a username and password.
 - **Host key pinning:** the first connection shows the fingerprint and waits for your approval;
   a changed key stops the connection.
@@ -46,7 +49,11 @@ Screenshots show music stored on the phone and in the cache; server details are 
   complete files with a `moov` box. For local fragmented M4A with a complete segment index,
   Shellbeat uses the full indexed duration rather than the media backend’s first-segment estimate.
 - **Queue** with drag-to-reorder, **shuffle** and **repeat** (off / all / one); it survives restarts.
-- **Playlists** that can be exported as M3U8.
+- **Playlists** that can be exported as M3U8. **Add to playlist** works on whole artists and albums, and
+  **Select multiple** adds several rows at once.
+- **Smart artist matching:** "AC/DC" and "ACDC", "&" and "and", " - Topic" and featured credits are one artist;
+  tags are never changed.
+- **Now playing** shows the format and bitrate being played.
 - **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive.
 - **Lyrics**, in this order: tags embedded in the file, then a `.lrc` / `.txt` file next to the track, then
   (only if you enable it) LRCLIB. Timed lyrics are highlighted while playing; Now playing can show the cover or
