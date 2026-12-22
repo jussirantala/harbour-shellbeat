@@ -527,8 +527,8 @@ void AlbumIndex::rebuild(const LocalScan &scan)
         const QString key = albumKey(track, m_groups.credit(i));
         m_keysByRow.append(key);
         m_rowsByKey[key].append(i);
-        m_searchText.append(Grouping::key(track.title) + QLatin1Char('\n') + Grouping::key(track.artist) + QLatin1Char('\n')
-                            + Grouping::key(track.album) + QLatin1Char('\n') + Grouping::key(track.albumArtist));
+        m_searchText.append(Grouping::searchText(track.title) + QLatin1Char('\n') + Grouping::searchText(track.artist) + QLatin1Char('\n')
+                            + Grouping::searchText(track.album) + QLatin1Char('\n') + Grouping::searchText(track.albumArtist));
     }
     for (auto it = m_rowsByKey.begin(); it != m_rowsByKey.end(); ++it) {
         QVector<int> &rows = it.value();

@@ -566,6 +566,55 @@ void testAccentGrouping()
     CHECK(index.matches(3, Grouping::key("haayo")) && !index.matches(3, Grouping::key("motorhead")));
 }
 
+// " & " and a standalone "and" are the same; nothing else is treated as a conjunction and names are never split.
+void testAmpersandAndAnd()
+{
+    CHECK(Grouping::key("Simon & Garfunkel") == Grouping::key("Simon and Garfunkel"));
+    CHECK(Grouping::key("Simon AND Garfunkel") == Grouping::key("simon & garfunkel"));
+    CHECK(Grouping::key("Earth, Wind & Fire") == Grouping::key("earth, wind and fire"));
+    CHECK(Grouping::key("A and B and C") == Grouping::key("A & B & C"));
+    CHECK(Grouping::key("a and and b") == Grouping::key("a & & b"));
+    // "and" inside words, at the ends of the text and without spaces on both sides stays.
+    CHECK(Grouping::key("Sandy Landy") != Grouping::key("S & y L & y"));
+    CHECK(Grouping::key("Band") == "band" && Grouping::key("Brand New") == "brand new");
+    CHECK(Grouping::key("And One") == "and one" && Grouping::key("Dance and") == "dance and");
+    CHECK(Grouping::key("AC&DC") != Grouping::key("AC and DC") && Grouping::key("AC&DC") == "ac&dc");
+    CHECK(Grouping::key("Hall &Oates") != Grouping::key("Hall and Oates"));
+    // "+", "n'" and "ja" are not conjunctions here.
+    CHECK(Grouping::key("Fire + Ice") != Grouping::key("Fire and Ice"));
+    CHECK(Grouping::key("Guns n' Roses") != Grouping::key("Guns and Roses"));
+    CHECK(Grouping::key("Tom ja Jerry") != Grouping::key("Tom and Jerry"));
+    CHECK(Grouping::key("Rock n Roll") != Grouping::key("Rock and Roll"));
+    // Names with commas, ampersands and slashes stay whole.
+    CHECK(Grouping::key("Earth, Wind & Fire") != Grouping::key("Earth"));
+
+    LocalScan scan;
+    const auto track = [&](const char *path, const char *artist, const char *album) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.album = album; t.title = path;
+        scan.tracks.append(t);
+    };
+    track("/s/1.mp3", "Simon & Garfunkel", "Bookends");
+    track("/s/2.mp3", "Simon and Garfunkel", "Bookends");
+    track("/e/1.mp3", "Earth, Wind & Fire", "That's the Way");
+    track("/e/2.mp3", "Earth", "Other");
+    track("/b/1.mp3", "Band", "Sandy");
+    AlbumIndex index;
+    index.rebuild(scan);
+    CHECK(index.artists().listed().size() == 4);
+    CHECK(index.artists().performers(0) == index.artists().performers(1));
+    CHECK(index.artists().label(index.artists().performers(0).value(0)) == "Simon & Garfunkel" || index.artists().label(index.artists().performers(0).value(0)) == "Simon and Garfunkel");
+    CHECK(index.artists().performers(2).size() == 1 && index.artists().performers(2) != index.artists().performers(3));
+    CHECK(index.artists().label(index.artists().performers(2).value(0)) == "Earth, Wind & Fire");
+    CHECK(index.keyForRow(0) == index.keyForRow(1));
+    CHECK(index.keysForArtist("simon AND garfunkel") == index.keysForArtist("Simon & Garfunkel") && index.keysForArtist("Simon & Garfunkel").size() == 1);
+    // Search finds either spelling, and "and" still finds words that contain it.
+    CHECK(index.matches(0, Grouping::key("simon and garf")) && index.matches(1, Grouping::key("simon & garf")));
+    CHECK(index.matches(0, Grouping::key("simon and")) && index.matches(0, Grouping::key("simon &")));
+    CHECK(index.matches(2, Grouping::key("wind and fire")) && index.matches(2, Grouping::key("wind & fire")));
+    CHECK(index.matches(4, Grouping::key("and")) && index.matches(0, Grouping::key("and")) && !index.matches(3, Grouping::key("and")));
+}
+
 void testDuplicateWinners()
 {
     LocalTrack a;
@@ -696,6 +745,7 @@ int main(int argc, char **argv)
     testCompilationAlbumIndex(d);
     testCaseInsensitiveGrouping();
     testAccentGrouping();
+    testAmpersandAndAnd();
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

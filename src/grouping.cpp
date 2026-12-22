@@ -97,13 +97,33 @@ QString plainLetters(const QString &text)
     }
     return result;
 }
+
+// A word "and" with spaces on both sides is the same as " & " ("Simon & Garfunkel", "Simon and Garfunkel"). "and" inside a
+// word, at either end of the text, and "+", "n'" or "ja" are left alone.
+QString ampersandForAnd(const QString &folded)
+{
+    if (!folded.contains(QLatin1String(" and "))) return folded;
+    QStringList words = folded.split(QLatin1Char(' '));
+    for (int i = 1; i + 1 < words.size(); ++i) {
+        if (words.at(i) == QLatin1String("and")) words[i] = QStringLiteral("&");
+    }
+    return words.join(QLatin1Char(' '));
+}
 }
 
 QString key(const QString &text)
 {
     QString result = plainPunctuation(withoutInvisible(text)).normalized(QString::NormalizationForm_KD);
     result = withoutAccents(result).normalized(QString::NormalizationForm_C); // NFC puts Hangul and kana back together
-    return plainLetters(withoutInvisible(result).simplified().toCaseFolded());
+    return ampersandForAnd(plainLetters(withoutInvisible(result).simplified().toCaseFolded()));
+}
+
+QString searchText(const QString &text)
+{
+    const QString plain = key(text);
+    if (!plain.contains(QLatin1String(" & "))) return plain;
+    QString spelled = plain;
+    return plain + QLatin1Char('\n') + spelled.replace(QLatin1String(" & "), QLatin1String(" and "));
 }
 
 namespace {
