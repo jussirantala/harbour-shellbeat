@@ -169,7 +169,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.5.1/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.1.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.5.2/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.2.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```

@@ -2,6 +2,12 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.5.2 - 2026-12-22
+
+- Punctuation and spacing no longer separate artists: AC/DC, AC-DC, AC DC and ACDC are one artist, "1200 Mic's" and "1200 Mics" too, and Guns N' Roses equals Guns N Roses (Simon & Garfunkel still equals Simon and Garfunkel). Letters and numbers of any script count; names made only of symbols (`!!!`, `÷`) stay separate from each other and from other names. Album titles use the same matching (titles that differ only in case, accents, punctuation and spacing are one title), and search ignores punctuation and spaces too (`acdc` and `ac dc` both find AC/DC). The label shown is still the spelling with the most capitals, then the most tracks, so AC/DC wins over ACDC when it has more tracks. The files' tags are not changed.
+- A trailing " - Topic" (YouTube Music) is dropped from artist and album-artist names: "Aaliyah - Topic" is shown and grouped as "Aaliyah". A name that is only "Topic" stays.
+- "feat" and "ft" without a dot now split a featured artist too ("5Lan Feat Handy" is filed under 5Lan), when a name follows. Band names that contain the word stay whole: "Little Feat" and "Little Feat & Friends", and any "X Feat Y" when the library has an artist credited just "X Feat". A trailing "Feat" never splits.
+
 ## 0.5.1 - 2026-12-22
 
 - Alternative address for SFTP servers (for example the VPN address): used when the main address can't be reached. The address that worked last is tried first, the other starts after a short head start, and the first to connect wins. It is accepted only with the same host key as the main address; the alternative never sets a separate pin, and Sources warns if the main address presents a changed key before the alternative connects. The connection test reports each address; Now playing marks the alternative address while it is in use.
