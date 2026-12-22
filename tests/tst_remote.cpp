@@ -13,7 +13,10 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
+#include <atomic>
 #include <cstdio>
+#include <thread>
+#include <vector>
 
 namespace {
 int failures = 0;
@@ -118,7 +121,36 @@ void testStreamPath()
     CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/../etc", &token, &entry));
     CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/1.mp3?x=1", &token, &entry));
     CHECK(!parseStreamPath("/0123456789ABCDEF0123456789abcdef/1.mp3", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/1234567890", &token, &entry)); // 10 digits
+    CHECK(parseStreamPath("/0123456789abcdef0123456789abcdef/123456789", &token, &entry) && entry == 123456789);
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/1.abcdef", &token, &entry));   // 6-character extension
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/1.", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdef/1a", &token, &entry));
+    CHECK(!parseStreamPath("/0123456789abcdef0123456789abcdeff/1.mp3", &token, &entry));
+    CHECK(!parseStreamPath("", &token, &entry));
     CHECK(tokensEqual("abc", "abc") && !tokensEqual("abc", "abd") && !tokensEqual("abc", "abcd"));
+}
+
+// Every stream connection thread parses its request path at the same time.
+void testStreamPathConcurrent()
+{
+    std::atomic<int> wrong(0);
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([&wrong, t]() {
+            for (int i = 0; i < 20000; ++i) {
+                QByteArray token;
+                int entry = -1;
+                const int number = (t * 1000 + i) % 100000;
+                const QByteArray good = "/0123456789abcdef0123456789abcdef/" + QByteArray::number(number) + ".mp3";
+                if (!parseStreamPath(good, &token, &entry) || token != "0123456789abcdef0123456789abcdef" || entry != number) ++wrong;
+                if (parseStreamPath("/0123456789ABCDEF0123456789abcdef/1.mp3", &token, &entry)) ++wrong;
+            }
+        });
+    }
+    for (std::thread &thread : threads) thread.join();
+    CHECK(wrong == 0);
 }
 
 void testCache()
@@ -242,6 +274,7 @@ int main(int argc, char **argv)
     testSafePathArguments();
     testRanges();
     testStreamPath();
+    testStreamPathConcurrent();
     testCache();
     testCacheMigration();
     testTagsFromGenericDevice();

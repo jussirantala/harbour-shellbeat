@@ -1,6 +1,5 @@
 #include "httprange.h"
 
-#include <QRegExp>
 
 ByteRange parseRangeHeader(const QByteArray &headerValue, qint64 resourceSize)
 {
@@ -45,11 +44,32 @@ ByteRange parseRangeHeader(const QByteArray &headerValue, qint64 resourceSize)
 
 bool parseStreamPath(const QByteArray &path, QByteArray *token, int *entry)
 {
-    static const QRegExp pattern(QStringLiteral("^/([0-9a-f]{32})/([0-9]{1,9})(\\.[A-Za-z0-9]{1,5})?$"));
-    if (path.size() > 80) return false;
-    if (!pattern.exactMatch(QString::fromLatin1(path))) return false;
-    *token = pattern.cap(1).toLatin1();
-    *entry = pattern.cap(2).toInt();
+    // "/<32 lowercase hex>/<1-9 digits>[.<1-5 alphanumerics>]". Plain checks: this runs in every connection
+    // thread, and a shared QRegExp is not thread-safe.
+    const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
+    const auto isHex = [&](char c) { return isDigit(c) || (c >= 'a' && c <= 'f'); };
+    const auto isAlnum = [&](char c) { return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+    if (path.size() > 80 || path.size() < 1 + 32 + 1 + 1 || path.at(0) != '/' || path.at(33) != '/') return false;
+    for (int i = 1; i <= 32; ++i) {
+        if (!isHex(path.at(i))) return false;
+    }
+    int pos = 34;
+    int number = 0;
+    while (pos < path.size() && isDigit(path.at(pos))) {
+        if (pos - 34 >= 9) return false;
+        number = number * 10 + (path.at(pos) - '0');
+        ++pos;
+    }
+    if (pos == 34) return false;
+    if (pos < path.size()) {
+        const int extensionLength = path.size() - pos - 1;
+        if (path.at(pos) != '.' || extensionLength < 1 || extensionLength > 5) return false;
+        for (int i = pos + 1; i < path.size(); ++i) {
+            if (!isAlnum(path.at(i))) return false;
+        }
+    }
+    *token = path.mid(1, 32);
+    *entry = number;
     return true;
 }
 

@@ -8,7 +8,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <atomic>
 #include <cstdio>
+#include <thread>
+#include <vector>
 
 namespace {
 int failures = 0;
@@ -94,6 +97,27 @@ int main(int argc, char **argv)
     CHECK(QFile::exists(kept));
     CHECK(!QFile::exists(orphan));
     CHECK(QFile::exists(foreign));
+
+    CHECK(SourceStore::isValidId("0123abcd-0123-abcd-0123-0123456789ab"));
+    CHECK(!SourceStore::isValidId(""));
+    CHECK(!SourceStore::isValidId("0123ABCD-0123-abcd-0123-0123456789ab"));
+    CHECK(!SourceStore::isValidId("0123abcd-0123-abcd-0123-0123456789abc"));
+    CHECK(!SourceStore::isValidId("0123abcd_0123-abcd-0123-0123456789ab"));
+    CHECK(!SourceStore::isValidId("../../0123-abcd-0123-0123456789ab"));
+
+    // Scan, stream, download, lyrics and cover threads validate ids at the same time.
+    std::atomic<int> wrong(0);
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([&wrong]() {
+            for (int i = 0; i < 20000; ++i) {
+                if (!SourceStore::isValidId("0123abcd-0123-abcd-0123-0123456789ab")) ++wrong;
+                if (SourceStore::isValidId("0123abcd-0123-abcd-0123-0123456789a!")) ++wrong;
+            }
+        });
+    }
+    for (std::thread &thread : threads) thread.join();
+    CHECK(wrong == 0);
 
     if (failures == 0) std::puts("tst_settings: all passed");
     return failures ? 1 : 0;

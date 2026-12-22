@@ -2,7 +2,6 @@
 
 #include <QDir>
 #include <QFile>
-#include <QRegExp>
 #include <QSet>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -54,8 +53,17 @@ QString dataDirectory()
 
 bool isValidId(const QString &id)
 {
-    static const QRegExp pattern(QStringLiteral("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"));
-    return pattern.exactMatch(id);
+    // Plain character checks: called from many threads, and a shared QRegExp is not thread-safe.
+    if (id.size() != 36) return false;
+    for (int i = 0; i < id.size(); ++i) {
+        const ushort c = id.at(i).unicode();
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != '-') return false;
+        } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 QString newId() { return QUuid::createUuid().toString().mid(1, 36); }
