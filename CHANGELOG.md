@@ -2,6 +2,19 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.6.0 - 2026-12-22
+
+- Albums with the same title are kept apart when they come from different release folders (including numbered disc
+  subfolders); guest performers no longer split an album whose tracks share an album artist. The duplicate filter no
+  longer hides songs of distinct same-title releases.
+- Playlist multi-select (pull-down menu → Select multiple) in the artist, album, artist-albums and album-track lists: pick several items
+  and add them to a playlist in one step (Finnish labels included).
+- Local fragmented M4A files show their full duration when a complete segment index is available.
+- Repeat track restarts the track from the beginning instead of pausing when it finishes.
+- The library index is rebuilt off the GUI thread while sources are rescanned, so the app no longer hangs.
+- The search field keeps keyboard focus while results change.
+- Minimum Sailfish OS 5.2.0.*. aarch64 is tested on a device; armv7hl is built and validator-checked but not device-tested.
+
 ## 0.5.0 - 2026-12-17
 
 - Read-ahead for SFTP tracks (always on): the playing track is downloaded in full over one SSH/SFTP session into the
