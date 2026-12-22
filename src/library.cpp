@@ -294,11 +294,10 @@ Library::Library(QObject *parent)
     loadCachedLocalTracks();
     loadCachedRemoteTracks();
     mergeScan();
-    const bool needsMetadataRefresh = std::any_of(m_remoteTracks.cbegin(), m_remoteTracks.cend(),
-                                                  [](const LocalTrack &t) { return t.needsMetadataRefresh; });
-    // The cached index is shown right away. Servers are listed only on a manual rescan (or to refresh old rows).
-    if (needsMetadataRefresh) rescan();
-    else if (!m_folders.isEmpty()) startScan(false);
+    // The cached index is shown right away and only the local folders are read in the background; that scan also
+    // refreshes old local rows (NULL MusicBrainz ids) and publishes the local library without waiting for any server.
+    // Servers are never contacted at launch. Their old rows are re-read by the next scan the user starts.
+    if (!m_folders.isEmpty()) startScan(false);
 }
 
 Library::~Library()

@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTimer>
 #include <cstdio>
@@ -214,6 +216,87 @@ int main(int argc, char **argv)
         Library again;
         CHECK(!again.isAvailable(QString(), fixture.fileName()));
         CHECK(again.trackCount() == 1);
+    }
+    // Old cache rows (NULL MusicBrainz ids) never start a server scan at launch, whether the source is on or off: the
+    // local folder is read (and its old rows refreshed) and published without any server work. Server rows are read again
+    // by the next scan the user starts.
+    {
+        SftpSource off, on;
+        const QString removedId = SourceStore::newId();
+        off.id = SourceStore::newId(); off.name = "legacy-off"; off.host = "198.51.100.10"; off.port = 22;
+        on.id = SourceStore::newId(); on.name = "legacy-on"; on.host = "198.51.100.11"; on.port = 22;
+        const auto originalSources = SourceStore::loadSources();
+        SourceStore::saveSources(originalSources + QVector<SftpSource>{off, on});
+        SourceStore::setSourceEnabled(off.id, false);
+        const QString cachePath = QDir(SourceStore::dataDirectory()).filePath("library.sqlite");
+        const LocalTrack oldOff = track("/legacy/off.mp3", "Off song", "Old", "Old album", "", 1);
+        const LocalTrack oldOn = track("/legacy/on.mp3", "On song", "Old", "Old album", "", 2);
+        const auto settle = [](Library &library) {
+            QEventLoop wait;
+            QObject::connect(&library, &Library::scanChanged, &wait, [&] { if (!library.scanning()) wait.quit(); });
+            QTimer::singleShot(5000, &wait, &QEventLoop::quit);
+            if (library.scanning()) wait.exec();
+        };
+        CHECK(QFile::exists(music));
+        QFile local(music + "/Synthetic startup track.wav");
+        CHECK(local.open(QIODevice::WriteOnly));
+        local.close();
+        {
+            Library prepare; // reads the local folder into the cache
+            settle(prepare);
+            CHECK(prepare.isAvailable(QString(), local.fileName()));
+        }
+        {
+            TrackCache cache(cachePath);
+            CHECK(cache.isOpen() && cache.store(off.id, {oldOff}) && cache.store(on.id, {oldOn}) && cache.store(removedId, {oldOn}));
+        }
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "legacy-tags");
+            db.setDatabaseName(cachePath);
+            CHECK(db.open());
+            QSqlQuery query(db);
+            CHECK(query.prepare("UPDATE tracks SET mbids = NULL WHERE source IN (?, ?, ?, ?)"));
+            query.addBindValue(off.id);
+            query.addBindValue(on.id);
+            query.addBindValue(removedId);
+            query.addBindValue(QStringLiteral("")); // the local source is the empty string, not SQL NULL
+            CHECK(query.exec());
+        }
+        QSqlDatabase::removeDatabase("legacy-tags");
+        {
+            TrackCache cache(cachePath);
+            CHECK(cache.load(off.id).value(oldOff.path).needsMetadataRefresh && cache.load(on.id).value(oldOn.path).needsMetadataRefresh);
+            CHECK(cache.load(QString()).value(local.fileName()).needsMetadataRefresh);
+        }
+        QFile newLocal(music + "/New local startup track.wav");
+        CHECK(newLocal.open(QIODevice::WriteOnly));
+        newLocal.close();
+        Library startup;
+        int serverProgress = 0, publications = 0;
+        bool localPublishedFirst = false;
+        QObject::connect(&startup, &Library::sourceProgressChanged, &startup, [&] { ++serverProgress; });
+        QObject::connect(&startup, &Library::libraryChanged, &startup, [&] {
+            ++publications;
+            localPublishedFirst = serverProgress == 0 && startup.isAvailable(QString(), newLocal.fileName());
+        });
+        CHECK(startup.scanning()); // the local scan only
+        CHECK(!startup.isAvailable(QString(), newLocal.fileName()));
+        CHECK(startup.isAvailable(on.id, oldOn.path) && !startup.isAvailable(off.id, oldOff.path)); // cached index at once
+        CHECK(!startup.isAvailable(removedId, oldOn.path));
+        settle(startup);
+        CHECK(!startup.scanning() && publications >= 1 && localPublishedFirst);
+        CHECK(serverProgress == 0);
+        for (const QVariant &entry : startup.sftpSources()) {
+            const QVariantMap source = entry.toMap();
+            if (source.value("id").toString() == on.id || source.value("id").toString() == off.id)
+                CHECK(source.value("lastScan").toString().isEmpty() && source.value("error").toString().isEmpty());
+        }
+        TrackCache cache(cachePath);
+        CHECK(!cache.load(QString()).value(local.fileName()).needsMetadataRefresh); // the local row was refreshed
+        CHECK(cache.load(on.id).value(oldOn.path).needsMetadataRefresh && cache.load(off.id).value(oldOff.path).needsMetadataRefresh);
+        CHECK(cache.removeSource(on.id) && cache.removeSource(off.id) && cache.removeSource(removedId));
+        SourceStore::saveSources(originalSources);
+        CHECK(QFile::remove(local.fileName()) && QFile::remove(newLocal.fileName()));
     }
     // Position-only saves are a small overlay on the saved queue; a full save wins again.
     {
