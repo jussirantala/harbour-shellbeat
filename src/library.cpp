@@ -1251,6 +1251,7 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     const QString password = fields.value(QStringLiteral("password")).toString();
     const QString passphrase = fields.value(QStringLiteral("passphrase")).toString();
     if (!source.useKey) {
+        QFile::remove(SourceStore::keyFilePath(source.id)); // switched to a password: the imported key is not kept
         if (!password.isEmpty()) SourceStore::writeSecret(source.id, QStringLiteral("password"), password);
         SourceStore::writeSecret(source.id, QStringLiteral("passphrase"), QString());
     } else {

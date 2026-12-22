@@ -275,6 +275,36 @@ int main(int argc, char **argv)
         }
         CHECK(sourceCount() == before - 1);
     }
+    // Switching a server from a key to a password removes the stored private key.
+    {
+        SftpSource k;
+        k.id = SourceStore::newId(); k.name = "keyed"; k.host = "key.invalid"; k.port = 22; k.user = "u"; k.root = "/m"; k.useKey = true;
+        SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{k});
+        {
+            QFile key(SourceStore::keyFilePath(k.id));
+            CHECK(key.open(QIODevice::WriteOnly));
+            key.write("not a real key");
+        }
+        Library keys;
+        for (int i = 0; i < 100 && keys.scanning(); ++i) {
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        CHECK(SourceStore::hasKey(k.id));
+        QVariantMap fields{{"id", k.id}, {"name", "keyed"}, {"host", "key.invalid"}, {"port", 22}, {"user", "u"}, {"root", "/m"},
+                           {"useKey", true}, {"scanMode", 1}, {"password", ""}, {"passphrase", ""}};
+        CHECK(keys.saveSftpSource(fields).isEmpty() && SourceStore::hasKey(k.id)); // still a key login
+        for (int i = 0; i < 100 && keys.scanning(); ++i) {
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        fields["useKey"] = false;
+        fields["password"] = "secret";
+        CHECK(keys.saveSftpSource(fields).isEmpty());
+        CHECK(!SourceStore::hasKey(k.id));
+    }
     std::puts("tst_library: all checks passed");
     return 0;
 }
