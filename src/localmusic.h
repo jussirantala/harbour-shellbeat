@@ -31,7 +31,11 @@ struct LocalScan {
     int unavailableFolders = 0;
 };
 
-LocalScan scanLocalMusic(const QStringList &folders);
+#include <atomic>
+
+// Reads the tags of every music file below the folders. A cancel flag that becomes true ends the scan early with the
+// tracks read so far.
+LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *cancel = nullptr);
 
 // Tag reading for a single file (mp3, flac, m4a/aac, ogg/opus). Missing fields stay empty; title falls back to the file name.
 LocalTrack readLocalTrack(const QString &path);

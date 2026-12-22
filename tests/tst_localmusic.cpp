@@ -230,6 +230,11 @@ void testGrouping(const QDir &d)
     CHECK(unknown.size() == 1 && scan.tracks.at(unknown[0]).title == "untagged");
     // A second scan of the same folder twice does not duplicate tracks.
     CHECK(scanLocalMusic({lib.path(), lib.path()}).tracks.size() == 5);
+    // A cancelled scan stops without reading anything.
+    std::atomic_bool cancelled(true);
+    CHECK(scanLocalMusic({lib.path()}, &cancelled).tracks.isEmpty());
+    cancelled = false;
+    CHECK(scanLocalMusic({lib.path()}, &cancelled).tracks.size() == 5);
 }
 
 

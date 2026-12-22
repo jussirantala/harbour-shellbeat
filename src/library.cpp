@@ -114,7 +114,7 @@ private:
 
 void ScanThread::run()
 {
-    local = scanLocalMusic(m_folders);
+    local = scanLocalMusic(m_folders, &m_cancel);
     // Keep tracks from folders intentionally skipped because they were disabled at scan start.
     if (!m_disabledFolders.isEmpty()) {
         for (const LocalTrack &t : m_previousLocal.tracks) {
@@ -196,7 +196,7 @@ void ConnectionTestThread::run()
     }
     int status = -1;
     QString execError;
-    const bool shell = client.exec(ffprobeCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &execError);
+    const bool shell = client.exec(ffprobeCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &execError, &m_cancel);
     ok = true;
     message = Library::tr("Connected. Music folder found. Server scan: %1.")
                   .arg(shell && status == 0 ? Library::tr("ffprobe available") : Library::tr("not available, SFTP fallback will be used"));
@@ -219,27 +219,23 @@ Library::Library(QObject *parent)
 
 Library::~Library()
 {
-    if (m_worker) {
-        m_worker->cancel();
-        m_worker->wait();
-        delete m_worker;
-    }
-    if (m_indexWorker) {
-        m_indexWorker->wait();
-        delete m_indexWorker;
-    }
-    if (m_test) {
-        m_test->wait();
-        delete m_test;
-    }
-    for (LyricsThread *thread : m_lyricsThreads) {
-        thread->wait();
-        delete thread;
-    }
-    for (EncoderCheckThread *thread : m_encoderThreads) {
-        thread->wait();
-        delete thread;
-    }
+    // Ask every worker to stop and give them one shared deadline. A thread that is still inside a blocking network call
+    // is left running (and leaked) rather than terminated; the process ends right after.
+    if (m_worker) m_worker->cancel();
+    if (m_test) m_test->cancel();
+    for (EncoderCheckThread *thread : m_encoderThreads) thread->cancel();
+    for (LyricsThread *thread : m_lyricsThreads) thread->requestInterruption();
+    QElapsedTimer deadline;
+    deadline.start();
+    constexpr int shutdownMs = 5000;
+    const auto finish = [&](QThread *thread) {
+        if (thread->wait(int(qMax<qint64>(0, shutdownMs - deadline.elapsed())))) delete thread;
+    };
+    if (m_worker) finish(m_worker);
+    if (m_indexWorker) finish(m_indexWorker);
+    if (m_test) finish(m_test);
+    for (LyricsThread *thread : m_lyricsThreads) finish(thread);
+    for (EncoderCheckThread *thread : m_encoderThreads) finish(thread);
 }
 
 void Library::loadCachedRemoteTracks()
@@ -699,7 +695,7 @@ void EncoderCheckThread::run()
         return;
     }
     int status = -1;
-    if (!client.exec(ffmpegCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &error)) {
+    if (!client.exec(ffmpegCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &error, &m_cancel)) {
         state = Library::EncoderFailed;
         detail = Library::tr("the server does not allow running commands: %1").arg(error);
         return;

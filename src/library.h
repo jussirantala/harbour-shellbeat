@@ -64,6 +64,7 @@ class ConnectionTestThread : public QThread
     Q_OBJECT
 public:
     ConnectionTestThread(const SftpSource &source, const SshTarget &target) : m_source(source), m_target(target) {}
+    void cancel() { m_cancel = true; }
     bool ok = false;
     bool needsTrust = false;
     bool changedKey = false;
@@ -76,6 +77,7 @@ protected:
 private:
     SftpSource m_source;
     SshTarget m_target;
+    std::atomic_bool m_cancel{false};
 };
 
 // Asks one SFTP server over SSH whether ffmpeg with the libopus encoder is available (Data saver).
@@ -84,12 +86,16 @@ class EncoderCheckThread : public QThread
     Q_OBJECT
 public:
     explicit EncoderCheckThread(const SftpSource &source) : source(source) {}
+    void cancel() { m_cancel = true; }
     const SftpSource source;
     int state = 0; // Library::EncoderState
     QString detail; // why the encoder is not available
 
 protected:
     void run() override;
+
+private:
+    std::atomic_bool m_cancel{false};
 };
 
 class Library : public QObject

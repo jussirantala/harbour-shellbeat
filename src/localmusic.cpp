@@ -555,11 +555,12 @@ void AlbumIndex::rebuild(const LocalScan &scan)
     }
 }
 
-LocalScan scanLocalMusic(const QStringList &folders)
+LocalScan scanLocalMusic(const QStringList &folders, const std::atomic_bool *cancel)
 {
     LocalScan scan;
     QSet<QString> seen;
     for (const QString &folder : folders) {
+        if (cancel && cancel->load()) return scan;
         const QFileInfo root(folder);
         if (!root.isDir() || !root.isReadable()) {
             ++scan.unavailableFolders;
@@ -567,6 +568,7 @@ LocalScan scanLocalMusic(const QStringList &folders)
         }
         QDirIterator entries(folder, QDir::Files | QDir::Readable | QDir::NoSymLinks, QDirIterator::Subdirectories);
         while (entries.hasNext()) {
+            if (cancel && cancel->load()) return scan;
             entries.next();
             const QFileInfo info = entries.fileInfo();
             const QString suffix = info.suffix().toLower();
