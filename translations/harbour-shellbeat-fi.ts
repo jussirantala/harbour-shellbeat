@@ -1308,4 +1308,70 @@
         <translation>Valittu: %1</translation>
     </message>
 </context>
+<context>
+    <name>SourceConnect</name>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The alternative address presents a different host key than the main address. It was not used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>WARNING: the main address (%1) presented a changed host key. Connected through the trusted alternative address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>WARNING: the server's host key has changed. Scanning was stopped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server's host key is not trusted yet. Test the connection to review it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SftpScanner</name>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot list the music folder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Listing folders (%1), %2 music files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connection failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot open SFTP: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Server scan: %1 of %2 files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connection lost during server scan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SFTP fallback: %1 of %2 files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 files could not be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

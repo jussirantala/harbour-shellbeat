@@ -4,11 +4,12 @@
 <context>
     <name>AddToPlaylistPage</name>
     <message>
+        <location filename="../qml/AddToPlaylistPage.qml" line="+27"/>
         <source>Could not add the tracks. Try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/AddToPlaylistPage.qml" line="+24"/>
+        <location line="-1"/>
         <source>Add to playlist</source>
         <translation type="unfinished"></translation>
     </message>
@@ -48,17 +49,17 @@
         </translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Shuffle all</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Play all</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location line="+40"/>
+        <location line="+55"/>
         <source>%n track(s)</source>
         <translation>
             <numerusform>%n track</numerusform>
@@ -92,27 +93,32 @@
 <context>
     <name>Library</name>
     <message>
+        <location filename="../src/library.cpp" line="+216"/>
         <source>Trust the host key of the main address first. The alternative address is only used when it presents the same key.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+14"/>
         <source>WARNING: the alternative address (%1) presents a different host key than the main address. It will not be used.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+14"/>
         <source>Connected. Music folder found.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+939"/>
         <source>Alternative address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+109"/>
         <source>Enter the alternative address as a host name or address, optionally followed by :port</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="+26"/>
+        <location line="-1260"/>
         <source>Server scan (ffprobe)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -132,7 +138,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+221"/>
         <source>The server&apos;s host key is not known yet.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -142,7 +148,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-21"/>
+        <location line="+30"/>
         <source>Connected, but the music folder was not found.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -162,25 +169,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+110"/>
+        <location line="+168"/>
         <source>Music</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+228"/>
-        <location line="+35"/>
-        <location line="+404"/>
+        <location line="+224"/>
+        <location line="+48"/>
+        <location line="+475"/>
+        <location line="+1"/>
         <source>Unknown artist</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-403"/>
-        <location line="+404"/>
+        <location line="-475"/>
+        <location line="+476"/>
         <source>Unknown album</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-325"/>
+        <location line="-377"/>
         <source>cannot connect to the server</source>
         <translation type="unfinished"></translation>
     </message>
@@ -215,7 +223,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+243"/>
+        <location line="+286"/>
         <source>Playlist not found</source>
         <translation type="unfinished"></translation>
     </message>
@@ -237,17 +245,17 @@
     </message>
     <message>
         <location line="+2"/>
-        <location line="+2"/>
+        <location line="+3"/>
         <source>SFTP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+80"/>
         <source>Key import failed: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+25"/>
         <source>Invalid source</source>
         <translation type="unfinished"></translation>
     </message>
@@ -272,13 +280,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+8"/>
         <source>Wait for the scan to finish</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+4"/>
-        <location line="+60"/>
+        <location line="+85"/>
         <source>Import a private key file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -286,12 +294,13 @@
 <context>
     <name>LibraryPage</name>
     <message>
+        <location filename="../qml/LibraryPage.qml" line="+104"/>
         <source>Updating library…</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/LibraryPage.qml" line="+23"/>
-        <location line="+31"/>
+        <location line="-53"/>
+        <location line="+201"/>
         <source>%n album(s)</source>
         <translation>
             <numerusform>%n album</numerusform>
@@ -299,9 +308,9 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location line="-31"/>
-        <location line="+9"/>
-        <location line="+7"/>
+        <location line="+0"/>
+        <location line="+1"/>
+        <location line="+1"/>
         <source>%n track(s)</source>
         <translation>
             <numerusform>%n track</numerusform>
@@ -309,7 +318,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location line="+14"/>
+        <location line="-204"/>
         <source>%n artist(s)</source>
         <translation>
             <numerusform>%n artist</numerusform>
@@ -325,13 +334,8 @@
         </translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+25"/>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Rescan sources</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -345,12 +349,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+16"/>
         <source>Library</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>Scanning sources…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -360,7 +364,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+17"/>
         <source>Artist, album or track</source>
         <translation type="unfinished"></translation>
     </message>
@@ -390,7 +394,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+20"/>
         <source>No playlists yet</source>
         <translation type="unfinished"></translation>
     </message>
@@ -502,6 +506,7 @@
     </message>
     <message>
         <location line="+4"/>
+        <location filename="../qml/PlaylistSelection.qml" line="+75"/>
         <source>Add to playlist…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -693,12 +698,12 @@
 <context>
     <name>PlayerPage</name>
     <message>
-        <location filename="../qml/PlayerPage.qml" line="+12"/>
+        <location filename="../qml/PlayerPage.qml" line="+21"/>
         <source>%1 kbps</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+15"/>
         <source>Find guitar or bass tabs…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -708,7 +713,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+8"/>
         <source>Go to album</source>
         <translation type="unfinished"></translation>
     </message>
@@ -723,7 +728,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+49"/>
+        <location line="+61"/>
         <source>Show cover</source>
         <translation type="unfinished"></translation>
     </message>
@@ -733,12 +738,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+15"/>
         <source>Can&apos;t play this file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+136"/>
         <source>Shuffle</source>
         <translation type="unfinished"></translation>
     </message>
@@ -753,7 +758,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/PlayerPage.qml" line="+0"/>
+        <location line="-177"/>
         <source>No lyrics found</source>
         <translation type="unfinished"></translation>
     </message>
@@ -860,6 +865,19 @@
     </message>
 </context>
 <context>
+    <name>PlaylistSelection</name>
+    <message>
+        <location filename="../qml/PlaylistSelection.qml" line="-63"/>
+        <source>Select multiple</source>
+        <translation>Select multiple</translation>
+    </message>
+    <message>
+        <location line="+54"/>
+        <source>Selected: %1</source>
+        <translation>Selected: %1</translation>
+    </message>
+</context>
+<context>
     <name>QueuePage</name>
     <message>
         <location filename="../qml/QueuePage.qml" line="+26"/>
@@ -931,61 +949,126 @@
     </message>
 </context>
 <context>
+    <name>SftpScanner</name>
+    <message>
+        <location filename="../src/sftpscanner.cpp" line="+31"/>
+        <location line="+59"/>
+        <location line="+78"/>
+        <location line="+5"/>
+        <location line="+32"/>
+        <source>Cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="-168"/>
+        <source>Cannot list the music folder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Listing folders (%1), %2 music files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>Connecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Connection failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Cannot open SFTP: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+57"/>
+        <source>Server scan: %1 of %2 files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Connection lost during server scan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>SFTP fallback: %1 of %2 files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>%1 files could not be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SftpSourcePage</name>
     <message>
+        <location filename="../qml/SftpSourcePage.qml" line="+134"/>
         <source>Alternative address</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Used when the main address can't be reached, for example over a VPN.</source>
+        <location line="+2"/>
+        <source>Used when the main address can&apos;t be reached, for example over a VPN.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+106"/>
         <source>Main address: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+10"/>
         <source>Alternative address: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+11"/>
         <source>Trusted key of the main address:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+0"/>
         <source>Key the alternative address presents:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+8"/>
         <source>The alternative address is only used when it presents the same key as the main address. If this is the same server, fix the key on the main address first; otherwise check the address.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Enter a valid port number first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
+        <location line="+36"/>
         <source>Trusted key:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+0"/>
         <source>Key the server presents now:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Replace the trusted key only if you know why it changed, for example the server was reinstalled. Check the new fingerprint with the server's owner first.</source>
+        <location line="+8"/>
+        <source>Replace the trusted key only if you know why it changed, for example the server was reinstalled. Check the new fingerprint with the server&apos;s owner first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+4"/>
         <source>Replace trusted key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location line="+7"/>
         <source>Replacing trusted key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/SftpSourcePage.qml" line="+47"/>
+        <location line="-247"/>
         <source>Remove server</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1000,7 +1083,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+12"/>
         <source>Edit SFTP server</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1025,7 +1108,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+22"/>
         <source>User name</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1118,7 +1201,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+62"/>
         <source>Host key fingerprint:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1128,7 +1211,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+68"/>
         <source>Choose private key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1139,13 +1222,42 @@
     </message>
 </context>
 <context>
+    <name>SourceConnect</name>
+    <message>
+        <location filename="../src/sourceconnect.cpp" line="+32"/>
+        <source>Cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The alternative address presents a different host key than the main address. It was not used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+198"/>
+        <source>WARNING: the main address (%1) presented a changed host key. Connected through the trusted alternative address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+105"/>
+        <source>WARNING: the server&apos;s host key has changed. Scanning was stopped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The server&apos;s host key is not trusted yet. Test the connection to review it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SourcesPage</name>
     <message>
+        <location filename="../qml/SourcesPage.qml" line="+46"/>
         <source>Updating library…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../qml/SourcesPage.qml" line="+25"/>
+        <location line="-20"/>
         <source>Scan all sources</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1160,12 +1272,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>Sources</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+3"/>
         <source>SFTP servers</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1181,12 +1293,12 @@
     </message>
     <message>
         <location line="-2"/>
-        <location line="+73"/>
+        <location line="+82"/>
         <source>Switched off</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location line="-70"/>
+        <location line="-79"/>
         <source>%n track(s)</source>
         <translation>
             <numerusform>%n track</numerusform>
@@ -1204,7 +1316,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+14"/>
         <source>Local folders</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1242,22 +1354,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+6"/>
         <source>Add to queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+6"/>
         <source>Shuffle album</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+6"/>
         <source>Play album</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+12"/>
         <source>Album</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1278,12 +1390,13 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location filename="../qml/PlaylistSelection.qml" line="+15"/>
+        <location filename="../qml/TranscodeFallbackDialog.qml" line="+1"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location filename="../qml/TranscodeFallbackDialog.qml" line="+12"/>
         <source>Data saver is not available on %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1329,20 +1442,9 @@
 <context>
     <name>harbour-shellbeat</name>
     <message>
-        <location filename="../qml/harbour-shellbeat.qml" line="33"/>
+        <location filename="../qml/harbour-shellbeat.qml" line="+33"/>
         <source>Buffering… %1 %</source>
         <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>PlaylistSelection</name>
-    <message>
-        <source>Select multiple</source>
-        <translation>Select multiple</translation>
-    </message>
-    <message>
-        <source>Selected: %1</source>
-        <translation>Selected: %1</translation>
     </message>
 </context>
 </TS>
