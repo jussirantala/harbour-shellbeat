@@ -308,7 +308,9 @@ int main(int argc, char **argv)
         const QVector<LocalTrack> rows{
             track("/m/1.mp3", "Thunder", "AC/DC", "Back in Black", "", 1), track("/m/2.mp3", "Hells Bells", "AC/DC", "Back in Black", "", 2),
             track("/n/1.mp3", "Rock Song", "ACDC", "Live", "AC DC", 1), track("/o/1.mp3", "Another", "AC-DC", "Other", "", 1),
-            track("/p/1.mp3", "Never Gonna", "Aaliyah - Topic", "Single", "", 1), track("/p/2.mp3", "Try Again", "Aaliyah", "Single", "", 2)};
+            track("/p/1.mp3", "Never Gonna", "Aaliyah - Topic", "Single", "", 1), track("/p/2.mp3", "Try Again", "Aaliyah", "Single", "", 2),
+            track("/q/1.mp3", "Collab", "5Lan Feat Handy", "Collab", "", 1), track("/q/2.mp3", "Solo", "5Lan", "Solo", "", 1),
+            track("/r/1.mp3", "Jam", "Little Feat & Friends", "Jam", "", 1)};
         {
             TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
             CHECK(cache.isOpen() && cache.store(spellings.id, rows));
@@ -335,6 +337,8 @@ int main(int argc, char **argv)
         entries.sort();
         CHECK(entries == (QStringList{"/m/1.mp3", "/m/2.mp3", "/n/1.mp3", "/o/1.mp3", "/p/1.mp3", "/p/2.mp3"}));
         CHECK(lists.artists("aaliyah").size() == 1 && lists.artists("aaliyah").first().toMap().value("label").toString() == "Aaliyah");
+        CHECK(lists.artists("5lan").size() == 1 && lists.artists("5lan").first().toMap().value("label").toString() == "5Lan");
+        CHECK(lists.artists("little feat").size() == 1 && lists.artists("little feat").first().toMap().value("label").toString() == "Little Feat & Friends");
         TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
         CHECK(cache.removeSource(spellings.id));
         SourceStore::saveSources(originalSources);

@@ -89,6 +89,7 @@ private:
     };
     QHash<QString, Group> m_groups;
     QHash<QString, QString> m_byName; // name key -> group, for names given to resolve()
+    QSet<QString> m_bareFeatNames;   // Grouping::bareFeatName of the library's credits, so "Little Feat & Friends" stays whole
     QVector<QStringList> m_performers;
     QVector<QString> m_credit;
     QStringList m_listed;

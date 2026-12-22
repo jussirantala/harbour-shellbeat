@@ -4,6 +4,8 @@
 
 #include <QRegularExpression>
 
+#include <QSet>
+
 #include <algorithm>
 
 namespace Grouping {
@@ -179,12 +181,44 @@ QStringList musicBrainzIds(const QString &text)
     return ids;
 }
 
-FeaturedCredit splitFeatured(const QString &credit)
+namespace {
+// Band names that contain the bare word. Keys of the text up to and including the word.
+bool isBandWithFeat(const QString &baseKey)
+{
+    static const QSet<QString> bands{key(QStringLiteral("Little Feat"))};
+    return bands.contains(baseKey);
+}
+}
+
+QString bareFeatName(const QString &credit)
+{
+    static const QRegularExpression trailingWord(QStringLiteral(R"(\s+(?:feat|ft)\s*$)"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    const QRegularExpressionMatch match = trailingWord.match(credit);
+    if (!match.hasMatch() || credit.left(match.capturedStart()).trimmed().isEmpty()) return QString();
+    return key(credit.left(match.capturedEnd()));
+}
+
+FeaturedCredit splitFeatured(const QString &credit, const QSet<QString> &wholeBareNames)
 {
     static const QRegularExpression featured(
         QStringLiteral(R"((?:\s*[(\[]\s*(?:featuring|feat|ft)\b(?:\.\s*|\s+)(.+?)\s*[)\]]\s*$)|(?:\s+(?:featuring\b(?:\.\s*|\s+)|(?:feat|ft)\.\s*)(.+)$))"),
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+    // "feat" or "ft" as a whole word without a dot, with a name after it.
+    static const QRegularExpression bareWord(QStringLiteral(R"(\s+(?:feat|ft)(?=\s+\S))"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     const QRegularExpressionMatch match = featured.match(credit);
+    // The leftmost split wins, but a bare word is passed over when the text up to and including it is a whole name.
+    for (auto it = bareWord.globalMatch(credit); it.hasNext();) {
+        const QRegularExpressionMatch word = it.next();
+        if (match.hasMatch() && word.capturedStart() >= match.capturedStart()) break;
+        const QString main = credit.left(word.capturedStart()).trimmed();
+        const QString guest = credit.mid(word.capturedEnd()).trimmed();
+        if (main.isEmpty() || guest.isEmpty()) continue;
+        const QString base = key(credit.left(word.capturedEnd()));
+        if (isBandWithFeat(base) || wholeBareNames.contains(base)) continue;
+        return {main, guest};
+    }
     if (!match.hasMatch()) return {credit, QString()};
     const QString main = credit.left(match.capturedStart()).trimmed();
     const QString guest = (match.captured(1).isEmpty() ? match.captured(2) : match.captured(1)).trimmed();
@@ -252,7 +286,7 @@ QString ArtistGroups::resolve(const QString &idOrName) const
     const QString byName = m_byName.value(Grouping::key(idOrName));
     if (!byName.isEmpty()) return byName;
     // A credit with a featured part ("X feat. Y") is the artist X, and "X - Topic" is X.
-    return m_byName.value(Grouping::key(Grouping::withoutTopicSuffix(Grouping::splitFeatured(idOrName).main)));
+    return m_byName.value(Grouping::key(Grouping::withoutTopicSuffix(Grouping::splitFeatured(idOrName, m_bareFeatNames).main)));
 }
 
 namespace {
@@ -274,10 +308,25 @@ void ArtistGroups::build(const LocalScan &scan)
     m_performers = QVector<QStringList>(count);
     m_credit = QVector<QString>(count);
 
+    // Credits that end in a bare "feat" ("Little Feat") come first: "Little Feat & Friends" must not be split when the library
+    // has such an artist. One pass over the credits collects them, the next pass splits.
+    m_bareFeatNames.clear();
+    const auto collectBare = [this](const QString &credit) {
+        const QString name = Grouping::bareFeatName(credit);
+        if (!name.isEmpty()) m_bareFeatNames.insert(name);
+    };
+    for (int row = 0; row < count; ++row) {
+        const LocalTrack &track = scan.tracks.at(row);
+        collectBare(track.artist);
+        collectBare(track.albumArtist);
+        for (const QString &value : track.artistValues) collectBare(value);
+        for (const QString &value : track.albumArtistValues) collectBare(value);
+    }
+
     // Every credit is a name, with the MusicBrainz id the tags give it (if any).
     struct Credit { QString name; QString id; };
-    const auto mainArtist = [](const QString &credit) {
-        return Grouping::withoutTopicSuffix(Grouping::splitFeatured(credit).main);
+    const auto mainArtist = [this](const QString &credit) {
+        return Grouping::withoutTopicSuffix(Grouping::splitFeatured(credit, m_bareFeatNames).main);
     };
     QVector<QVector<Credit>> performers(count);
     QVector<Credit> credits(count);
@@ -290,7 +339,7 @@ void ArtistGroups::build(const LocalScan &scan)
             for (int i = 0; i < track.artistValues.size(); ++i)
                 performers[row].append({mainArtist(track.artistValues.at(i)), paired ? track.artistMbids.at(i) : QString()});
         } else {
-            const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist);
+            const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist, m_bareFeatNames);
             performers[row].append({Grouping::withoutTopicSuffix(artist.main), singleId(track.artistMbids, !artist.featured.isEmpty())});
         }
         if (track.albumArtist.isEmpty()) {
@@ -299,7 +348,7 @@ void ArtistGroups::build(const LocalScan &scan)
             const bool paired = track.albumArtistMbids.size() == track.albumArtistValues.size();
             credits[row] = {mainArtist(track.albumArtistValues.first()), paired ? track.albumArtistMbids.first() : QString()};
         } else {
-            const Grouping::FeaturedCredit albumArtist = Grouping::splitFeatured(track.albumArtist);
+            const Grouping::FeaturedCredit albumArtist = Grouping::splitFeatured(track.albumArtist, m_bareFeatNames);
             credits[row] = {Grouping::withoutTopicSuffix(albumArtist.main), singleId(track.albumArtistMbids, !albumArtist.featured.isEmpty())};
         }
         for (const Credit &credit : performers.at(row))

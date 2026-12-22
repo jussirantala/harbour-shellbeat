@@ -627,9 +627,9 @@ void testFeaturedArtists()
         return c.main + "|" + c.featured;
     };
     CHECK(split("Daft Punk feat. Pharrell Williams") == "Daft Punk|Pharrell Williams");
-    CHECK(split("Daft Punk Feat Pharrell") == "Daft Punk Feat Pharrell|");
+    CHECK(split("Daft Punk Feat Pharrell") == "Daft Punk|Pharrell");
     CHECK(split("Daft Punk ft. Pharrell") == "Daft Punk|Pharrell");
-    CHECK(split("Daft Punk FT Pharrell") == "Daft Punk FT Pharrell|");
+    CHECK(split("Daft Punk FT Pharrell") == "Daft Punk|Pharrell");
     CHECK(split("Daft Punk featuring Pharrell & Nile") == "Daft Punk|Pharrell & Nile");
     CHECK(split("Daft Punk (feat. Pharrell)") == "Daft Punk|Pharrell");
     CHECK(split("Daft Punk (Feat Pharrell)") == "Daft Punk|Pharrell");
@@ -799,6 +799,74 @@ void testTopicSuffix()
     CHECK(artists.resolve("Aaliyah - Topic") == artists.performers(0).value(0) && artists.resolve("aaliyah") == artists.performers(0).value(0));
     CHECK(index.rowsForArtist("Aaliyah - Topic").size() == 3 && index.keysForArtist("Aaliyah - Topic") == index.keysForArtist("Aaliyah"));
     CHECK(index.matches(0, Grouping::key("aaliyah")));
+}
+
+// "X Feat Y" without a dot splits, except for band names and credits the library has whole.
+void testBareFeat()
+{
+    struct Split {
+        static QString of(const char *credit, const QSet<QString> &whole)
+        {
+            const Grouping::FeaturedCredit c = Grouping::splitFeatured(credit, whole);
+            return c.main + "|" + c.featured;
+        }
+    };
+    const auto split = [](const char *credit) { return Split::of(credit, QSet<QString>()); };
+    const auto splitWith = [](const char *credit, const QSet<QString> &whole) { return Split::of(credit, whole); };
+    CHECK(split("5Lan Feat Handy") == "5Lan|Handy" && split("5Lan feat Handy") == "5Lan|Handy" && split("5Lan FEAT Handy") == "5Lan|Handy");
+    CHECK(split("5Lan Ft Handy") == "5Lan|Handy" && split("5Lan ft Handy & Co") == "5Lan|Handy & Co");
+    CHECK(split("  5Lan   Feat   Handy ") == "5Lan|Handy");
+    CHECK(split("A Feat B feat. C") == "A|B feat. C" && split("A feat. B Feat C") == "A|B Feat C");
+    // Never split: nothing after the word, no main artist, part of a word.
+    CHECK(split("Artist Feat") == "Artist Feat|" && split("Artist Ft") == "Artist Ft|" && split("Artist feat ") == "Artist feat |");
+    CHECK(split("Feat Handy") == "Feat Handy|" && split("Ft Lauderdale") == "Ft Lauderdale|");
+    CHECK(split("Defeat Handy") == "Defeat Handy|" && split("Artist Featured Handy") == "Artist Featured Handy|");
+    // Band names that contain the word.
+    CHECK(split("Little Feat") == "Little Feat|" && split("Little Feat & Friends") == "Little Feat & Friends|");
+    CHECK(split("little feat and friends") == "little feat and friends|");
+    CHECK(split("Little Feat feat. Somebody") == "Little Feat|Somebody");
+    CHECK(split("Little Feat Feat Somebody") == "Little Feat|Somebody");
+    // The data rule: a credit "X Feat" in the library keeps "X Feat Y" whole.
+    CHECK(Grouping::bareFeatName("Artist Feat") == Grouping::key("artist feat") && Grouping::bareFeatName("Artist ft ") == Grouping::key("Artist Ft"));
+    CHECK(Grouping::bareFeatName("Feat").isEmpty() && Grouping::bareFeatName("Artist Feat Y").isEmpty() && Grouping::bareFeatName("Artist feat.").isEmpty());
+    CHECK(splitWith("Artist Feat Y", {Grouping::bareFeatName("Artist Feat")}) == "Artist Feat Y|");
+    CHECK(splitWith("Other Feat Y", {Grouping::bareFeatName("Artist Feat")}) == "Other|Y");
+    // The dotted forms and "featuring" behave as before.
+    CHECK(split("Daft Punk feat. Pharrell") == "Daft Punk|Pharrell" && split("Daft Punk featuring Pharrell") == "Daft Punk|Pharrell");
+    CHECK(split("Daft Punk (Feat Pharrell)") == "Daft Punk|Pharrell" && split("Band ft.") == "Band ft.|");
+
+    LocalScan scan;
+    const auto track = [&](const char *path, const char *artist, const char *albumArtist, const char *album) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.albumArtist = albumArtist; t.album = album; t.title = path;
+        scan.tracks.append(t);
+    };
+    track("/l/1.mp3", "5Lan", "", "Solo");
+    track("/l/2.mp3", "5Lan Feat Handy", "", "Solo");
+    track("/l/3.mp3", "Handy", "", "Handy");
+    track("/f/1.mp3", "Little Feat", "", "Dixie Chicken");
+    track("/f/2.mp3", "Little Feat & Friends", "", "Live");
+    track("/x/1.mp3", "Artist Feat", "", "A");
+    track("/x/2.mp3", "Artist Feat Y", "", "A");
+    track("/x/3.mp3", "Artist", "Artist Feat Z", "B");
+    track("/y/1.mp3", "Solo Ft Guest", "Solo Ft Guest", "C");
+    track("/y/2.mp3", "Solo", "", "C");
+    AlbumIndex index;
+    index.rebuild(scan);
+    const ArtistGroups &artists = index.artists();
+    CHECK(artists.performers(0) == artists.performers(1) && artists.label(artists.performers(0).value(0)) == "5Lan");
+    CHECK(artists.performers(2) != artists.performers(0));
+    CHECK(index.matches(1, Grouping::key("handy")) && !index.matches(0, Grouping::key("handy")));
+    CHECK(artists.performers(3) != artists.performers(4) && artists.label(artists.performers(4).value(0)) == "Little Feat & Friends");
+    // "Artist Feat" exists in the library: "Artist Feat Y" and "Artist Feat Z" stay whole, and "Artist" is a separate artist.
+    CHECK(artists.performers(5) != artists.performers(6) && artists.label(artists.performers(6).value(0)) == "Artist Feat Y");
+    CHECK(artists.credit(7) != artists.performers(7).value(0) && artists.label(artists.credit(7)) == "Artist Feat Z");
+    CHECK(artists.performers(8) == artists.performers(9) && artists.label(artists.performers(8).value(0)) == "Solo");
+    CHECK(artists.credit(8) == artists.performers(9).value(0));
+    CHECK(artists.resolve("5Lan Feat Somebody") == artists.performers(0).value(0));
+    CHECK(artists.resolve("Artist Feat Y") == artists.performers(6).value(0));
+    CHECK(index.rowsForArtist("Little Feat & Friends") == (QVector<int>{4}));
+    CHECK(artists.listed().size() == 8); // 5Lan, Handy, Little Feat, Little Feat & Friends, Artist Feat, Artist Feat Y, Artist, Solo
 }
 
 // MusicBrainz ids: read from ID3 TXXX frames, Vorbis comments and freeform MP4 items; they decide the artist and the album.
@@ -1134,6 +1202,7 @@ int main(int argc, char **argv)
     testFeaturedArtists();
     testPunctuationAndSpacing();
     testTopicSuffix();
+    testBareFeat();
     testMusicBrainzGrouping();
     testMultiValueArtists(d);
     testDuplicateWinners();

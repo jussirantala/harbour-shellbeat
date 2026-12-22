@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 
@@ -26,13 +27,21 @@ QString searchText(const QString &text);
 QStringList musicBrainzIds(const QString &text);
 
 // An artist credit split into the main artist and the featured artists:
-// "X feat. Y", "X ft. Y", "X featuring Y", "X (feat Y)" and "X [ft Y]" (any case) give main "X" and featured "Y". Credits without such a part, and credits that would leave no main artist,
+// "X feat. Y", "X ft. Y", "X featuring Y", "X (feat Y)" and "X [ft Y]" (any case) give main "X" and featured "Y". The words
+// "feat" and "ft" without a dot split too ("X Feat Y") when a name follows them, except in band names that contain the
+// word ("Little Feat", "Little Feat & Friends") and when wholeBareNames holds the key of the text up to and including the
+// word ("X Feat"): a library that has an artist credited just "X Feat" does not split "X Feat Y". A trailing "feat" with
+// nothing after it never splits. Credits without such a part, and credits that would leave no main artist,
 // are returned whole. Nothing else is split: commas, "&", "/" and "and" belong to the name.
 struct FeaturedCredit {
     QString main;
     QString featured;
 };
-FeaturedCredit splitFeatured(const QString &credit);
+FeaturedCredit splitFeatured(const QString &credit, const QSet<QString> &wholeBareNames = QSet<QString>());
+
+// For a credit that ends in a bare "feat" or "ft" with a name before it ("Little Feat"): the key of the whole credit, to be
+// passed in the wholeBareNames of splitFeatured. Empty for every other credit.
+QString bareFeatName(const QString &credit);
 
 // The artist name without a trailing " - Topic" (any case, any dash with spaces around it), as YouTube Music tags artists:
 // "Aaliyah - Topic" is "Aaliyah". A name that is only "Topic" is returned as it is.
