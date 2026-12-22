@@ -810,6 +810,9 @@ QVariantMap Library::playbackPlan(const QString &source, const QString &path) co
             plan.insert(QStringLiteral("mode"), QStringLiteral("transcode"));
             plan.insert(QStringLiteral("kbps"), kbps);
             plan.insert(QStringLiteral("label"), tr("Opus %1 kbps · Data saver").arg(kbps));
+        } else if (info.state == EncoderFailed && QDateTime::currentMSecsSinceEpoch() - info.checkedAtMs >= encoderRetryMs) {
+            // One failed network check must not decide the whole session: look again.
+            plan.insert(QStringLiteral("mode"), QStringLiteral("check"));
         } else if (info.state == EncoderMissing || info.state == EncoderFailed) {
             plan.insert(QStringLiteral("mode"), QStringLiteral("ask"));
             plan.insert(QStringLiteral("reason"), info.detail);
@@ -856,6 +859,7 @@ void Library::checkEncoder(const QString &source)
             EncoderInfo &info = m_encoders[source];
             info.state = thread->state;
             info.detail = thread->detail;
+            info.checkedAtMs = QDateTime::currentMSecsSinceEpoch();
             thread->deleteLater();
             emit encoderChanged(source);
             emit sourcesChanged();

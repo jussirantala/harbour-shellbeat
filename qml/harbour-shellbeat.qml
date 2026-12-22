@@ -211,6 +211,7 @@ ApplicationWindow {
     }
     function clearQueue() {
         startAfterIndex = null
+        pendingQualityAsk = null
         skipFailedTrack.stop()
         playbackErrorNotice.stop()
         sourceLoaded = false
@@ -259,6 +260,7 @@ ApplicationWindow {
         skipFailedTrack.stop()
         waitingForEncoder = false
         startAfterIndex = null
+        pendingQualityAsk = null
         if (!hasTrack) return
         stopped = false
         sourceLoaded = false
@@ -324,9 +326,22 @@ ApplicationWindow {
     }
     property var startAfterIndex: null // {autoPlay, seekMs}: Play was pressed while the index was still being built
     property bool pendingStartAutoPlay: false
+    // The question is asked once at a time and only while the app is in the foreground: a track change in the
+    // background neither raises the app nor stacks dialogs. It is asked when the user comes back.
+    property bool qualityDialogOpen: false
+    property var pendingQualityAsk: null
     function askOriginalQuality(item, plan, autoPlay, seekMs) {
-        app.activate()
+        if (qualityDialogOpen) return
+        if (Qt.application.state !== Qt.ApplicationActive) {
+            pendingQualityAsk = { item: item, plan: plan, autoPlay: autoPlay, seekMs: seekMs }
+            return
+        }
+        pendingQualityAsk = null
+        qualityDialogOpen = true
         var dialog = pageStack.push(Qt.resolvedUrl("TranscodeFallbackDialog.qml"), { serverName: plan.sourceName, reason: plan.reason })
+        dialog.statusChanged.connect(function () {
+            if (dialog.status === PageStatus.Inactive || dialog.status === PageStatus.Deactivating) qualityDialogOpen = false
+        })
         dialog.accepted.connect(function () {
             library.allowOriginal(item.source)
             if (hasTrack && queueData.get(queueIndex).source === item.source && queueData.get(queueIndex).path === item.path)
@@ -342,10 +357,23 @@ ApplicationWindow {
         playbackErrorNotice.restart()
         skipFailedTrack.restart()
     }
+    // With no network every remote track fails at once; skipping on would run through the whole queue and lose the
+    // listening position. After this many failures in a row from one source the app stays on the last track.
+    readonly property int maxFailuresInRow: 5
+    property int failureStreak: 0
+    property string failureSource: ""
     function advanceAfterFailure() {
         if (!hasTrack || !playbackFailed) return
+        var failedSource = queueData.get(queueIndex).source || ""
+        failureStreak = failedSource === failureSource ? failureStreak + 1 : 1
+        failureSource = failedSource
         player.stop()
         player.source = ""
+        if (failureStreak >= maxFailuresInRow) {
+            failureStreak = 0
+            saveSoon()
+            return
+        }
         // Don't wrap or repeat a failed file, even with Repeat enabled.
         var index = library.advance(queueArray(), queueIndex, 1, 0, true)
         if (index >= 0) {
@@ -515,7 +543,15 @@ ApplicationWindow {
     }
     Connections {
         target: Qt.application
-        onStateChanged: if (Qt.application.state !== Qt.ApplicationActive) app.saveNow()
+        onStateChanged: {
+            if (Qt.application.state !== Qt.ApplicationActive) {
+                app.saveNow()
+            } else if (app.pendingQualityAsk) {
+                var ask = app.pendingQualityAsk
+                app.pendingQualityAsk = null
+                app.askOriginalQuality(ask.item, ask.plan, ask.autoPlay, ask.seekMs)
+            }
+        }
     }
     onPlayingChanged: { saveNow(); mpris.position = position }
     Component.onCompleted: tryRestore()
@@ -594,6 +630,7 @@ ApplicationWindow {
         onError: if (app.sourceLoaded) app.failPlayback()
         onStatusChanged: {
             if (!app.sourceLoaded) return
+            if (status === MediaPlayer.Loaded || status === MediaPlayer.Buffered) app.failureStreak = 0
             if (status === MediaPlayer.EndOfMedia) {
                 advanceAtEnd.restart()
             } else if (app.pendingSeek > 0 && (status === MediaPlayer.Loaded || status === MediaPlayer.Buffered || status === MediaPlayer.Buffering)) {

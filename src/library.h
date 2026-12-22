@@ -312,7 +312,11 @@ private:
     struct EncoderInfo {
         int state = EncoderUnknown;
         QString detail;
+        qint64 checkedAtMs = 0; // when the last check ended; a failed check (network) is retried after a while
     };
+public:
+    static constexpr qint64 encoderRetryMs = 30000;
+private:
     QHash<QString, EncoderInfo> m_encoders; // source id -> check result, this session only
     QSet<QString> m_originalAllowed; // source ids for which the user accepted the original quality
     QList<EncoderCheckThread *> m_encoderThreads;

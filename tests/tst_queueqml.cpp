@@ -181,6 +181,30 @@ int skipsUnplayableTracksWithoutRepeating()
     return 0;
 }
 
+// Going offline: every track of a server fails; the app stops after a few instead of running through the queue.
+int failureStreakStopsSkipping()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QVariantList refs;
+    for (int i = 0; i < 12; ++i)
+        refs.append(QVariantMap{{QStringLiteral("source"), QStringLiteral("S")}, {QStringLiteral("path"), QStringLiteral("t%1.mp3").arg(i)}});
+    CHECK(QMetaObject::invokeMethod(window.data(), "playQueue", Q_ARG(QVariant, QVariant(refs)), Q_ARG(QVariant, 0)));
+    QEventLoop loop;
+    QTimer::singleShot(500, &loop, SLOT(quit()));
+    loop.exec();
+    CHECK(library.attempts.size() == 5);
+    CHECK(window->property("queueIndex").toInt() == 4);
+    CHECK(window->property("playbackFailed").toBool());
+    std::puts("Skipping stops after five failures in a row");
+    return 0;
+}
+
 int mprisFollowsAndControlsPlayback()
 {
     QueueLibraryStub library;
@@ -889,6 +913,7 @@ int main(int argc, char **argv)
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
         || libraryPageOpensAlbumWithItsLabel()
+        || failureStreakStopsSkipping()
         || queueRestoresBeforeTheIndexIsReady()
         || largeQueueStaysCheap();
 }
