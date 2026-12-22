@@ -5,7 +5,7 @@ layout: default
 
 # How it works
 
-This page describes the design as of version 0.5.4.
+This page describes the design as of version 0.5.5.
 
 Shellbeat is a C++/QML (Qt 5.6, Silica) application. It has four moving parts:
 Sources, Scanner, Library and Playback, behind a thin UI.
@@ -162,3 +162,11 @@ play/pause), or shuffle all when no track is selected and the library contains m
 Start at [Server setup](../server-setup/) to connect to your own machine, or read
 [Security and privacy](../security-privacy/) for how credentials and network access
 are handled.
+
+## Saving original tracks
+
+Download uses a background worker independent of playback. It copies a local file or opens a separate authenticated,
+read-only SFTP session; it does not use ffmpeg or reuse the playback cache. Shellbeat writes to a hidden temporary file in
+the chosen folder and publishes the original filename only after a complete transfer, without replacing existing files.
+If the folder does not support atomic publication without replacement, the download fails rather than falling back to an
+unsafe copy. An abrupt app or device shutdown can leave a hidden temporary file, but not a partial file with the final name.

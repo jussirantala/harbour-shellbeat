@@ -42,9 +42,21 @@ class QueueLibraryStub : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanChanged)
+    Q_PROPERTY(bool downloading MEMBER downloading NOTIFY downloadChanged)
+    Q_PROPERTY(QString downloadFileName MEMBER downloadFileName NOTIFY downloadChanged)
+    Q_PROPERTY(QString downloadError MEMBER downloadError NOTIFY downloadChanged)
+    Q_PROPERTY(double downloadProgress MEMBER downloadProgress NOTIFY downloadChanged)
+    Q_PROPERTY(bool nowPlayingLyrics MEMBER nowPlayingLyrics NOTIFY nowPlayingLyricsChanged)
 public:
+    bool downloading = false;
+    QString downloadFileName;
+    QString downloadError;
+    double downloadProgress = -1;
+    Q_INVOKABLE QVariantList downloadFolders(const QString &) const { return {}; }
+    Q_INVOKABLE bool canDownloadTrack(const QString &source, const QString &path) const { return isAvailable(source, path); }
     bool scanning() const { return busy; }
     bool busy = true;
+    bool nowPlayingLyrics = false;
     QStringList attempts;
     QHash<QString, QString> sourceLabels;
     QSet<QString> offSources; // sources that are switched off: their tracks are not in the library
@@ -107,6 +119,8 @@ public:
     Q_INVOKABLE QVariantList playlists() const { return {}; }
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
+    void downloadChanged();
+    void nowPlayingLyricsChanged();
     void scanChanged();
     void sourcesChanged();
     void sourceAddressChanged(const QString &sourceId);
@@ -1366,7 +1380,10 @@ int nowPlayingInfoBoxShowsBitrateAndSpacing()
     QQuickItem *column = page->findChild<QQuickItem *>(QStringLiteral("playbackInfo"));
     QQuickItem *box = page->findChild<QQuickItem *>(QStringLiteral("playbackInfoBox"));
     QQuickItem *details = page->findChild<QQuickItem *>(QStringLiteral("playbackInfoDetails"));
-    CHECK(column && box && details);
+    auto *transport = page->findChild<QQuickItem *>(QStringLiteral("transport"));
+    auto *flickable = page->findChild<QQuickItem *>(QStringLiteral("playerFlickable"));
+    auto *lyrics = page->findChild<QQuickItem *>(QStringLiteral("playerLyrics"));
+    CHECK(column && box && details && transport && flickable && lyrics);
     const auto show = [&](const QString &format, int bitrateBps, int transcodeKbps, const QString &label) {
         window->setProperty("transcodeKbps", transcodeKbps);
         window->setProperty("transcodeLabel", label);
@@ -1403,15 +1420,81 @@ int nowPlayingInfoBoxShowsBitrateAndSpacing()
     CHECK(qFuzzyCompare(column->x(), theme->property("medium").toReal()) && qFuzzyCompare(column->y(), theme->property("medium").toReal()));
     CHECK(qFuzzyCompare(box->width(), column->width() + 2 * column->x()));
     CHECK(qFuzzyCompare(box->height(), column->height() + 2 * theme->property("medium").toReal()));
-    std::puts("Now playing info box: spacing, equal padding and the bitrate being played");
+    const qreal medium = theme->property("medium").toReal();
+    const auto cardGap = [&] { return box->y() - (transport->y() + transport->height()); };
+    CHECK(qFuzzyCompare(cardGap(), medium));
+    const qreal artworkBudgetWithCard = page->property("portraitArtworkHeight").toReal();
+    const qreal cardHeight = box->height();
+    window->setProperty("shuffle", false);
+    window->setProperty("nowPlaying", QVariantMap{{QStringLiteral("title"), QStringLiteral("t")}});
+    CHECK(!box->isVisible());
+    CHECK(qAbs(page->property("portraitArtworkHeight").toReal() - artworkBudgetWithCard - cardHeight - medium) < 0.01);
+
+    show(QStringLiteral("MP3"), 320000, 0, QString());
+    quickWindow.resize(340, 240);
+    pageItem->setSize(QSizeF(340, 240));
+    const auto shortLayoutCanScrollToCard = [&] {
+        return box->isVisible() && qFuzzyCompare(cardGap(), medium)
+            && box->y() + box->height() > flickable->height()
+            && flickable->property("contentHeight").toReal() >= box->y() + box->height();
+    };
+    CHECK(shortLayoutCanScrollToCard());
+    CHECK(library.setProperty("nowPlayingLyrics", true));
+    CHECK(lyrics->setProperty("result", QVariantMap{{"found", true}, {"origin", "embedded"}, {"plain", "A lyric"}}));
+    CHECK(lyrics->isVisible() && !lyrics->property("sourceText").toString().isEmpty());
+    CHECK(shortLayoutCanScrollToCard());
+    std::puts("Now playing info box: transport gap, smaller layouts with artwork or lyrics, and played bitrate");
+    return 0;
+}
+
+int downloadTrackMenuCapturesAvailableReference()
+{
+    QueueLibraryStub library;
+    PageStackStub pageStack;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    engine.rootContext()->setContextProperty(QStringLiteral("pageStack"), &pageStack);
+    QQmlComponent menuComponent(&engine, QUrl(QStringLiteral("qrc:/qml/DownloadTrackMenuItem.qml")));
+    QScopedPointer<QObject> action(menuComponent.create());
+    if (!action) std::fprintf(stderr, "%s\n", qPrintable(menuComponent.errorString()));
+    CHECK(action);
+    CHECK(!action->property("visible").toBool());
+    CHECK(action->setProperty("trackSource", "fixture"));
+    CHECK(action->setProperty("trackPath", "/test/original.flac"));
+    CHECK(action->property("visible").toBool());
+    library.switchedOffSources.insert(QStringLiteral("fixture"));
+    emit library.sourcesChanged();
+    CHECK(!action->property("visible").toBool());
+    CHECK(QMetaObject::invokeMethod(action.data(), "clicked"));
+    CHECK(pageStack.lastPage.isEmpty());
+    library.switchedOffSources.clear();
+    emit library.sourcesChanged();
+    CHECK(action->property("visible").toBool());
+    library.downloading = true;
+    emit library.downloadChanged();
+    CHECK(!action->property("enabled").toBool());
+    CHECK(QMetaObject::invokeMethod(action.data(), "clicked"));
+    CHECK(pageStack.lastPage.isEmpty());
+    library.downloading = false;
+    emit library.downloadChanged();
+    CHECK(QMetaObject::invokeMethod(action.data(), "clicked"));
+    CHECK(pageStack.lastPage.endsWith("DownloadTrackPage.qml"));
+    CHECK(pageStack.lastProperties.value("trackSource").toString() == "fixture");
+    CHECK(pageStack.lastProperties.value("trackPath").toString() == "/test/original.flac");
+    QQmlComponent pickerComponent(&engine, QUrl(pageStack.lastPage));
+    QScopedPointer<QObject> picker(pickerComponent.create());
+    if (!picker) std::fprintf(stderr, "%s\n", qPrintable(pickerComponent.errorString()));
+    CHECK(picker && !picker->property("started").toBool());
+    std::puts("Download menu: enabled reference only, copied into destination picker, no write on open");
     return 0;
 }
 
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
+    if (app.arguments().contains(QStringLiteral("--download-track"))) return downloadTrackMenuCapturesAvailableReference();
     QueueQmlTest test;
-    return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
+    return downloadTrackMenuCapturesAvailableReference() || test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || naturalEndRepeatsOrStops()
         || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || switchedOffEntriesAreHiddenAndMappedBack() || currentEntryOfSwitchedOffSourceMovesOn()

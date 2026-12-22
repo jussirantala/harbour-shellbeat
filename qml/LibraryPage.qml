@@ -74,6 +74,11 @@ Page {
         PullDownMenu {
             objectName: "libraryMenu"
             MenuItem {
+                visible: !selection.active && !!library.downloadFileName
+                text: qsTr("Track download status")
+                onClicked: pageStack.push(Qt.resolvedUrl("DownloadTrackPage.qml"), { started: true, statusOnly: true })
+            }
+            MenuItem {
                 visible: !selection.active
                 text: qsTr("Settings")
                 onClicked: pageStack.push(Qt.resolvedUrl("PlaybackPreferences.qml"))

@@ -272,6 +272,46 @@
         <source>Import a private key file</source>
         <translation>Tuo yksityisen avaimen tiedosto</translation>
     </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Lataukset</translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation>Asiakirjat</translation>
+    </message>
+    <message>
+        <source>Another track is already downloading.</source>
+        <translation>Toisen kappaleen lataus on jo käynnissä.</translation>
+    </message>
+    <message>
+        <source>This track is no longer available.</source>
+        <translation>Kappale ei ole enää käytettävissä.</translation>
+    </message>
+    <message>
+        <source>Choose a writable download folder.</source>
+        <translation>Valitse kansio, johon voi tallentaa tiedostoja.</translation>
+    </message>
+    <message>
+        <source>This track has an invalid filename.</source>
+        <translation>Kappaleen tiedostonimi ei kelpaa.</translation>
+    </message>
+    <message>
+        <source>Download canceled.</source>
+        <translation>Lataus peruttu.</translation>
+    </message>
+    <message>
+        <source>A file with this name already exists. Choose another folder.</source>
+        <translation>Samanniminen tiedosto on jo olemassa. Valitse toinen kansio.</translation>
+    </message>
+    <message>
+        <source>Could not read the original track.</source>
+        <translation>Alkuperäistä tiedostoa ei voitu lukea.</translation>
+    </message>
+    <message>
+        <source>Could not save the track in this folder.</source>
+        <translation>Kappaletta ei voitu tallentaa tähän kansioon.</translation>
+    </message>
 </context>
 <context>
     <name>LibraryPage</name>
@@ -400,6 +440,10 @@
         <location line="+1" />
         <source>Pull down and open Sources</source>
         <translation>Vedä alas ja avaa Lähteet</translation>
+    </message>
+    <message>
+        <source>Track download status</source>
+        <translation>Latauksen tila</translation>
     </message>
 </context>
 <context>
@@ -1382,6 +1426,60 @@
     <message>
         <source>%1 files could not be read</source>
         <translation>%1 tiedostoa ei voitu lukea</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadTrackMenuItem</name>
+    <message>
+        <source>Download</source>
+        <translation>Lataa</translation>
+    </message>
+</context>
+<context>
+    <name>DownloadTrackPage</name>
+    <message>
+        <source>Choose download folder</source>
+        <translation>Valitse tallennuskansio</translation>
+    </message>
+    <message>
+        <source>Canceling…</source>
+        <translation>Perutaan…</translation>
+    </message>
+    <message>
+        <source>Downloading original…</source>
+        <translation>Ladataan alkuperäistä tiedostoa…</translation>
+    </message>
+    <message>
+        <source>Original track saved.</source>
+        <translation>Alkuperäinen tiedosto tallennettu.</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Save here</source>
+        <translation>Tallenna tähän</translation>
+    </message>
+    <message>
+        <source>Up one level</source>
+        <translation>Ylempään kansioon</translation>
+    </message>
+    <message>
+        <source>Cancel download</source>
+        <translation>Peru lataus</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Valmis</translation>
+    </message>
+    <message>
+        <source>Choose another folder</source>
+        <translation>Valitse toinen kansio</translation>
+    </message>
+    <message>
+        <source>No accessible download folders</source>
+        <translation>Ei käytettävissä olevia tallennuskansioita</translation>
     </message>
 </context>
 </TS>

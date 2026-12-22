@@ -7,3 +7,6 @@ HEADERS += $$PWD/library.h $$PWD/localmusic.h $$PWD/grouping.h $$PWD/sources.h $
     $$PWD/queuestate.h $$PWD/playlists.h $$PWD/m3u.h $$PWD/lyrics.h $$PWD/lyricslookup.h $$PWD/onlinemeta.h $$PWD/mp4boxes.h $$PWD/transcode.h $$PWD/growingfile.h $$PWD/streamcache.h $$PWD/socketwrite.h
 
 include(../3rdparty/libssh2.pri)
+
+SOURCES += $$PWD/trackdownload.cpp
+HEADERS += $$PWD/trackdownload.h

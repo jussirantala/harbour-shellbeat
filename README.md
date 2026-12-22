@@ -5,7 +5,7 @@ from local folders and the SD card.
 
 Shellbeat scans the tags of your files and builds one library of artists and albums that you can
 browse, filter and search. No server software is needed: just music files on a machine you can reach
-over SSH. The current release is **0.5.4**. It is built for the Jolla Store (Harbour rules,
+over SSH. The current release is **0.5.5**. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
 <p align="center"><img src="docs/screenshots/now-playing.png" width="270" alt="Now playing"></p>
@@ -91,7 +91,7 @@ Sailjail sandbox) but is not in the store yet.
   (AC/DC = ACDC), "&" and "and", a trailing " - Topic", and featured credits (feat./ft./featuring and a
   bare Feat/Ft, with Little Feat kept whole). MusicBrainz IDs merge or separate same-name artists, and
   multi-value artist tags list a track under each artist. Search matches the same way. Tags are never changed.
-- Now playing uses the available space for square artwork or lyrics, with seek and playback controls above a source card that shows the format and the bitrate being played. The mini player stays visible on Sources.
+- Now playing uses the available space for square artwork or lyrics, with a gap between the playback controls and the source card, which shows the format and bitrate being played. Scroll down to the card if the screen is short. The mini player stays visible on Sources.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
   spaces, punctuation and featured-artist credits) and lengths are within three seconds. Copies in different folders of one merged album are duplicates. Same-titled albums with different credits, known years or release ids do not hide one another’s tracks. When the length of both copies is unknown, file sizes within 5 % count as a match. Ranking: local
   first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that
@@ -103,6 +103,11 @@ Sailjail sandbox) but is not in the store yet.
   playlist in library order, without changing playback or the queue. Pull down and choose **Select
   multiple** in Artists, Albums, an artist’s album list or an album’s track list to add several rows
   at once. The same track is included only once per selection.
+- **Download** from an individual track’s menu (album tracks, queue, playlists, or the Now playing pull-down).
+  Choose a writable folder in Music, Downloads, Documents or on a mounted memory card. Shellbeat saves the original
+  file with its original name and extension, even in Data saver mode. The progress screen reports success or failure;
+  if the name already exists, choose another folder. Nothing is overwritten. You can leave the progress screen and
+  reopen it from **Track download status** in the Library pull-down.
 - **Tab search**: opens a Songsterr guitar/bass tab search in the browser (optional).
 
 ### Covers and lyrics
@@ -143,15 +148,15 @@ other network destination: connections go only to servers you added.
 Declared in the Sailjail profile (`harbour-shellbeat.desktop`):
 
 - **Audio**: play music.
-- **Music**, **RemovableMedia**: read local music folders and the SD card.
+- **Music**, **RemovableMedia**: read local music and save downloaded tracks in Music or on a mounted memory card.
 - **Internet**: connect to SFTP servers, and to the online features if you turn them on.
-- **Documents**, **Downloads**: pick an SSH key file to import, and write M3U8 playlist exports to
+- **Documents**, **Downloads**: pick an SSH key file to import, save downloaded tracks, and write M3U8 playlist exports to
   `~/Documents/Shellbeat/`.
 
 ## Install
 
 Download the latest release RPM for your architecture from the
-[Releases](https://github.com/jussirantala/harbour-shellbeat/releases) page and install it with
+[Releases](https://github.com/jussirantala/harbour-shellbeat/releases/latest) page and install it with
 `devel-su pkcon install-local <file>.rpm` or open it in a file manager. Verify the download with
 `harbour-shellbeat-<version>.SHA256SUMS` (`sha256sum -c`). The first launch asks you to approve the permissions.
 
@@ -182,7 +187,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.5.4/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.4.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.5.5/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.5.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```

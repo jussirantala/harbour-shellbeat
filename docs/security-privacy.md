@@ -41,5 +41,7 @@ accounts or ads.
 
 ## Permissions
 
-Audio and Music/RemovableMedia (play and read local music), Internet (SFTP and the optional online
-features), Documents and Downloads (import a key, export M3U8 playlists to `~/Documents/Shellbeat/`).
+Audio (play music), Music and RemovableMedia (read local music and save tracks), Internet (SFTP and the optional online
+features), Documents and Downloads (import a key, save original tracks, export M3U8 playlists to `~/Documents/Shellbeat/`).
+Track downloads use the existing permissions and authenticated, read-only SFTP access. The destination is chosen in the app
+and is not logged.

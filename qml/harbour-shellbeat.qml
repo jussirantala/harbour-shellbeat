@@ -381,6 +381,8 @@ ApplicationWindow {
     function infoOf(item) {
         var info = library.infoFor(item.source, item.path)
         if (!info.title) info = { title: item.title || item.path, artistLabel: item.artist, albumLabel: "", cover: "", duration: 0, missing: true }
+        info.trackSource = item.source
+        info.trackPath = item.path
         return info
     }
     // Shows the current queue item without touching the player (nothing is loaded or streamed yet).

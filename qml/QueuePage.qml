@@ -62,6 +62,10 @@ Page {
             onClicked: { window.jumpToVisible(index); pageStack.pop() }
             menu: Component {
                 ContextMenu {
+                    DownloadTrackMenuItem {
+                        trackSource: model.source
+                        trackPath: model.path
+                    }
                     MenuItem {
                         text: qsTr("Play next")
                         visible: item.currentRow >= 0 && index !== item.currentRow && index !== item.currentRow + 1

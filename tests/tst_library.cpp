@@ -172,7 +172,14 @@ int main(int argc, char **argv)
     CHECK(paths(library.playlistEntries(playlist)) == expected);
     CHECK(library.loadQueue() == queueBefore);
 
+    CHECK(library.canDownloadTrack(main.id, first.path));
+    CHECK(!library.canDownloadTrack("removed-source", first.path));
+    CHECK(!library.canDownloadTrack(main.id, "/missing.mp3"));
+    CHECK(!library.downloadTrack(main.id, first.path, directory.path()).isEmpty()); // outside permitted roots
+    CHECK(!library.downloading());
     library.setSourceEnabled(main.id, false);
+    CHECK(!library.canDownloadTrack(main.id, first.path));
+    CHECK(!library.downloadTrack(main.id, first.path, directory.path()).isEmpty() && !library.downloading());
     CHECK(!library.scanning() && library.allAlbums().size() == 1);
     const QString copyKey = library.infoFor(copy.id, duplicate.path).value("albumKey").toString();
     CHECK(!copyKey.isEmpty() && library.tracks(key).isEmpty());
@@ -247,11 +254,15 @@ int main(int argc, char **argv)
     CHECK(QDir().mkpath(config));
     QFile userDirs(config + "/user-dirs.dirs");
     CHECK(userDirs.open(QIODevice::WriteOnly));
-    CHECK(userDirs.write("XDG_MUSIC_DIR=\"" + music.toUtf8() + "\"\n") > 0);
+    const QString downloads = QDir(directory.path()).filePath("synthetic-downloads");
+    CHECK(QDir().mkpath(downloads));
+    CHECK(userDirs.write("XDG_MUSIC_DIR=\"" + music.toUtf8() + "\"\nXDG_DOWNLOAD_DIR=\"" + downloads.toUtf8() + "\"\n") > 0);
     userDirs.close();
     CHECK(QStandardPaths::writableLocation(QStandardPaths::MusicLocation) == music);
     QFile fixture(music + "/Synthetic scan track.wav");
     CHECK(fixture.open(QIODevice::WriteOnly));
+    const QByteArray original("fake audio\0with binary bytes\xff", 29);
+    CHECK(fixture.write(original) == original.size());
     fixture.close();
     library.setSourceEnabled(main.id, false);
     library.setSourceEnabled(copy.id, false);
@@ -282,6 +293,25 @@ int main(int argc, char **argv)
     CHECK(library.artists().size() == 2 && library.allAlbums().size() == 2);
     CHECK(library.artists("Synthetic scan track").size() == 1);
     CHECK(library.loadQueue() == queueBefore);
+
+    CHECK(library.canDownloadTrack(QString(), fixture.fileName()));
+    bool pickedDownloads = false;
+    for (const QVariant &entry : library.downloadFolders(QString()))
+        pickedDownloads = pickedDownloads || entry.toMap().value("path").toString() == downloads;
+    CHECK(pickedDownloads);
+    {
+        QEventLoop copying;
+        QObject::connect(&library, &Library::downloadChanged, &copying, [&] { if (!library.downloading()) copying.quit(); });
+        CHECK(library.downloadTrack(QString(), fixture.fileName(), downloads).isEmpty());
+        CHECK(library.downloading());
+        CHECK(!library.downloadTrack(QString(), fixture.fileName(), downloads).isEmpty());
+        QTimer::singleShot(5000, &copying, &QEventLoop::quit);
+        copying.exec();
+        CHECK(!library.downloading() && library.downloadError().isEmpty() && library.downloadProgress() == 1);
+        CHECK(library.downloadFileName() == "Synthetic scan track.wav");
+        QFile downloaded(QDir(downloads).filePath(library.downloadFileName()));
+        CHECK(downloaded.open(QIODevice::ReadOnly) && downloaded.readAll() == original);
+    }
 
     // After a restart the cached index (local and remote tracks) is available at once, and only the local folder is
     // scanned in the background.

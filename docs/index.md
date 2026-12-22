@@ -13,10 +13,10 @@ artists and albums that you can browse, filter and search.
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
-**Current version: 0.5.4**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
+**Current version: 0.5.5**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
 with the Sailfish SDK and checked by the Harbour validator, but has not been tested on a 32-bit device yet.
 Download the aarch64 or armv7hl RPM and the SHA256SUMS file from the
-[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases), or build it from source as
+[Releases page](https://github.com/jussirantala/harbour-shellbeat/releases/latest), or build it from source as
 described in [Development](development/).
 
 ## Screenshots
@@ -53,7 +53,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
   **Select multiple** adds several rows at once.
 - **Smart artist matching:** "AC/DC" and "ACDC", "&" and "and", " - Topic" and featured credits are one artist;
   tags are never changed.
-- **Now playing** shows the format and bitrate being played.
+- **Now playing** shows the format and bitrate in a card spaced below the playback controls. Scroll down to the card on shorter screens.
 - **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive. An album uses any cover found in any of its folders or tracks.
 - **Lyrics**, in this order: tags embedded in the file, then a `.lrc` / `.txt` file next to the track, then
   (only if you enable it) LRCLIB. Timed lyrics are highlighted while playing; Now playing can show the cover or
@@ -70,6 +70,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
 - **Read-ahead:** SFTP tracks are downloaded in the background into a temporary file in the app's private cache
   while they play (deleted afterwards), so weak connections cause fewer gaps. If the music still runs out,
   Shellbeat pauses with "Buffering… N %" and continues after about 10 seconds are buffered.
+- **Download** an individual track’s original file to a folder you choose, without replacing existing files.
 - **Data saver:** your server sends a smaller Ogg Opus stream (64, 96, 128, 256 or 320 kbps) made with
   `ffmpeg` (tracks already at or near that bitrate play unchanged). It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
   [Server setup](server-setup/).

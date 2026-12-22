@@ -100,6 +100,10 @@ Page {
             }
             menu: Component {
                 ContextMenu {
+                    DownloadTrackMenuItem {
+                        trackSource: modelData.source
+                        trackPath: modelData.path
+                    }
                     MenuItem {
                         text: qsTr("Move up")
                         visible: index > 0

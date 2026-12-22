@@ -6,8 +6,9 @@ Page {
     id: page
     readonly property var window: __silica_applicationwindow_instance
     readonly property var info: window.nowPlaying
+    readonly property real playbackInfoSpace: playbackInfoBox.visible ? Theme.paddingMedium + playbackInfoBox.height : 0
     readonly property real portraitArtworkHeight: height - header.height - details.height - transport.height
-                                                   - Theme.paddingMedium - 3 * Theme.paddingLarge
+                                                   - playbackInfoSpace - Theme.paddingMedium - 3 * Theme.paddingLarge
     readonly property real coverSize: isPortrait
         ? Math.min(width - 2 * Theme.horizontalPageMargin, Math.max(height * 0.30, portraitArtworkHeight))
         : Math.min(Math.max(Theme.itemSizeHuge, height - 2 * Theme.paddingLarge), width * 0.4)
@@ -28,9 +29,14 @@ Page {
     }
 
     SilicaFlickable {
+        objectName: "playerFlickable"
         anchors.fill: parent
         contentHeight: content.height
         PullDownMenu {
+            DownloadTrackMenuItem {
+                trackSource: info.trackSource || ""
+                trackPath: info.trackPath || ""
+            }
             MenuItem {
                 visible: library.onlineTabs
                 text: qsTr("Find guitar or bass tabs…")
@@ -58,7 +64,7 @@ Page {
         Item {
             id: content
             width: parent.width
-            height: Math.max(page.height, Math.max(transport.y + transport.height, artworkArea.y + artworkArea.height) + Theme.paddingLarge)
+            height: Math.max(page.height, Math.max(transport.y + transport.height + page.playbackInfoSpace, artworkArea.y + artworkArea.height) + Theme.paddingLarge)
 
             PageHeader {
                 id: header
@@ -83,6 +89,7 @@ Page {
                 }
                 LyricsView {
                     id: lyrics
+                    objectName: "playerLyrics"
                     anchors.fill: parent
                     requested: page.status === PageStatus.Active
                     visible: (library.nowPlayingLyrics && !!result.found) || page.emptyLyricsShown
@@ -153,6 +160,7 @@ Page {
             }
             Column {
                 id: transport
+                objectName: "transport"
                 x: details.x
                 y: details.y + details.height + (page.isPortrait ? Theme.paddingLarge : Theme.paddingSmall)
                 width: details.width
@@ -237,48 +245,50 @@ Page {
                         onClicked: window.cycleRepeat()
                     }
                 }
-                Item {
-                    objectName: "playbackInfoBox"
-                    x: Theme.horizontalPageMargin
+            }
+            Item {
+                id: playbackInfoBox
+                objectName: "playbackInfoBox"
+                x: transport.x + Theme.horizontalPageMargin
+                y: transport.y + transport.height + Theme.paddingMedium
+                width: transport.width - 2 * Theme.horizontalPageMargin
+                height: visible ? playbackInfo.height + 2 * Theme.paddingMedium : 0
+                visible: !!info.source || playbackInfoDetails.text !== ""
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.paddingSmall
+                    color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityFaint)
+                }
+                Column {
+                    id: playbackInfo
+                    objectName: "playbackInfo"
+                    x: Theme.paddingMedium
+                    y: Theme.paddingMedium
                     width: parent.width - 2 * x
-                    height: visible ? playbackInfo.height + 2 * Theme.paddingMedium : 0
-                    visible: !!info.source || playbackInfoDetails.text !== ""
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.paddingSmall
-                        color: Theme.rgba(Theme.highlightBackgroundColor, Theme.opacityFaint)
+                    spacing: Theme.paddingSmall
+                    Label {
+                        width: parent.width
+                        visible: text !== ""
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeSmall
+                        truncationMode: TruncationMode.Fade
+                        textFormat: Text.PlainText
+                        text: info.source || ""
                     }
-                    Column {
-                        id: playbackInfo
-                        objectName: "playbackInfo"
-                        x: Theme.paddingMedium
-                        y: Theme.paddingMedium
-                        width: parent.width - 2 * x
-                        spacing: Theme.paddingSmall
-                        Label {
-                            width: parent.width
-                            visible: text !== ""
-                            color: Theme.highlightColor
-                            font.pixelSize: Theme.fontSizeSmall
-                            truncationMode: TruncationMode.Fade
-                            textFormat: Text.PlainText
-                            text: info.source || ""
-                        }
-                        Label {
-                            id: playbackInfoDetails
-                            objectName: "playbackInfoDetails"
-                            width: parent.width
-                            visible: text !== ""
-                            color: Theme.secondaryColor
-                            font.pixelSize: Theme.fontSizeExtraSmall
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                            text: [window.transcodeLabel || info.format || "",
-                                   page.bitrateText,
-                                   window.shuffle ? qsTr("Shuffle") : "",
-                                   window.repeatMode === 1 ? qsTr("Repeat all") : window.repeatMode === 2 ? qsTr("Repeat one") : ""]
-                                  .filter(function(label) { return label !== "" }).join(" · ")
-                        }
+                    Label {
+                        id: playbackInfoDetails
+                        objectName: "playbackInfoDetails"
+                        width: parent.width
+                        visible: text !== ""
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: [window.transcodeLabel || info.format || "",
+                               page.bitrateText,
+                               window.shuffle ? qsTr("Shuffle") : "",
+                               window.repeatMode === 1 ? qsTr("Repeat all") : window.repeatMode === 2 ? qsTr("Repeat one") : ""]
+                              .filter(function(label) { return label !== "" }).join(" · ")
                     }
                 }
             }

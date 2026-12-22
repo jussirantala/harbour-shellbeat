@@ -18,6 +18,7 @@
 #include <memory>
 
 class LibraryIndexThread;
+class TrackDownloadThread;
 
 // Scans local folders and SFTP sources off the UI thread.
 class ScanThread : public QThread
@@ -116,6 +117,10 @@ class Library : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanChanged)
+    Q_PROPERTY(bool downloading READ downloading NOTIFY downloadChanged)
+    Q_PROPERTY(double downloadProgress READ downloadProgress NOTIFY downloadChanged)
+    Q_PROPERTY(QString downloadFileName READ downloadFileName NOTIFY downloadChanged)
+    Q_PROPERTY(QString downloadError READ downloadError NOTIFY downloadChanged)
     Q_PROPERTY(bool testing READ testing NOTIFY testChanged)
     Q_PROPERTY(bool hideDuplicates READ hideDuplicates WRITE setHideDuplicates NOTIFY scanChanged)
     Q_PROPERTY(int duplicatesHidden READ duplicatesHidden NOTIFY scanChanged)
@@ -181,6 +186,15 @@ public:
     Q_INVOKABLE QVariantList artistItems(const QString &artist) const;
     // Every available track as track references, in one pass (the cover's shuffle-all action).
     Q_INVOKABLE QVariantList allItems() const;
+    Q_INVOKABLE QVariantList downloadFolders(const QString &path) const;
+    Q_INVOKABLE bool canDownloadTrack(const QString &source, const QString &path) const;
+    // Empty means started; otherwise an error to display without leaving the picker.
+    Q_INVOKABLE QString downloadTrack(const QString &source, const QString &path, const QString &folder);
+    Q_INVOKABLE void cancelDownload();
+    bool downloading() const { return m_download != nullptr; }
+    double downloadProgress() const { return m_downloadProgress; }
+    QString downloadFileName() const { return m_downloadFileName; }
+    QString downloadError() const { return m_downloadError; }
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
     // True when the track belongs to a server or local folder that is switched off (Sources). Such tracks are hidden from
     // the queue and playlists but stay stored there. A removed source, or a track outside every folder, is not "off".
@@ -269,6 +283,7 @@ public:
 
 signals:
     void scanChanged();
+    void downloadChanged();
     void sourcesChanged();
     void sourceProgressChanged();
     void sourceAddressChanged(const QString &sourceId);
@@ -290,6 +305,7 @@ signals:
 private:
     QStringList allowedRoots() const;
     QString allowedFolder(const QString &path) const;
+    QStringList downloadRoots() const;
     QString coverUrl(int row) const;
     QVariantMap itemFor(int row) const;
     int rowFor(const QString &source, const QString &path) const;
@@ -327,6 +343,10 @@ private:
     // Removals the user confirmed while a scan or an index update was running; applied when it ends.
     QStringList m_pendingFolderRemovals;
     QStringList m_pendingSourceRemovals;
+    TrackDownloadThread *m_download = nullptr;
+    double m_downloadProgress = -1;
+    QString m_downloadFileName;
+    QString m_downloadError;
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning
     StreamServer m_stream;

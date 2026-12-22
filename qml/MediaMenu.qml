@@ -6,6 +6,7 @@ import Sailfish.Silica 1.0
 ContextMenu {
     id: menu
     property var provider
+    property var downloadTrack
     property bool showPlay: true
     readonly property var window: __silica_applicationwindow_instance
 
@@ -25,5 +26,9 @@ ContextMenu {
     MenuItem {
         text: qsTr("Add to playlist…")
         onClicked: pageStack.push(Qt.resolvedUrl("AddToPlaylistPage.qml"), { items: menu.provider() })
+    }
+    DownloadTrackMenuItem {
+        trackSource: menu.downloadTrack ? menu.downloadTrack.source : ""
+        trackPath: menu.downloadTrack ? menu.downloadTrack.path : ""
     }
 }

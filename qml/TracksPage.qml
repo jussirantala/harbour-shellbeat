@@ -109,7 +109,10 @@ Page {
             menu: selection.active ? null : mediaMenu
             Component {
                 id: mediaMenu
-                MediaMenu { provider: function() { return [modelData] } }
+                MediaMenu {
+                    provider: function() { return [modelData] }
+                    downloadTrack: modelData
+                }
             }
             Rectangle {
                 anchors.fill: parent

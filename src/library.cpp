@@ -10,6 +10,7 @@
 #include "m3u.h"
 #include "mp4boxes.h"
 #include "transcode.h"
+#include "trackdownload.h"
 
 #include <QDateTime>
 #include <QFile>
@@ -305,6 +306,7 @@ Library::~Library()
 {
     // Ask every worker to stop and give them one shared deadline. A thread that is still inside a blocking network call
     // is left running (and leaked) rather than terminated; the process ends right after.
+    if (m_download) m_download->cancel();
     if (m_worker) m_worker->cancel();
     if (m_test) m_test->cancel();
     for (EncoderCheckThread *thread : m_encoderThreads) thread->cancel();
@@ -315,6 +317,7 @@ Library::~Library()
     const auto finish = [&](QThread *thread) {
         if (thread->wait(int(qMax<qint64>(0, shutdownMs - deadline.elapsed())))) delete thread;
     };
+    if (m_download) finish(m_download);
     if (m_worker) finish(m_worker);
     if (m_indexWorker) finish(m_indexWorker);
     if (m_test) finish(m_test);
@@ -453,6 +456,119 @@ QVariantList Library::subfolders(const QString &path) const
         }
     }
     return result;
+}
+
+QStringList Library::downloadRoots() const
+{
+    QStringList roots = allowedRoots();
+    for (auto location : {QStandardPaths::DownloadLocation, QStandardPaths::DocumentsLocation}) {
+        const QString root = QStandardPaths::writableLocation(location);
+        if (!root.isEmpty()) roots.append(root);
+    }
+    roots.removeDuplicates();
+    return roots;
+}
+
+namespace {
+QString allowedDownloadFolder(const QString &path, const QStringList &roots)
+{
+    if (path.isEmpty()) return {};
+    const QFileInfo dir(path);
+    if (!dir.isDir() || !dir.isReadable()) return {};
+    const QString canonical = dir.canonicalFilePath();
+    for (const QString &root : roots) {
+        if (canonical == root || isInFolder(canonical, root)) return canonical;
+    }
+    return {};
+}
+}
+
+QVariantList Library::downloadFolders(const QString &path) const
+{
+    const QStringList roots = downloadRoots();
+    QVariantList result;
+    const auto append = [&](const QString &folder, const QString &name) {
+        result.append(QVariantMap{{QStringLiteral("path"), folder}, {QStringLiteral("name"), name},
+                                  {QStringLiteral("writable"), QFileInfo(folder).isWritable()}});
+    };
+    if (path.isEmpty()) {
+        for (const QString &root : roots) {
+            if (allowedDownloadFolder(root, roots).isEmpty()) continue;
+            QString label = QFileInfo(root).fileName();
+            if (root == QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)) label = tr("Downloads");
+            else if (root == QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)) label = tr("Documents");
+            else if (root == QStandardPaths::writableLocation(QStandardPaths::MusicLocation)) label = tr("Music");
+            append(root, label);
+        }
+    } else {
+        const QString folder = allowedDownloadFolder(path, roots);
+        if (!folder.isEmpty()) {
+            for (const auto &entry : QDir(folder).entryInfoList(QDir::Dirs | QDir::Readable | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name | QDir::IgnoreCase))
+                append(entry.absoluteFilePath(), entry.fileName());
+        }
+    }
+    return result;
+}
+
+bool Library::canDownloadTrack(const QString &source, const QString &path) const
+{
+    if (!isAvailable(source, path)) return false;
+    if (source.isEmpty()) {
+        for (const QString &folder : m_folders)
+            if (folderEnabled(folder) && isInFolder(path, folder)) return true;
+        return false;
+    }
+    for (const SftpSource &server : m_sources)
+        if (server.id == source) return server.enabled;
+    return false;
+}
+
+QString Library::downloadTrack(const QString &source, const QString &path, const QString &folder)
+{
+    if (downloading()) return tr("Another track is already downloading.");
+    if (!canDownloadTrack(source, path)) return tr("This track is no longer available.");
+    const QString destinationFolder = allowedDownloadFolder(folder, downloadRoots());
+    if (destinationFolder.isEmpty() || !QFileInfo(destinationFolder).isWritable())
+        return tr("Choose a writable download folder.");
+    const QString name = QFileInfo(path).fileName();
+    if (name.isEmpty() || name == QStringLiteral(".") || name == QStringLiteral("..") || name.contains(QChar::Null))
+        return tr("This track has an invalid filename.");
+    SftpSource remote;
+    for (const SftpSource &server : m_sources) {
+        if (server.id == source) { remote = server; break; }
+    }
+    auto *worker = new TrackDownloadThread(remote, path, QDir(destinationFolder).filePath(name));
+    m_download = worker;
+    m_downloadProgress = -1;
+    m_downloadFileName = name;
+    m_downloadError.clear();
+    connect(this, &Library::sourcesChanged, worker, [this, worker] {
+        if (m_download == worker && !canDownloadTrack(worker->source.id, worker->path)) worker->cancel();
+    });
+    connect(worker, &TrackDownloadThread::progress, this, [this](double fraction) {
+        m_downloadProgress = fraction;
+        emit downloadChanged();
+    });
+    connect(worker, &QThread::finished, this, [this, worker] {
+        switch (worker->result) {
+        case TrackDownload::Saved: break;
+        case TrackDownload::Cancelled: m_downloadError = tr("Download canceled."); break;
+        case TrackDownload::Collision: m_downloadError = tr("A file with this name already exists. Choose another folder."); break;
+        case TrackDownload::ReadFailed: m_downloadError = tr("Could not read the original track."); break;
+        case TrackDownload::WriteFailed: m_downloadError = tr("Could not save the track in this folder."); break;
+        }
+        m_download = nullptr;
+        worker->deleteLater();
+        emit downloadChanged();
+    });
+    worker->start();
+    emit downloadChanged();
+    return {};
+}
+
+void Library::cancelDownload()
+{
+    if (m_download) m_download->cancel();
 }
 
 bool Library::addFolder(const QString &path)

@@ -2,6 +2,11 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.5.5 - 2026-12-22
+
+- Track menus can download the original local or SFTP audio file to a folder you choose. Downloads preserve the original filename, bypass Data saver and the playback cache, and never overwrite an existing file.
+- Now playing leaves more space between the transport controls and the playback source card.
+
 ## 0.5.4 - 2026-12-22
 
 - Albums with the same title and artist are now one album even when their files are in different folders (for example a song both in `Classic Soul/` and in a `Greatest Songs` folder). They stay separate when both have a known year and the years differ, or both have a different MusicBrainz release id; same-titled albums by different artists, and albums without a title or artist, are not merged. This replaces the earlier rule that kept same-titled releases in separate folders apart.

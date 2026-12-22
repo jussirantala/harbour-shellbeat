@@ -290,6 +290,46 @@
         <source>Import a private key file</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Downloads</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another track is already downloading.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This track is no longer available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a writable download folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This track has an invalid filename.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download canceled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A file with this name already exists. Choose another folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the original track.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save the track in this folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>LibraryPage</name>
@@ -426,6 +466,10 @@
     <message>
         <location line="+1"/>
         <source>Pull down and open Sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track download status</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1454,6 +1498,60 @@
     <message>
         <location filename="../qml/harbour-shellbeat.qml" line="+33"/>
         <source>Buffering… %1 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>DownloadTrackMenuItem</name>
+    <message>
+        <source>Download</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>DownloadTrackPage</name>
+    <message>
+        <source>Choose download folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Canceling…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading original…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original track saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Up one level</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel download</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose another folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No accessible download folders</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
