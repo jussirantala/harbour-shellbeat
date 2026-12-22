@@ -803,6 +803,32 @@ QVariantList Library::allItems() const
 
 bool Library::isAvailable(const QString &source, const QString &path) const { return rowFor(source, path) >= 0; }
 
+bool Library::isSwitchedOff(const QString &source, const QString &path) const
+{
+    if (!source.isEmpty()) {
+        for (const SftpSource &s : m_sources) {
+            if (s.id == source) return !s.enabled;
+        }
+        return false;
+    }
+    bool inDisabledFolder = false;
+    for (const QString &folder : m_folders) {
+        if (!isInFolder(path, folder)) continue;
+        if (folderEnabled(folder)) return false;
+        inDisabledFolder = true;
+    }
+    return inDisabledFolder;
+}
+
+bool Library::anySwitchedOff() const
+{
+    if (!m_disabledFolders.isEmpty()) return true;
+    for (const SftpSource &s : m_sources) {
+        if (!s.enabled) return true;
+    }
+    return false;
+}
+
 QUrl Library::urlFor(const QString &source, const QString &path)
 {
     const int row = rowFor(source, path);
@@ -1030,8 +1056,16 @@ QVariantList Library::playlists() const
 {
     QVariantList result;
     if (PlaylistStore *store = playlistStore()) {
-        for (const PlaylistInfo &p : store->playlists())
-            result.append(QVariantMap{{QStringLiteral("id"), double(p.id)}, {QStringLiteral("name"), p.name}, {QStringLiteral("count"), p.count}});
+        const bool filter = anySwitchedOff();
+        for (const PlaylistInfo &p : store->playlists()) {
+            int count = p.count;
+            if (filter && count > 0) {
+                count = 0;
+                for (const PlaylistEntry &e : store->entries(p.id)) count += isSwitchedOff(e.ref.sourceId, e.ref.path) ? 0 : 1;
+                if (count == 0) continue; // every entry comes from a switched-off source: hidden until one is switched on
+            }
+            result.append(QVariantMap{{QStringLiteral("id"), double(p.id)}, {QStringLiteral("name"), p.name}, {QStringLiteral("count"), count}});
+        }
     }
     return result;
 }
@@ -1066,13 +1100,17 @@ QString Library::playlistName(double id) const
     return store ? store->name(qint64(id)) : QString();
 }
 
-QVariantList Library::playlistEntries(double id) const
+QVariantList Library::playlistEntries(double id) const { return playlistEntriesOf(id, false); }
+
+QVariantList Library::playlistEntriesOf(double id, bool includeSwitchedOff) const
 {
     QVariantList result;
     PlaylistStore *store = playlistStore();
     if (!store) return result;
-    int position = 0;
+    int position = -1;
     for (const PlaylistEntry &e : store->entries(qint64(id))) {
+        ++position;
+        if (!includeSwitchedOff && isSwitchedOff(e.ref.sourceId, e.ref.path)) continue;
         const int row = rowFor(e.ref.sourceId, e.ref.path);
         QString title = e.ref.title, artist = e.ref.artist;
         int duration = e.durationSeconds;
@@ -1083,7 +1121,7 @@ QVariantList Library::playlistEntries(double id) const
             duration = t.durationSeconds;
         }
         if (title.isEmpty()) title = QFileInfo(e.ref.path).completeBaseName();
-        result.append(QVariantMap{{QStringLiteral("position"), position++}, {QStringLiteral("source"), e.ref.sourceId},
+        result.append(QVariantMap{{QStringLiteral("position"), position}, {QStringLiteral("source"), e.ref.sourceId},
                                   {QStringLiteral("path"), e.ref.path}, {QStringLiteral("title"), title}, {QStringLiteral("artist"), artist},
                                   {QStringLiteral("duration"), duration}, {QStringLiteral("available"), row >= 0}});
     }
@@ -1141,7 +1179,7 @@ QVariantMap Library::exportPlaylist(double id)
     const QString name = store ? store->name(qint64(id)) : QString();
     if (name.isEmpty()) return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Playlist not found")}};
     QVector<M3uEntry> entries;
-    for (const QVariant &value : playlistEntries(id)) {
+    for (const QVariant &value : playlistEntriesOf(id, true)) {
         const QVariantMap e = value.toMap();
         M3uEntry entry;
         const QString source = e.value(QStringLiteral("source")).toString();

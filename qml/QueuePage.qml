@@ -10,18 +10,19 @@ Page {
     RemorsePopup {
         id: removeRemorse
         property int row: -1
-        onTriggered: page.window.removeAt(row)
+        onTriggered: page.window.removeVisible(row)
     }
 
     SilicaListView {
         id: listView
+        objectName: "queueList"
         property int reorderTarget: -1
         property int reorderFrom: -1
         anchors.fill: parent
         anchors.bottomMargin: miniPlayer.height
         clip: true
         enabled: !removeRemorse.active
-        model: window.queueModel
+        model: window.visibleQueue
         header: PageHeader {
             title: qsTr("Queue")
             description: qsTr("%n track(s)", "", window.queueCount)
@@ -51,27 +52,30 @@ Page {
         }
         delegate: ListItem {
             id: item
-            readonly property bool current: index === window.queueIndex
+            // `index` is the row shown; entries of switched-off sources are hidden, so the stored index can be larger.
+            readonly property int storedRow: window.visibleRows[index] === undefined ? -1 : window.visibleRows[index]
+            readonly property bool current: storedRow >= 0 && storedRow === window.queueIndex
+            readonly property int currentRow: window.visibleRows.indexOf(window.queueIndex)
             readonly property bool available: library.isAvailable(model.source, model.path)
             width: listView.width
             contentHeight: Theme.itemSizeMedium
-            onClicked: { window.jumpTo(index); pageStack.pop() }
+            onClicked: { window.jumpToVisible(index); pageStack.pop() }
             menu: Component {
                 ContextMenu {
                     MenuItem {
                         text: qsTr("Play next")
-                        visible: index !== window.queueIndex && index !== window.queueIndex + 1
-                        onClicked: window.moveItem(index, index < window.queueIndex ? window.queueIndex : window.queueIndex + 1)
+                        visible: item.currentRow >= 0 && index !== item.currentRow && index !== item.currentRow + 1
+                        onClicked: window.playNextVisible(index)
                     }
                     MenuItem {
                         text: qsTr("Move up")
                         visible: index > 0
-                        onClicked: window.moveItem(index, index - 1)
+                        onClicked: window.moveVisible(index, index - 1)
                     }
                     MenuItem {
                         text: qsTr("Move down")
                         visible: index < window.queueCount - 1
-                        onClicked: window.moveItem(index, index + 1)
+                        onClicked: window.moveVisible(index, index + 1)
                     }
                     MenuItem {
                         text: qsTr("Remove")
@@ -112,7 +116,7 @@ Page {
                     listView.reorderTarget = to
                     listView.reorderFrom = to < 0 ? -1 : rowIndex
                 }
-                onDropped: window.moveItem(from, to)
+                onDropped: window.moveVisible(from, to)
             }
             Column {
                 anchors {

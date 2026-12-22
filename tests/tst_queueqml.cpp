@@ -48,10 +48,12 @@ public:
     QStringList attempts;
     QHash<QString, QString> sourceLabels;
     QSet<QString> offSources; // sources that are switched off: their tracks are not in the library
-    Q_INVOKABLE bool isAvailable(const QString &source, const QString &) const { return !offSources.contains(source); }
+    QSet<QString> switchedOffSources; // sources switched off on Sources: hidden from the queue (and not in the index)
+    Q_INVOKABLE bool isAvailable(const QString &source, const QString &) const { return !offSources.contains(source) && !switchedOffSources.contains(source); }
+    Q_INVOKABLE bool isSwitchedOff(const QString &source, const QString &) const { return switchedOffSources.contains(source); }
     Q_INVOKABLE QVariantMap infoFor(const QString &source, const QString &path) const
     {
-        return offSources.contains(source) ? QVariantMap() : QVariantMap{{QStringLiteral("title"), path}, {QStringLiteral("source"), sourceLabels.value(source)}};
+        return offSources.contains(source) || switchedOffSources.contains(source) ? QVariantMap() : QVariantMap{{QStringLiteral("title"), path}, {QStringLiteral("source"), sourceLabels.value(source)}};
     }
     Q_INVOKABLE QVariantMap playbackPlan(const QString &, const QString &) const { return {{QStringLiteral("mode"), QStringLiteral("original")}, {QStringLiteral("label"), QString()}}; }
     QHash<QString, QUrl> mediaUrls;
@@ -106,6 +108,7 @@ public:
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
     void scanChanged();
+    void sourcesChanged();
     void sourceAddressChanged(const QString &sourceId);
     void libraryChanged();
     void playlistsChanged();
@@ -751,6 +754,254 @@ int sourceSwitchedOffSkipsItsQueueEntries()
     return 0;
 }
 
+// Entries of switched-off sources are hidden from the queue but stay stored; the shown rows map back to stored entries.
+namespace {
+QVariantMap queueEntry(const char *source, const char *path)
+{
+    return QVariantMap{{QStringLiteral("source"), QString::fromLatin1(source)}, {QStringLiteral("path"), QString::fromLatin1(path)}};
+}
+QStringList shownPaths(QObject *window)
+{
+    QStringList result;
+    auto *model = qobject_cast<QAbstractItemModel *>(window->property("visibleQueue").value<QObject *>());
+    const int role = model ? model->roleNames().key("path", -1) : -1;
+    for (int row = 0; model && row < model->rowCount(); ++row) result.append(model->index(row, 0).data(role).toString());
+    return result;
+}
+QStringList storedPaths(QObject *window)
+{
+    QStringList result;
+    auto *model = qobject_cast<QAbstractItemModel *>(window->property("queueModel").value<QObject *>());
+    const int role = model ? model->roleNames().key("path", -1) : -1;
+    for (int row = 0; model && row < model->rowCount(); ++row) result.append(model->index(row, 0).data(role).toString());
+    return result;
+}
+}
+
+int switchedOffEntriesAreHiddenAndMappedBack()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    if (!window) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(window);
+    const QVariantList refs{queueEntry("A", "a1"), queueEntry("B", "b1"), queueEntry("A", "a2"), queueEntry("B", "b2"), queueEntry("A", "a3")};
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 0));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(window->property("queueCount").toInt() == 5);
+
+    library.switchedOffSources.insert(QStringLiteral("B"));
+    emit library.sourcesChanged();
+    CHECK(window->property("queueCount").toInt() == 3);
+    CHECK((shownPaths(window.data()) == QStringList{"a1", "a2", "a3"}));
+    CHECK((storedPaths(window.data()) == QStringList{"a1", "b1", "a2", "b2", "a3"}));
+    CHECK(window->property("hasNext").toBool());
+
+    // Reorder and remove by shown row with hidden entries in between: a1 moves behind a3, then a3 goes.
+    CHECK(QMetaObject::invokeMethod(window.data(), "moveVisible", Q_ARG(QVariant, 0), Q_ARG(QVariant, 2)));
+    CHECK((shownPaths(window.data()) == QStringList{"a2", "a3", "a1"}));
+    CHECK((storedPaths(window.data()) == QStringList{"b1", "a2", "b2", "a3", "a1"}));
+    CHECK(window->property("queueIndex").toInt() == 4); // the current entry (a1) moved with it
+    CHECK(QMetaObject::invokeMethod(window.data(), "removeVisible", Q_ARG(QVariant, 1)));
+    CHECK((shownPaths(window.data()) == QStringList{"a2", "a1"}));
+    CHECK((storedPaths(window.data()) == QStringList{"b1", "a2", "b2", "a1"}));
+    CHECK(window->property("queueIndex").toInt() == 3);
+    CHECK(!window->property("hasNext").toBool()); // a1 is the last shown entry
+    // Play next brings a2 right behind the current entry, ahead of any hidden ones.
+    CHECK(QMetaObject::invokeMethod(window.data(), "playNextVisible", Q_ARG(QVariant, 0)));
+    CHECK((storedPaths(window.data()) == QStringList{"b1", "b2", "a1", "a2"}));
+    CHECK((shownPaths(window.data()) == QStringList{"a1", "a2"}));
+    CHECK(window->property("queueIndex").toInt() == 2);
+    // Jumping to a shown row plays that entry, not the stored entry with the same number.
+    library.attempts.clear();
+    CHECK(QMetaObject::invokeMethod(window.data(), "jumpToVisible", Q_ARG(QVariant, 1)));
+    CHECK(window->property("queueIndex").toInt() == 3 && library.attempts == QStringList{"a2"});
+
+    // Switching the source back on shows the entries again, at the places they were stored.
+    library.switchedOffSources.clear();
+    emit library.sourcesChanged();
+    CHECK(window->property("queueCount").toInt() == 4);
+    CHECK((shownPaths(window.data()) == QStringList{"b1", "b2", "a1", "a2"}));
+    CHECK(window->property("queueIndex").toInt() == 3);
+    // The stored queue (what is saved) never lost the hidden entries.
+    QVariant array;
+    CHECK(QMetaObject::invokeMethod(window.data(), "queueArray", Q_RETURN_ARG(QVariant, array)));
+    CHECK(array.value<QJSValue>().property(QStringLiteral("length")).toInt() == 4);
+    std::puts("Hidden queue entries: counts, reorder, remove, play next and switch-on keep the stored order");
+    return 0;
+}
+
+int currentEntryOfSwitchedOffSourceMovesOn()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QObject *mpris = window->findChild<QObject *>(QStringLiteral("mpris"));
+    CHECK(mpris);
+    QObject *metaData = mpris->property("metaData").value<QObject *>();
+    CHECK(metaData);
+    const QVariantList refs{queueEntry("A", "a1"), queueEntry("B", "b1"), queueEntry("B", "b2"), queueEntry("A", "a2")};
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 1));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(metaData->property("title").toString() == QStringLiteral("b1"));
+
+    // The selection moves to the next available entry; nothing is loaded or started.
+    library.switchedOffSources.insert(QStringLiteral("B"));
+    emit library.sourcesChanged();
+    CHECK(window->property("queueIndex").toInt() == 3);
+    CHECK(window->property("playingTitle").toString() == QStringLiteral("a2"));
+    CHECK(metaData->property("title").toString() == QStringLiteral("a2"));
+    CHECK(library.attempts.isEmpty() && !window->property("sourceLoaded").toBool() && !window->property("playbackFailed").toBool());
+
+    // Nothing available is left: the empty player, no error, and the entries are still stored.
+    library.switchedOffSources.insert(QStringLiteral("A"));
+    emit library.sourcesChanged();
+    CHECK(window->property("queueIndex").toInt() == -1 && !window->property("hasTrack").toBool());
+    CHECK(window->property("queueCount").toInt() == 0 && window->property("queueModel").value<QObject *>()->property("count").toInt() == 4);
+    CHECK(!window->property("showPlaybackError").toBool() && !window->property("playbackFailed").toBool());
+    CHECK(metaData->property("title").toString().isEmpty() && !mpris->property("canPlay").toBool());
+    CHECK(mpris->property("playbackStatus").toInt() == 0);
+    CHECK(QMetaObject::invokeMethod(window.data(), "togglePlayback"));
+    CHECK(QMetaObject::invokeMethod(window.data(), "next"));
+    CHECK(library.attempts.isEmpty() && !window->property("showPlaybackError").toBool());
+    // Choosing an entry of a switched-off source is not an error either (the entry is hidden; a stale row does nothing).
+    CHECK(QMetaObject::invokeMethod(window.data(), "jumpTo", Q_ARG(QVariant, 0)));
+    CHECK(window->property("queueIndex").toInt() == -1 && !window->property("showPlaybackError").toBool() && library.attempts.isEmpty());
+
+    // A source switched on again brings the first available entry back as the (paused) current track.
+    library.switchedOffSources.remove(QStringLiteral("A"));
+    emit library.sourcesChanged();
+    CHECK(window->property("queueIndex").toInt() == 0 && window->property("hasTrack").toBool());
+    CHECK(window->property("playingTitle").toString() == QStringLiteral("a1") && library.attempts.isEmpty());
+    std::puts("A current entry of a switched-off source moves on, or shows the empty player without an error");
+    return 0;
+}
+
+int playingTrackOfSwitchedOffSourceKeepsPlayingThenMovesOn()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    const QVariantList refs{queueEntry("A", "a1"), queueEntry("B", "b1"), queueEntry("B", "b2"), queueEntry("A", "a2")};
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 1));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    CHECK(window->setProperty("buffering", true)); // counts as playing
+    CHECK(window->property("playing").toBool());
+
+    library.switchedOffSources.insert(QStringLiteral("B"));
+    emit library.sourcesChanged();
+    CHECK(window->property("queueIndex").toInt() == 1);
+    CHECK(window->property("playingTitle").toString() == QStringLiteral("b1"));
+    CHECK((shownPaths(window.data()) == QStringList{"a1", "b1", "a2"})); // only the playing entry stays shown
+    CHECK(window->property("queueCount").toInt() == 3);
+    // When it stops playing it is hidden and the selection moves to the next entry that is available.
+    CHECK(window->setProperty("buffering", false));
+    CHECK(waitFor([&] { return window->property("queueIndex").toInt() == 3; }, 1000));
+    CHECK((shownPaths(window.data()) == QStringList{"a1", "a2"}));
+    CHECK(library.attempts.isEmpty());
+    std::puts("A playing track of a switched-off source plays on and is hidden once it stops");
+    return 0;
+}
+
+int restoredCurrentEntryOfSwitchedOffSourceMovesOn()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    library.switchedOffSources.insert(QStringLiteral("B"));
+    library.savedQueue = QVariantMap{{QStringLiteral("items"), QVariantList{queueEntry("B", "b1"), queueEntry("B", "b2"), queueEntry("A", "a1")}},
+        {QStringLiteral("index"), 0}, {QStringLiteral("position"), 4000}, {QStringLiteral("shuffle"), false}, {QStringLiteral("repeat"), 0}};
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    CHECK(window->property("queueIndex").toInt() == 2 && window->property("playingTitle").toString() == QStringLiteral("a1"));
+    CHECK(window->property("restoredPosition").toInt() == 0); // the saved position belonged to the switched-off track
+    CHECK(window->property("queueCount").toInt() == 1 && library.attempts.isEmpty());
+    std::puts("A restored current entry of a switched-off source moves to the next available one");
+    return 0;
+}
+
+// The first scan has not published the index yet: only the entries that are switched off are known, so nothing is guessed.
+int switchedOffCurrentWaitsForTheIndexWhenNothingIsKnown()
+{
+    QueueLibraryStub library;
+    library.busy = true;
+    library.offSources.insert(QStringLiteral("A")); // not in the index yet
+    library.switchedOffSources.insert(QStringLiteral("B"));
+    library.savedQueue = QVariantMap{{QStringLiteral("items"), QVariantList{queueEntry("B", "b1"), queueEntry("A", "a1")}},
+        {QStringLiteral("index"), 0}, {QStringLiteral("position"), 0}, {QStringLiteral("shuffle"), false}, {QStringLiteral("repeat"), 0}};
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    CHECK(window->property("queueIndex").toInt() == 0); // waits: a1 may still turn up
+    library.offSources.clear();
+    library.busy = false;
+    emit library.scanChanged();
+    CHECK(window->property("queueIndex").toInt() == 1 && window->property("hasTrack").toBool());
+    std::puts("A switched-off current entry waits for the index before the empty player is shown");
+    return 0;
+}
+
+// The queue page lists only the shown entries, numbers them by row and acts on the stored entry behind a row.
+int queuePageListsOnlyShownEntries()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    PageStackStub pageStack;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    engine.rootContext()->setContextProperty(QStringLiteral("pageStack"), &pageStack);
+    QQmlComponent appComponent(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(appComponent.create());
+    CHECK(window);
+    engine.rootContext()->setContextProperty(QStringLiteral("__silica_applicationwindow_instance"), window.data());
+    QQmlComponent pageComponent(&engine, QUrl(QStringLiteral("qrc:/qml/QueuePage.qml")));
+    QScopedPointer<QObject> page(pageComponent.create());
+    if (!page) std::fprintf(stderr, "%s\n", qPrintable(pageComponent.errorString()));
+    CHECK(page);
+    QQuickWindow quickWindow;
+    quickWindow.resize(540, 960);
+    auto *pageItem = qobject_cast<QQuickItem *>(page.data());
+    pageItem->setParentItem(quickWindow.contentItem());
+    pageItem->setSize(QSizeF(540, 960));
+    pageItem->setVisible(true);
+    const QVariantList refs{queueEntry("A", "a1"), queueEntry("B", "b1"), queueEntry("A", "a2"), queueEntry("B", "b2"), queueEntry("A", "a3")};
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, refs)));
+    CHECK(window->setProperty("queueIndex", 2));
+    CHECK(QMetaObject::invokeMethod(window.data(), "prepareCurrent", Q_ARG(QVariant, 0)));
+    library.switchedOffSources.insert(QStringLiteral("B"));
+    emit library.sourcesChanged();
+    QCoreApplication::processEvents();
+    auto *list = page->findChild<QQuickItem *>(QStringLiteral("queueList"));
+    CHECK(list);
+    CHECK(list->property("count").toInt() == 3);
+    // The current entry (stored index 2) is shown row 1; removing shown row 0 removes a1, not b1.
+    CHECK((window->property("visibleRows").value<QJSValue>().toVariant().toList() == QVariantList{0, 2, 4}));
+    CHECK(QMetaObject::invokeMethod(window.data(), "removeVisible", Q_ARG(QVariant, 0)));
+    CHECK(list->property("count").toInt() == 2);
+    CHECK((storedPaths(window.data()) == QStringList{"b1", "a2", "b2", "a3"}));
+    CHECK(window->property("queueIndex").toInt() == 1);
+    std::puts("Queue page lists only the shown entries");
+    return 0;
+}
+
 // The drop indicator must read the ListView by its id; an unresolved name left the bar visible on every row.
 int dropIndicatorReadsTheListView()
 {
@@ -808,7 +1059,7 @@ int bufferingKeepsPlayingState()
 int playlistSelectionUsesVisibleOrderAndExactTrackRefs()
 {
     QQmlEngine engine;
-    for (const QString &page : {QStringLiteral("LibraryPage"), QStringLiteral("AlbumsPage"), QStringLiteral("TracksPage")}) {
+    for (const QString &page : {QStringLiteral("LibraryPage"), QStringLiteral("AlbumsPage"), QStringLiteral("TracksPage"), QStringLiteral("PlaylistPage")}) {
         QQmlComponent listPage(&engine, QUrl(QStringLiteral("qrc:/qml/%1.qml").arg(page)));
         if (listPage.isError()) std::fprintf(stderr, "%s\n", qPrintable(listPage.errorString()));
         CHECK(listPage.isReady());
@@ -1163,7 +1414,9 @@ int main(int argc, char **argv)
     return test.removeAtUpdatesRowsAndCount() || skipsUnplayableTracksWithoutRepeating()
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || naturalEndRepeatsOrStops()
         || lyricsViewCentresPlainAndSyncedLyrics()
-        || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
+        || sourceSwitchedOffSkipsItsQueueEntries() || switchedOffEntriesAreHiddenAndMappedBack() || currentEntryOfSwitchedOffSourceMovesOn()
+        || playingTrackOfSwitchedOffSourceKeepsPlayingThenMovesOn() || restoredCurrentEntryOfSwitchedOffSourceMovesOn()
+        || switchedOffCurrentWaitsForTheIndexWhenNothingIsKnown() || queuePageListsOnlyShownEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
         || sftpHostKeyReviewUsesTestedEndpoint() || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
         || libraryPageOpensAlbumWithItsLabel() || libraryPageMenuIsAboveTheTabs()

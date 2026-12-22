@@ -182,6 +182,9 @@ public:
     // Every available track as track references, in one pass (the cover's shuffle-all action).
     Q_INVOKABLE QVariantList allItems() const;
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
+    // True when the track belongs to a server or local folder that is switched off (Sources). Such tracks are hidden from
+    // the queue and playlists but stay stored there. A removed source, or a track outside every folder, is not "off".
+    Q_INVOKABLE bool isSwitchedOff(const QString &source, const QString &path) const;
     Q_INVOKABLE QUrl urlFor(const QString &source, const QString &path);
     // Read-ahead state of the playing remote track for the buffering indicator: active, underrun (the player has
     // been waiting for data), complete, ahead and reserve (bytes buffered / needed to resume).
@@ -213,8 +216,12 @@ public:
     Q_INVOKABLE QVariantList shufflePermutation(int count, int keep) const;
     Q_INVOKABLE QVariantList unshufflePermutation(const QVariantList &originalPositions) const;
 
-    // Playlists. Entries are {position, source, path, title, artist, duration, available}.
-    Q_INVOKABLE QVariantList playlists() const; // {id, name, count}
+    // Playlists. Entries are {position, source, path, title, artist, duration, available}. `position` is the stored position
+    // (what movePlaylistEntry and removeFromPlaylist take); entries of switched-off sources are not listed, so the
+    // positions of the listed entries can have gaps.
+    // playlists() returns {id, name, count} with the count of listed entries, and leaves out a playlist whose entries all
+    // come from switched-off sources. An empty playlist is always listed.
+    Q_INVOKABLE QVariantList playlists() const;
     Q_INVOKABLE double createPlaylist(const QString &name); // id or -1
     Q_INVOKABLE bool renamePlaylist(double id, const QString &name);
     Q_INVOKABLE bool deletePlaylist(double id);
@@ -287,6 +294,8 @@ private:
     QVariantMap itemFor(int row) const;
     int rowFor(const QString &source, const QString &path) const;
     PlaylistStore *playlistStore() const;
+    bool anySwitchedOff() const;
+    QVariantList playlistEntriesOf(double id, bool includeSwitchedOff) const;
     QString exportDirectory() const;
     SftpSource sourceFromFields(const QVariantMap &fields, QString *error) const;
     QVariantMap sourceStatus(const SftpSource &source) const;

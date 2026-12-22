@@ -62,8 +62,9 @@ Screenshots show music stored on the phone and in the cache; server details are 
   repeat and shuffle), plus a home-screen cover with the current track and play/pause and next.
 - **Tab search** (optional): opens Songsterr in the browser.
 - **Sources on/off:** a switch per folder and server hides it from the library and stops all scanning and
-  connecting for it; the cached index stays, so turning it on is instant. Its queue and playlist entries are
-  greyed out and skipped.
+  connecting for it; the cached index stays, so turning it on is instant. Its queue and playlist entries stay stored but are
+  hidden (a playlist whose entries all come from switched-off sources is hidden too), and they return when it is
+  turned on. If the current track belongs to a source that is off, the player moves to the next available track.
 - **Hide duplicates:** on by default; the copy that stays visible is the local one, then lossless, then the
   higher bitrate, then the higher sample rate. Only sources that are switched on count. The toggle is in Settings.
 - **Read-ahead:** SFTP tracks are downloaded in the background into a temporary file in the app's private cache

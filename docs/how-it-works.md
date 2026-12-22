@@ -94,8 +94,12 @@ selection. Adding the same track again in another operation creates another play
 If a file cannot play, Shellbeat shows “Can’t play this file” and skips forward without repeating or wrapping the queue. Standalone M4A media segments need their initialization data.
 
 - A source that is switched off on the Sources page is skipped everywhere: no scan, connection, ffprobe,
-  cover or lyrics lookup. Its queue entries are treated as unavailable and skipped. The track that is playing
-  when its source is switched off plays to the end.
+  cover or lyrics lookup. Its queue and playlist entries stay stored but are hidden (a playlist whose entries all
+  come from switched-off sources is hidden too; empty playlists stay) and return in their places when the source is
+  switched on. A current queue entry from a switched-off source moves to the next available entry (nothing starts
+  playing), or the player shows no track. The track that is playing when its source is switched off plays to the end
+  and is hidden once it stops. Entries that are unavailable for another reason (a missing file, an unreachable server)
+  are shown greyed out and skipped.
 - **Local files** are handed to the player directly. Duplicate copies of a track are hidden by default
   (local first, then lossless, bitrate, sample rate).
 - **SFTP files** are played through a small HTTP server inside the app that

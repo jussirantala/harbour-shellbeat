@@ -50,6 +50,7 @@ int main(int argc, char **argv)
     CHECK(qputenv("XDG_CONFIG_HOME", (directory.path() + "/config").toUtf8()));
     CHECK(qputenv("XDG_DATA_HOME", (directory.path() + "/data").toUtf8()));
     CHECK(qputenv("XDG_CACHE_HOME", (directory.path() + "/cache").toUtf8()));
+    CHECK(qputenv("HOME", (directory.path() + "/home").toUtf8())); // playlist exports go to $HOME/Documents
     QCoreApplication app(argc, argv);
     app.setApplicationName("tst_library");
     CHECK(AppSettings::filePath().startsWith(directory.path() + QLatin1Char('/')));
@@ -145,9 +146,66 @@ int main(int argc, char **argv)
     CHECK(!copyKey.isEmpty() && library.tracks(key).isEmpty());
     CHECK(paths(library.tracks(copyKey)) == QStringList{duplicate.path});
     CHECK(library.addToPlaylist(playlist, library.albumItems(copyKey)));
-    CHECK(paths(library.playlistEntries(playlist)) == expected + QStringList{duplicate.path});
+    // Entries of the switched-off source stay stored but are not listed; positions are the stored ones.
+    CHECK(paths(library.playlistEntries(playlist)) == QStringList{duplicate.path});
+    CHECK(library.playlistEntries(playlist).first().toMap().value("position").toInt() == expected.size());
     CHECK(library.loadQueue() == queueBefore);
     library.setSourceEnabled(main.id, true);
+    CHECK(paths(library.playlistEntries(playlist)) == expected + QStringList{duplicate.path});
+    CHECK(library.isSwitchedOff(copy.id, duplicate.path) == false && library.isSwitchedOff("removed-source", "/x") == false);
+    // Playlists whose entries all come from a switched-off source are hidden, not deleted.
+    {
+        const auto listedCount = [&](double id) {
+            for (const QVariant &row : library.playlists()) {
+                if (row.toMap().value("id").toDouble() == id) return row.toMap().value("count").toInt();
+            }
+            return -1;
+        };
+        const auto entry = [](const QString &source, const QString &path) { return QVariantMap{{"source", source}, {"path", path}}; };
+        const double emptyList = library.createPlaylist("Nothing in it");
+        const double onlyMain = library.createPlaylist("Only main");
+        CHECK(library.addToPlaylist(onlyMain, QVariantList{entry(main.id, other.path)}));
+        const double missingFile = library.createPlaylist("Missing file");
+        CHECK(library.addToPlaylist(missingFile, QVariantList{entry(copy.id, "/gone/missing.mp3")}));
+        const double mixed = library.createPlaylist("Mixed");
+        CHECK(library.addToPlaylist(mixed, QVariantList{entry(main.id, other.path), entry(copy.id, duplicate.path),
+                                                       entry(main.id, explicitCredit.path), entry(copy.id, "/gone/missing.mp3")}));
+        CHECK(listedCount(onlyMain) == 1 && listedCount(mixed) == 4 && listedCount(emptyList) == 0);
+        const int allPlaylists = library.playlists().size();
+
+        library.setSourceEnabled(main.id, false);
+        CHECK(library.isSwitchedOff(main.id, other.path) && !library.isSwitchedOff(copy.id, duplicate.path));
+        CHECK(listedCount(onlyMain) == -1 && library.playlists().size() == allPlaylists - 2); // it and "Independent release"
+        CHECK(listedCount(emptyList) == 0);       // an empty playlist stays
+        CHECK(listedCount(missingFile) == 1);     // unavailable for another reason: stays
+        CHECK(listedCount(mixed) == 2);           // counts only the listed entries
+        CHECK(paths(library.playlistEntries(onlyMain)).isEmpty() && library.playlistName(onlyMain) == "Only main");
+        // A playlist with the same name is a new one: nothing is overwritten or merged into the hidden one.
+        const double sameName = library.createPlaylist("Only main");
+        CHECK(sameName > 0 && sameName != onlyMain && listedCount(sameName) == 0);
+        CHECK(library.addToPlaylist(sameName, QVariantList{entry(copy.id, duplicate.path)}));
+        CHECK(listedCount(sameName) == 1 && listedCount(onlyMain) == -1);
+
+        // Reorder and remove by stored position with hidden entries in between.
+        QVariantList shown = library.playlistEntries(mixed);
+        CHECK((paths(shown) == QStringList{duplicate.path, "/gone/missing.mp3"}));
+        CHECK(shown.at(0).toMap().value("position").toInt() == 1 && shown.at(1).toMap().value("position").toInt() == 3);
+        CHECK(library.movePlaylistEntry(mixed, shown.at(1).toMap().value("position").toInt(), shown.at(0).toMap().value("position").toInt()));
+        CHECK((paths(library.playlistEntries(mixed)) == QStringList{"/gone/missing.mp3", duplicate.path}));
+        CHECK(library.removeFromPlaylist(mixed, library.playlistEntries(mixed).first().toMap().value("position").toInt()));
+        CHECK(paths(library.playlistEntries(mixed)) == QStringList{duplicate.path});
+        // Exporting writes every entry, also those of the switched-off source.
+        const QVariantMap exported = library.exportPlaylist(mixed);
+        CHECK(exported.value("ok").toBool());
+        QFile file(exported.value("path").toString());
+        CHECK(file.open(QIODevice::ReadOnly));
+        CHECK(file.readAll().count("#EXTINF:") == 3);
+
+        library.setSourceEnabled(main.id, true);
+        CHECK(listedCount(onlyMain) == 1 && library.playlists().size() == allPlaylists + 1);
+        CHECK((paths(library.playlistEntries(mixed)) == QStringList{other.path, duplicate.path, explicitCredit.path}));
+        for (double id : {emptyList, onlyMain, missingFile, mixed, sameName}) CHECK(library.deletePlaylist(id));
+    }
     library.setHideDuplicates(false);
     CHECK(library.tracks(key).size() == 2 && library.tracks(copyKey).size() == 1 && library.duplicatesHidden() == 0);
     // A settings change while the indexing worker owns a snapshot must invalidate that snapshot.

@@ -15,6 +15,7 @@ Page {
         target: library
         onPlaylistsChanged: page.refresh++
         onScanChanged: page.refresh++
+        onSourcesChanged: page.refresh++
     }
     RemorsePopup { id: remorse }
 
@@ -102,18 +103,18 @@ Page {
                     MenuItem {
                         text: qsTr("Move up")
                         visible: index > 0
-                        onClicked: library.movePlaylistEntry(page.playlistId, index, index - 1)
+                        onClicked: library.movePlaylistEntry(page.playlistId, modelData.position, page.entries[index - 1].position)
                     }
                     MenuItem {
                         text: qsTr("Move down")
                         visible: index < page.entries.length - 1
-                        onClicked: library.movePlaylistEntry(page.playlistId, index, index + 1)
+                        onClicked: library.movePlaylistEntry(page.playlistId, modelData.position, page.entries[index + 1].position)
                     }
                     MenuItem {
                         text: qsTr("Remove")
                         onClicked: {
-                            var row = index
-                            item.remorseAction(qsTr("Removing"), function() { library.removeFromPlaylist(page.playlistId, row) })
+                            var position = modelData.position
+                            item.remorseAction(qsTr("Removing"), function() { library.removeFromPlaylist(page.playlistId, position) })
                         }
                     }
                 }
@@ -147,7 +148,7 @@ Page {
                     listView.reorderTarget = to
                     listView.reorderFrom = to < 0 ? -1 : rowIndex
                 }
-                onDropped: library.movePlaylistEntry(page.playlistId, from, to)
+                onDropped: library.movePlaylistEntry(page.playlistId, page.entries[from].position, page.entries[to].position)
             }
             Column {
                 anchors {

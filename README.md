@@ -32,8 +32,12 @@ Sailjail sandbox) but is not in the store yet.
   default, kept across restarts and upgrades). A source that is off disappears from the library, search,
   counts and the app cover, and is never scanned or connected to (no ffprobe, cover or lyrics lookups).
   Its cached index is kept, so switching it on again is instant, with no rescan. Its queue and playlist
-  entries stay but are greyed out and skipped like unavailable tracks (also by the lock screen and
-  headset buttons). The duplicate filter only looks at sources that are on. If you switch off the source
+  entries stay stored but are hidden (queue and playlist counts only count the entries shown), and they come
+  back in their places when the source is switched on again. A playlist whose entries all come from sources
+  that are off is hidden too (also from Add to playlist), and an empty playlist is always shown. If the current
+  queue entry is from a source that is off, the player moves to the next available entry without starting it,
+  or shows the empty player when there is none; the lock screen and headset buttons follow. Exporting a
+  playlist as M3U8 writes all its entries. The duplicate filter only looks at sources that are on. If you switch off the source
   of the playing track, that track keeps playing and is skipped afterwards; seeking inside a Data saver
   stream of it is not possible once the source is off.
 - Tags are read from ID3 (MP3), Vorbis comments (FLAC, Ogg, Opus) and MP4 atoms (M4A/AAC);

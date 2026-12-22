@@ -24,8 +24,15 @@ ApplicationWindow {
     property bool waitingForEncoder: false
     property bool restored: false
     property bool stopped: false      // Stop pressed (or the queue ended): reported as Stopped until playback starts again
+    // queueModel holds every stored entry; visibleQueue only the entries the pages show (see syncVisibleQueue).
     readonly property var queueModel: queueData
-    readonly property int queueCount: queueData.count
+    readonly property var visibleQueue: visibleQueueData
+    property int queueCount: 0              // entries shown in the queue (those of switched-off sources are hidden)
+    property var visibleRows: []            // stored index of each row of visibleQueue
+    property var shownUids: []              // uid of each row of visibleQueue
+    property int lastVisibleRow: -1         // stored index of the last shown entry
+    property int offEntryCount: 0           // stored entries whose source is switched off
+    property int uidCounter: 0
     readonly property bool hasTrack: queueIndex >= 0 && queueIndex < queueData.count
     // Remote tracks: the player is paused while the read-ahead refills (see pollBuffer); the app still counts as playing.
     property bool buffering: false
@@ -37,13 +44,14 @@ ApplicationWindow {
     readonly property int duration: nowPlaying.indexedDurationMs ||
                                     ((sourceLoaded && transcodeKbps === 0 && player.duration > 0) ? player.duration : (nowPlaying.duration || 0) * 1000)
     readonly property bool seekable: !sourceLoaded || transcodeKbps > 0 || player.seekable
-    readonly property bool hasNext: queueCount > 0 && (repeatMode !== 0 || queueIndex + 1 < queueCount)
-    readonly property bool hasPrevious: queueCount > 0
+    readonly property bool hasNext: hasTrack && queueCount > 0 && (repeatMode !== 0 || lastVisibleRow > queueIndex)
+    readonly property bool hasPrevious: hasTrack && queueCount > 0
 
     cover: Component { CoverPage { window: app } }
     initialPage: Component { LibraryPage {} }
 
     ListModel { id: queueData }
+    ListModel { id: visibleQueueData }
 
     function formatTime(milliseconds) {
         var seconds = Math.max(0, Math.floor(milliseconds / 1000))
@@ -53,8 +61,11 @@ ApplicationWindow {
     }
 
     // ---- queue helpers
+    // uid identifies a stored entry for as long as it is in the queue (the shown rows are matched to the stored ones by it).
+    function newUid() { uidCounter = uidCounter + 1; return uidCounter }
     function toRef(item) {
-        return { source: item.source || "", path: item.path, title: item.title || "", artist: item.artist || "", orig: item.orig || 0 }
+        return { source: item.source || "", path: item.path, title: item.title || "", artist: item.artist || "", orig: item.orig || 0,
+                 uid: item.uid || newUid() }
     }
     // Plain objects: ListModel items passed to C++ arrive as empty maps (advance() and saveQueue() would see no paths).
     // The array is cached until the list changes (every change goes through queueChanged()), so next() and the periodic
@@ -63,7 +74,7 @@ ApplicationWindow {
     property int queueRevision: 0
     property int savedRevision: -1
     property int savedCount: -1
-    function queueChanged() { queueArrayCache = null; ++queueRevision }
+    function queueChanged() { queueArrayCache = null; ++queueRevision; syncVisibleQueue() }
     function queueArray() {
         if (queueArrayCache !== null) return queueArrayCache
         var result = []
@@ -103,6 +114,147 @@ ApplicationWindow {
         if (refs.length > 0) queueData.append(refsOf(refs))
         queueChanged()
     }
+
+    // ---- entries of switched-off sources
+    // They stay in the stored queue (queueData) but are not shown: visibleQueue lists the other entries, and visibleRows maps
+    // each shown row to its stored index. The playing track stays shown while it plays, even if its source was just switched off.
+    function visibleRef(ref) {
+        return { uid: ref.uid, source: ref.source, path: ref.path, title: ref.title, artist: ref.artist }
+    }
+    function storedRow(row) { return row >= 0 && row < visibleRows.length ? visibleRows[row] : -1 }
+    function syncVisibleQueue() {
+        var refs = queueArray()
+        var pinned = hasTrack && (playing || advanceAtEnd.running) ? queueIndex : -1
+        var rows = []
+        var uids = []
+        var off = 0
+        var i
+        for (i = 0; i < refs.length; ++i) {
+            var hidden = library.isSwitchedOff(refs[i].source, refs[i].path)
+            if (hidden) ++off
+            if (hidden && i !== pinned) continue
+            rows.push(i)
+            uids.push(refs[i].uid)
+        }
+        offEntryCount = off
+        applyVisibleRows(refs, rows, uids)
+        visibleRows = rows
+        lastVisibleRow = rows.length > 0 ? rows[rows.length - 1] : -1
+        queueCount = rows.length
+    }
+    // Brings visibleQueue to the wanted rows with as few model changes as possible (the list keeps its scroll position).
+    function applyVisibleRows(refs, rows, uids) {
+        var shown = shownUids.slice()
+        var wanted = {}
+        var k
+        for (k = 0; k < uids.length; ++k) wanted[uids[k]] = true
+        var kept = 0
+        for (k = 0; k < shown.length; ++k) kept += wanted[shown[k]] === true ? 1 : 0
+        if (shown.length === 0 || (shown.length - kept) + (uids.length - kept) > 64) {
+            visibleQueueData.clear()
+            if (rows.length > 0) {
+                var items = new Array(rows.length)
+                for (k = 0; k < rows.length; ++k) items[k] = visibleRef(refs[rows[k]])
+                visibleQueueData.append(items)
+            }
+            shownUids = uids
+            return
+        }
+        for (k = shown.length - 1; k >= 0; --k) {
+            if (wanted[shown[k]] === true) continue
+            visibleQueueData.remove(k)
+            shown.splice(k, 1)
+        }
+        for (k = 0; k < uids.length; ++k) {
+            if (shown[k] === uids[k]) continue
+            var from = shown.indexOf(uids[k], k + 1)
+            if (from >= 0) {
+                visibleQueueData.move(from, k, 1)
+                shown.splice(k, 0, shown.splice(from, 1)[0])
+            } else {
+                visibleQueueData.insert(k, visibleRef(refs[rows[k]]))
+                shown.splice(k, 0, uids[k])
+            }
+        }
+        shownUids = shown
+    }
+    // The queue page works with shown rows; these map them to stored entries.
+    function jumpToVisible(row) { var index = storedRow(row); if (index >= 0) jumpTo(index) }
+    function removeVisible(row) { var index = storedRow(row); if (index >= 0) removeAt(index) }
+    function moveVisible(from, to) {
+        var source = storedRow(from)
+        var target = storedRow(to)
+        if (source >= 0 && target >= 0) moveItem(source, target)
+    }
+    function playNextVisible(row) {
+        var index = storedRow(row)
+        if (index >= 0 && hasTrack) moveItem(index, index < queueIndex ? queueIndex : queueIndex + 1)
+    }
+    function isSwitchedOffAt(index) {
+        var item = queueData.get(index)
+        return library.isSwitchedOff(item.source, item.path)
+    }
+    // The next entry after the current one that is available and whose source is on; -1 if there is none.
+    function nextOnIndex() {
+        var refs = queueArray()
+        var index = queueIndex
+        for (var n = 0; n < refs.length; ++n) {
+            index = library.advance(refs, index, 1, repeatMode, true)
+            if (index < 0 || index === queueIndex) return -1
+            if (!library.isSwitchedOff(refs[index].source, refs[index].path)) return index
+        }
+        return -1
+    }
+    // The empty player (as with an empty queue) while the stored entries stay in the queue.
+    function showEmptyPlayer() {
+        startAfterIndex = null
+        pendingQualityAsk = null
+        waitingForEncoder = false
+        advanceAtEnd.stop()
+        skipFailedTrack.stop()
+        playbackErrorNotice.stop()
+        sourceLoaded = false
+        player.stop()
+        library.stopStreaming()
+        queueIndex = -1
+        nowPlaying = ({})
+        currentKey = ""
+        playingTitle = ""
+        restoredPosition = 0
+        playbackFailed = false
+    }
+    // A current entry that is not playing and whose source is switched off moves the selection to the next available
+    // entry (nothing starts playing), or shows the empty player. A playing track plays on and is skipped afterwards.
+    // With the empty player, the first available entry is selected again when one appears (a source switched on).
+    function settleCurrent() {
+        settleTimer.stop()
+        if (queueData.count === 0 || advanceAtEnd.running || skipFailedTrack.running) return
+        var i
+        if (queueIndex < 0) {
+            var refs = queueArray()
+            for (i = 0; i < refs.length; ++i) {
+                if (library.isAvailable(refs[i].source, refs[i].path) && !library.isSwitchedOff(refs[i].source, refs[i].path)) {
+                    queueIndex = i
+                    prepareCurrent(0)
+                    saveSoon()
+                    return
+                }
+            }
+            return
+        }
+        if (!hasTrack || playing || !isSwitchedOffAt(queueIndex)) return
+        var target = nextOnIndex()
+        if (target < 0 && library.scanning) return // the index is still being built: settle again when it is complete
+        if (sourceLoaded) { player.stop(); library.stopStreaming() }
+        if (target < 0) {
+            showEmptyPlayer()
+        } else {
+            queueIndex = target
+            prepareCurrent(0)
+        }
+        saveSoon()
+    }
+    Timer { id: settleTimer; interval: 0; onTriggered: app.settleCurrent() }
 
     // Shuffled copy of `items` with the item at `keep` first; every item remembers its original position (orig, 1-based).
     function shuffledRefs(items, keep) {
@@ -148,6 +300,8 @@ ApplicationWindow {
         if (wasEmpty) {
             queueIndex = 0
             prepareCurrent(0)
+        } else if (!hasTrack) {
+            settleCurrent() // the empty player: the new entries may be the first available ones
         }
         saveSoon()
     }
@@ -155,7 +309,7 @@ ApplicationWindow {
     function setShuffle(on) {
         if (on === shuffle) return
         shuffle = on
-        if (queueCount > 1 && hasTrack) {
+        if (queueData.count > 1 && hasTrack) {
             var items = queueArray()
             var current = queueIndex
             var refs = []
@@ -199,32 +353,22 @@ ApplicationWindow {
             else { player.stop(); library.stopStreaming(); prepareCurrent(0) }
         }
         saveSoon()
+        settleCurrent() // the entry that moved up may belong to a switched-off source
     }
     function moveItem(from, to) {
         if (from === to || from < 0 || to < 0 || from >= queueData.count || to >= queueData.count) return
         queueData.move(from, to, 1)
-        queueChanged()
+        queueArrayCache = null
         if (from === queueIndex) queueIndex = to
         else if (from < queueIndex && to >= queueIndex) queueIndex = queueIndex - 1
         else if (from > queueIndex && to <= queueIndex) queueIndex = queueIndex + 1
+        queueChanged()
         saveSoon()
     }
     function clearQueue() {
-        startAfterIndex = null
-        pendingQualityAsk = null
-        skipFailedTrack.stop()
-        playbackErrorNotice.stop()
-        sourceLoaded = false
-        player.stop()
-        library.stopStreaming()
+        showEmptyPlayer()
         queueData.clear()
         queueChanged()
-        queueIndex = -1
-        nowPlaying = ({})
-        currentKey = ""
-        playingTitle = ""
-        restoredPosition = 0
-        playbackFailed = false
         saveSoon()
     }
     function jumpTo(index) {
@@ -265,15 +409,23 @@ ApplicationWindow {
         stopped = false
         sourceLoaded = false
         var item = queueData.get(queueIndex)
-        if (!library.isAvailable(item.source, item.path) && library.scanning) {
+        var switchedOff = library.isSwitchedOff(item.source, item.path)
+        var available = library.isAvailable(item.source, item.path)
+        if (!switchedOff && !available && library.scanning) {
             // The saved queue is restored before the library index is complete: wait for it instead of skipping the track.
             prepareCurrent(seekMs > 0 ? seekMs : 0)
             startAfterIndex = { autoPlay: autoPlay, seekMs: seekMs }
             return
         }
-        if (!library.isAvailable(item.source, item.path)) {
-            var skip = library.advance(queueArray(), queueIndex, 1, repeatMode, true)
+        if (switchedOff || !available) {
+            var skip = nextOnIndex()
             if (skip < 0) {
+                if (switchedOff) {
+                    // Nothing playable is left and no file is at fault: the empty player, not an error.
+                    showEmptyPlayer()
+                    saveSoon()
+                    return
+                }
                 player.stop()
                 prepareCurrent(0)
                 playbackFailed = true
@@ -436,7 +588,7 @@ ApplicationWindow {
         saveSoon()
     }
     function previous() {
-        if (position > 3000 || queueCount === 0) { seek(0); return }
+        if (position > 3000 || !hasTrack) { seek(0); return }
         var index = library.advance(queueArray(), queueIndex, -1, repeatMode, true)
         if (index < 0) { seek(0); return }
         queueIndex = index
@@ -504,6 +656,7 @@ ApplicationWindow {
         repeatMode = saved.repeat
         queueIndex = saved.index
         prepareCurrent(saved.position)
+        settleCurrent() // the saved current entry may belong to a source that is now switched off
     }
 
     // Let Qt finish processing end-of-media before starting or stopping playback again.
@@ -522,6 +675,7 @@ ApplicationWindow {
         onScanChanged: {
             app.tryRestore()
             if (library.scanning) return
+            app.settleCurrent()
             if (app.startAfterIndex) {
                 var pending = app.startAfterIndex
                 app.startAfterIndex = null
@@ -535,6 +689,10 @@ ApplicationWindow {
     }
     Connections {
         target: library
+        onSourcesChanged: {
+            app.syncVisibleQueue()
+            app.settleCurrent()
+        }
         onSourceAddressChanged: {
             if (!app.hasTrack || (queueData.get(app.queueIndex).source || "") !== sourceId) return
             var info = app.infoOf(queueData.get(app.queueIndex))
@@ -558,7 +716,12 @@ ApplicationWindow {
             }
         }
     }
-    onPlayingChanged: { saveNow(); mpris.position = position }
+    onPlayingChanged: {
+        saveNow()
+        mpris.position = position
+        if (offEntryCount > 0) { syncVisibleQueue(); settleTimer.restart() }
+    }
+    onQueueIndexChanged: if (offEntryCount > 0) syncVisibleQueue()
     Component.onCompleted: tryRestore()
 
     // ---- system media controls (lock screen, headset and Bluetooth buttons) via MPRIS

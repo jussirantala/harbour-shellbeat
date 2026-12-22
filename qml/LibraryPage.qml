@@ -59,6 +59,7 @@ Page {
     Connections {
         target: library
         onPlaylistsChanged: page.refresh++
+        onSourcesChanged: page.refresh++
     }
 
     // The pull-down menu belongs to a page-level flickable that never scrolls, so it opens above the tabs and the search
