@@ -4,7 +4,7 @@
     <name>AddToPlaylistPage</name>
     <message>
         <source>Could not add the tracks. Try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>Kappaleita ei voitu lisätä. Yritä uudelleen.</translation>
     </message>
     <message>
         <location filename="../qml/AddToPlaylistPage.qml" line="+24" />
@@ -83,23 +83,23 @@
     <name>Library</name>
     <message>
         <source>Trust the host key of the main address first. The alternative address is only used when it presents the same key.</source>
-        <translation type="unfinished"></translation>
+        <translation>Luota ensin pääosoitteen isäntäavaimeen. Vaihtoehtoista osoitetta käytetään vain, jos se esittää saman avaimen.</translation>
     </message>
     <message>
         <source>WARNING: the alternative address (%1) presents a different host key than the main address. It will not be used.</source>
-        <translation type="unfinished"></translation>
+        <translation>VAROITUS: vaihtoehtoinen osoite (%1) esittää eri isäntäavaimen kuin pääosoite. Sitä ei käytetä.</translation>
     </message>
     <message>
         <source>Connected. Music folder found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Yhteys toimii. Musiikkikansio löytyi.</translation>
     </message>
     <message>
         <source>Alternative address</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihtoehtoinen osoite</translation>
     </message>
     <message>
         <source>Enter the alternative address as a host name or address, optionally followed by :port</source>
-        <translation type="unfinished"></translation>
+        <translation>Anna vaihtoehtoinen osoite palvelimen nimenä tai osoitteena, halutessasi muodossa osoite:portti</translation>
     </message>
     <message>
         <location filename="../src/library.cpp" line="+26" />
@@ -277,7 +277,7 @@
     <name>LibraryPage</name>
     <message>
         <source>Updating library…</source>
-        <translation type="unfinished"></translation>
+        <translation>Päivitetään kirjastoa…</translation>
     </message>
     <message numerus="yes">
         <location filename="../qml/LibraryPage.qml" line="+23" />
@@ -672,7 +672,7 @@
     <message>
         <location filename="../qml/PlayerPage.qml" line="+12" />
         <source>%1 kbps</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 kbps</translation>
     </message>
     <message>
         <location line="+23" />
@@ -905,55 +905,55 @@
     <name>SftpSourcePage</name>
     <message>
         <source>Alternative address</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihtoehtoinen osoite</translation>
     </message>
     <message>
         <source>Used when the main address can't be reached, for example over a VPN.</source>
-        <translation type="unfinished"></translation>
+        <translation>Käytetään, kun pääosoitteeseen ei saada yhteyttä, esimerkiksi VPN:n kautta.</translation>
     </message>
     <message>
         <source>Main address: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Pääosoite: %1</translation>
     </message>
     <message>
         <source>Alternative address: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihtoehtoinen osoite: %1</translation>
     </message>
     <message>
         <source>Trusted key of the main address:</source>
-        <translation type="unfinished"></translation>
+        <translation>Pääosoitteen luotettu avain:</translation>
     </message>
     <message>
         <source>Key the alternative address presents:</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihtoehtoisen osoitteen esittämä avain:</translation>
     </message>
     <message>
         <source>The alternative address is only used when it presents the same key as the main address. If this is the same server, fix the key on the main address first; otherwise check the address.</source>
-        <translation type="unfinished"></translation>
+        <translation>Vaihtoehtoista osoitetta käytetään vain, jos se esittää saman avaimen kuin pääosoite. Jos kyseessä on sama palvelin, korjaa ensin pääosoitteen avain. Muussa tapauksessa tarkista osoite.</translation>
     </message>
     <message>
         <source>Enter a valid port number first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Anna ensin kelvollinen porttinumero.</translation>
     </message>
     <message>
         <source>Trusted key:</source>
-        <translation type="unfinished"></translation>
+        <translation>Luotettu avain:</translation>
     </message>
     <message>
         <source>Key the server presents now:</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelimen nyt esittämä avain:</translation>
     </message>
     <message>
         <source>Replace the trusted key only if you know why it changed, for example the server was reinstalled. Check the new fingerprint with the server's owner first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Korvaa luotettu avain vain, jos tiedät miksi se muuttui, esimerkiksi palvelin asennettiin uudelleen. Tarkista uusi sormenjälki ensin palvelimen ylläpitäjältä.</translation>
     </message>
     <message>
         <source>Replace trusted key</source>
-        <translation type="unfinished"></translation>
+        <translation>Korvaa luotettu avain</translation>
     </message>
     <message>
         <source>Replacing trusted key</source>
-        <translation type="unfinished"></translation>
+        <translation>Korvataan luotettua avainta</translation>
     </message>
     <message>
         <location filename="../qml/SftpSourcePage.qml" line="+47" />
@@ -1113,7 +1113,7 @@
     <name>SourcesPage</name>
     <message>
         <source>Updating library…</source>
-        <translation type="unfinished"></translation>
+        <translation>Päivitetään kirjastoa…</translation>
     </message>
     <message>
         <location filename="../qml/SourcesPage.qml" line="+25" />
