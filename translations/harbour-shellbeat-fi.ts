@@ -554,12 +554,12 @@
     <message>
         <location line="+1" />
         <source>Very high · 256 kbps · about 115 MB/h</source>
-        <translation type="unfinished"></translation>
+        <translation>Erittäin korkea · 256 kbps · noin 115 Mt/h</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Maximum · 320 kbps · about 144 MB/h</source>
-        <translation type="unfinished"></translation>
+        <translation>Maksimi · 320 kbps · noin 144 Mt/h</translation>
     </message>
     <message>
         <location line="+8" />
