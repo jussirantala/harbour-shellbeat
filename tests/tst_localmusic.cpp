@@ -710,6 +710,8 @@ void testPunctuationAndSpacing()
     CHECK(Grouping::chooseLabel({{"AC/DC", 5}, {"ACDC", 1}}) == "AC/DC");
     CHECK(Grouping::chooseLabel({{"AC/DC", 1}, {"ACDC", 1}, {"AC-DC", 1}}) == "AC-DC");
     CHECK(Grouping::chooseLabel({{"AC/DC", 2}, {"ACDC", 1}}) == "AC/DC");
+    CHECK(Grouping::chooseLabel({{"Guns N Roses", 1}, {"Guns N' Roses", 1}}) == "Guns N' Roses");
+    CHECK(Grouping::chooseLabel({{"ACDC", 1}, {"AC/DC", 1}}) == "AC/DC");
 
     LocalScan scan;
     const auto track = [&](const char *path, const QString &artist, const QString &albumArtist, const QString &album) {

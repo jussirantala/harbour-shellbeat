@@ -51,7 +51,7 @@ QString withoutTopicSuffix(const QString &name);
 QString tidy(const QString &text);
 
 // Picks the label of a group out of its spellings (spelling -> number of tracks): most uppercase letters, then more
-// tracks, then more non-ASCII letters, then the lexically smallest.
+// tracks, then more punctuation, then more non-ASCII letters, then the lexically smallest.
 QString chooseLabel(const QHash<QString, int> &variants);
 
 }

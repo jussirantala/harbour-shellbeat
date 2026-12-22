@@ -250,6 +250,11 @@ int nonAsciiLetters(const QString &text)
 {
     return std::count_if(text.begin(), text.end(), [](QChar ch) { return ch.isLetter() && ch.unicode() > 127; });
 }
+
+int punctuationCount(const QString &text)
+{
+    return std::count_if(text.begin(), text.end(), [](QChar ch) { return !ch.isLetterOrNumber() && !ch.isSpace(); });
+}
 }
 
 QString chooseLabel(const QHash<QString, int> &variants)
@@ -262,9 +267,11 @@ QString chooseLabel(const QHash<QString, int> &variants)
         if (!first) {
             const int u = upperCount(text), bu = upperCount(best);
             const int n = it.value(), bn = variants.value(best);
+            const int p = punctuationCount(text), bp = punctuationCount(best);
             const int a = nonAsciiLetters(text), ba = nonAsciiLetters(best);
             if (u != bu) better = u > bu;
             else if (n != bn) better = n > bn;
+            else if (p != bp) better = p > bp;
             else if (a != ba) better = a > ba;
             else better = text < best;
         }
