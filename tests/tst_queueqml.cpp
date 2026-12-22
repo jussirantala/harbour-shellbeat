@@ -27,6 +27,14 @@
     std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #condition); return 1; \
 } } while (false)
 
+class PageStackStub : public QObject
+{
+    Q_OBJECT
+public:
+    QVariantMap lastProperties;
+    Q_INVOKABLE void push(const QVariant &, const QVariant &properties) { lastProperties = properties.toMap(); }
+};
+
 class QueueLibraryStub : public QObject
 {
     Q_OBJECT
@@ -761,6 +769,28 @@ int libraryPageSearchKeepsEditorFocus()
     return 0;
 }
 
+int libraryPageOpensAlbumWithItsLabel()
+{
+    QueueLibraryStub library;
+    PageStackStub pageStack;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    engine.rootContext()->setContextProperty(QStringLiteral("pageStack"), &pageStack);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/LibraryPage.qml")));
+    QScopedPointer<QObject> page(component.create());
+    if (!page) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(page);
+    // Album summaries carry "label", not "title".
+    const QVariantMap album{{QStringLiteral("albumKey"), QStringLiteral("k")}, {QStringLiteral("label"), QStringLiteral("Some album")},
+                            {QStringLiteral("artistLabel"), QStringLiteral("Some artist")}};
+    CHECK(QMetaObject::invokeMethod(page.data(), "openAlbum", Q_ARG(QVariant, album)));
+    CHECK(pageStack.lastProperties.value(QStringLiteral("albumLabel")).toString() == "Some album");
+    CHECK(pageStack.lastProperties.value(QStringLiteral("albumKey")).toString() == "k");
+    CHECK(pageStack.lastProperties.value(QStringLiteral("artistLabel")).toString() == "Some artist");
+    std::puts("LibraryPage opens an album with its label");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -770,7 +800,8 @@ int main(int argc, char **argv)
         || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
-        || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus();
+        || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
+        || libraryPageOpensAlbumWithItsLabel();
 }
 
 #include "tst_queueqml.moc"

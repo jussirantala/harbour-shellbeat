@@ -35,6 +35,11 @@ Page {
         else
             pageStack.push(Qt.resolvedUrl("AlbumsPage.qml"), { artist: row.name, artistLabel: row.label })
     }
+    function openAlbum(row) {
+        pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
+            albumKey: row.albumKey, albumLabel: row.label, artistLabel: row.artistLabel
+        })
+    }
     function countText() {
         var n = rows.length
         if (tab === 0) return qsTr("%n artist(s)", "", n)
@@ -175,9 +180,7 @@ Page {
                 else if (page.tab === 0)
                     page.openArtist(modelData)
                 else if (page.tab === 1)
-                    pageStack.push(Qt.resolvedUrl("TracksPage.qml"), {
-                        albumKey: modelData.albumKey, albumLabel: modelData.title, artistLabel: modelData.artistLabel
-                    })
+                    page.openAlbum(modelData)
                 else
                     pageStack.push(Qt.resolvedUrl("PlaylistPage.qml"), { playlistId: modelData.id })
             }
