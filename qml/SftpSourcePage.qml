@@ -214,7 +214,12 @@ Page {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("Trust this host key")
                     onClicked: {
-                        library.trustHost(hostField.text, parseInt(portField.text), page.pendingFingerprint)
+                        var port = parseInt(portField.text)
+                        if (isNaN(port) || port < 1 || port > 65535) {
+                            page.testMessage = qsTr("Enter a valid port number first.")
+                            return
+                        }
+                        library.trustHost(hostField.text, port, page.pendingFingerprint)
                         page.pendingFingerprint = ""
                         page.testMessage = ""
                         library.testConnection(page.fields())
