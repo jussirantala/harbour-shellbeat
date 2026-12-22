@@ -128,6 +128,17 @@ QString searchText(const QString &text)
     return plain + QLatin1Char('\n') + spelled.replace(QLatin1String(" & "), QLatin1String(" and "));
 }
 
+QStringList musicBrainzIds(const QString &text)
+{
+    static const QRegularExpression uuid(QStringLiteral("(?<![0-9a-fA-F-])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9a-fA-F-])"));
+    QStringList ids;
+    for (auto it = uuid.globalMatch(text); it.hasNext();) {
+        const QString id = it.next().captured().toLower();
+        if (!ids.contains(id)) ids.append(id);
+    }
+    return ids;
+}
+
 FeaturedCredit splitFeatured(const QString &credit)
 {
     static const QRegularExpression featured(
@@ -184,33 +195,69 @@ QString ArtistGroups::label(const QString &id) const
 QString ArtistGroups::resolve(const QString &idOrName) const
 {
     if (m_groups.contains(idOrName)) return idOrName;
-    const QString byName = QStringLiteral("n:") + Grouping::key(idOrName);
-    if (m_groups.contains(byName)) return byName;
+    const QString byName = m_byName.value(Grouping::key(idOrName));
+    if (!byName.isEmpty()) return byName;
     // A credit with a featured part ("X feat. Y") is the artist X.
-    const QString byMain = QStringLiteral("n:") + Grouping::key(Grouping::splitFeatured(idOrName).main);
-    return m_groups.contains(byMain) ? byMain : QString();
+    return m_byName.value(Grouping::key(Grouping::splitFeatured(idOrName).main));
+}
+
+namespace {
+// The MusicBrainz id that stands for a whole credit, or empty. A credit with several ids ("A & B" as two artists) is not
+// one artist, and neither is a credit whose ids may belong to its featured part, so those are grouped by name.
+QString singleId(const QStringList &ids, bool hasFeatured)
+{
+    if (ids.size() == 1 || (hasFeatured && ids.size() == 2)) return ids.first();
+    return QString();
+}
 }
 
 void ArtistGroups::build(const LocalScan &scan)
 {
     m_groups.clear();
     m_listed.clear();
+    m_byName.clear();
     const int count = scan.tracks.size();
     m_performers = QVector<QStringList>(count);
     m_credit = QVector<QString>(count);
-    QSet<QString> listed;
+
+    // Every credit is a name, with the MusicBrainz id the tags give it (if any).
+    struct Credit { QString name; QString id; };
+    QVector<Credit> performers(count), credits(count);
+    QHash<QString, QSet<QString>> idsOfName; // name key -> ids that tracks with this name carry
     for (int row = 0; row < count; ++row) {
         const LocalTrack &track = scan.tracks.at(row);
-        // The featured part of a credit ("X feat. Y") is not part of the artist.
-        const QString artist = Grouping::splitFeatured(track.artist).main;
-        const QString performer = QStringLiteral("n:") + Grouping::key(artist);
+        const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist);
+        performers[row] = {artist.main, singleId(track.artistMbids, !artist.featured.isEmpty())};
+        if (track.albumArtist.isEmpty()) {
+            credits[row] = performers.at(row);
+        } else {
+            const Grouping::FeaturedCredit albumArtist = Grouping::splitFeatured(track.albumArtist);
+            credits[row] = {albumArtist.main, singleId(track.albumArtistMbids, !albumArtist.featured.isEmpty())};
+        }
+        for (const Credit &credit : {performers.at(row), credits.at(row)})
+            if (!credit.id.isEmpty()) idsOfName[Grouping::key(credit.name)].insert(credit.id);
+    }
+
+    // A credit with an id is the artist with that id. One without an id joins the artist of its name when the library knows
+    // exactly one id for that name; otherwise (no id, or two artists of the same name) it is grouped by name alone.
+    const auto groupOf = [&](const Credit &credit) {
+        const QString nameKey = Grouping::key(credit.name);
+        if (!credit.id.isEmpty()) return QStringLiteral("mb:") + credit.id;
+        const QSet<QString> ids = nameKey.isEmpty() ? QSet<QString>() : idsOfName.value(nameKey);
+        return ids.size() == 1 ? QStringLiteral("mb:") + *ids.cbegin() : QStringLiteral("n:") + nameKey;
+    };
+    QSet<QString> listed;
+    for (int row = 0; row < count; ++row) {
+        const QString performer = groupOf(performers.at(row));
         m_performers[row] = QStringList{performer};
-        ++m_groups[performer].variants[Grouping::tidy(artist)];
+        ++m_groups[performer].variants[Grouping::tidy(performers.at(row).name)];
         listed.insert(performer);
-        const QString credit = Grouping::splitFeatured(albumCredit(track)).main;
-        const QString creditId = QStringLiteral("n:") + Grouping::key(credit);
-        m_credit[row] = creditId;
-        if (Grouping::tidy(credit) != Grouping::tidy(artist)) ++m_groups[creditId].variants[Grouping::tidy(credit)];
+        const QString credit = groupOf(credits.at(row));
+        m_credit[row] = credit;
+        if (credit != performer || Grouping::tidy(credits.at(row).name) != Grouping::tidy(performers.at(row).name))
+            ++m_groups[credit].variants[Grouping::tidy(credits.at(row).name)];
+        const QString nameKey = Grouping::key(performers.at(row).name);
+        if (!m_byName.contains(nameKey) || performer < m_byName.value(nameKey)) m_byName.insert(nameKey, performer);
     }
     for (auto it = m_groups.begin(); it != m_groups.end(); ++it) it->label = Grouping::chooseLabel(it->variants);
     for (const QString &id : listed) m_listed.append(id);

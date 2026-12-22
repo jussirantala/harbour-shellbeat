@@ -93,6 +93,70 @@ QString id3Text(const QByteArray &frame)
     }
 }
 
+// All strings of a text frame ("TXXX": description, then the values), split at their terminators.
+QStringList id3Strings(const QByteArray &frame)
+{
+    QStringList strings;
+    if (frame.size() < 2) return strings;
+    const char *p = frame.constData() + 1;
+    const int length = frame.size() - 1;
+    const char encoding = frame[0];
+    if (encoding == 0 || encoding == 3) {
+        for (const QByteArray &part : QByteArray(p, length).split('\0'))
+            strings.append((encoding == 0 ? QString::fromLatin1(part) : QString::fromUtf8(part)).trimmed());
+    } else if (encoding == 1 || encoding == 2) {
+        QByteArray current;
+        const auto finish = [&] {
+            bool little = false;
+            const char *q = current.constData();
+            int n = current.size();
+            if (encoding == 1 && n >= 2 && ((uchar(q[0]) == 0xff && uchar(q[1]) == 0xfe) || (uchar(q[0]) == 0xfe && uchar(q[1]) == 0xff))) {
+                little = uchar(q[0]) == 0xff;
+                q += 2;
+                n -= 2;
+            }
+            QString text;
+            for (int i = 0; i + 1 < n; i += 2)
+                text.append(QChar(little ? ((uchar(q[i + 1]) << 8) | uchar(q[i])) : ((uchar(q[i]) << 8) | uchar(q[i + 1]))));
+            strings.append(text.trimmed());
+            current.clear();
+        };
+        for (int i = 0; i + 1 < length; i += 2) {
+            if (!p[i] && !p[i + 1]) finish();
+            else current.append(p + i, 2);
+        }
+        if (!current.isEmpty() || length % 2) finish();
+    } else {
+        return strings;
+    }
+    if (!strings.isEmpty() && strings.last().isEmpty()) strings.removeLast();
+    return strings;
+}
+
+// What the "MusicBrainz ... Id" description of a TXXX, a freeform MP4 item or a Vorbis key means.
+enum class MbidKind { None, Artist, AlbumArtist, Release };
+
+MbidKind mbidKindOfDescription(const QString &description)
+{
+    const QString name = description.simplified().toLower().remove(QLatin1Char(' ')).remove(QLatin1Char('_'));
+    if (name == QLatin1String("musicbrainzartistid")) return MbidKind::Artist;
+    if (name == QLatin1String("musicbrainzalbumartistid")) return MbidKind::AlbumArtist;
+    if (name == QLatin1String("musicbrainzalbumid")) return MbidKind::Release;
+    return MbidKind::None;
+}
+
+void addMbids(LocalTrack &track, MbidKind kind, const QString &text)
+{
+    const QStringList ids = Grouping::musicBrainzIds(text);
+    if (ids.isEmpty()) return;
+    switch (kind) {
+    case MbidKind::Artist: for (const QString &id : ids) if (!track.artistMbids.contains(id)) track.artistMbids.append(id); break;
+    case MbidKind::AlbumArtist: for (const QString &id : ids) if (!track.albumArtistMbids.contains(id)) track.albumArtistMbids.append(id); break;
+    case MbidKind::Release: if (track.releaseMbid.isEmpty()) track.releaseMbid = ids.first(); break;
+    case MbidKind::None: break;
+    }
+}
+
 void readMp3Properties(QIODevice &file, qint64 offset, LocalTrack &track)
 {
     if (!file.seek(offset)) return;
@@ -150,6 +214,10 @@ void readMp3(QIODevice &file, LocalTrack &track)
                     if (id == "TALB" && track.album.isEmpty()) track.album = id3Text(tag.mid(pos, length));
                     if ((id == "TDRC" || id == "TYER") && !track.year) track.year = parseTagYear(id3Text(tag.mid(pos, length)));
                     if (id == "TRCK" && !track.number) track.number = parseTrackNumber(id3Text(tag.mid(pos, length)));
+                    if (id == "TXXX") {
+                        const QStringList parts = id3Strings(tag.mid(pos, length));
+                        if (parts.size() >= 2) addMbids(track, mbidKindOfDescription(parts.first()), parts.mid(1).join(QLatin1Char(' ')));
+                    }
                 }
                 pos += length;
             }
@@ -199,6 +267,7 @@ void readVorbisComments(const QByteArray &block, LocalTrack &track)
         if (key == "ALBUM" && track.album.isEmpty()) track.album = value;
         if (key == "DATE" && !track.year) track.year = parseTagYear(value);
         if (key == "TRACKNUMBER" && !track.number) track.number = parseTrackNumber(value);
+        addMbids(track, mbidKindOfDescription(QString::fromLatin1(key)), value);
     }
 }
 
@@ -280,6 +349,21 @@ void readMp4Item(QIODevice &file, Mp4BoxReader &reader, const Mp4Box &item, Loca
 {
     const qint64 end = item.start + item.size;
     Mp4Box data;
+    if (item.type == "----") { // freeform: mean, name and one or more data boxes
+        QString mean, name, values;
+        for (qint64 pos = item.start + item.headerSize; reader.next(pos, end, data); pos += data.size) {
+            const qint64 skip = data.type == "data" ? 8 : 4; // version/flags (and locale)
+            if ((data.type != "mean" && data.type != "name" && data.type != "data") || data.size < data.headerSize + skip
+                    || data.size > 4096 + data.headerSize + skip || !file.seek(data.start + data.headerSize + skip)) continue;
+            const QByteArray payload = file.read(data.size - data.headerSize - skip);
+            const QString text = QString::fromUtf8(payload);
+            if (data.type == "mean") mean = text;
+            else if (data.type == "name") name = text;
+            else values += text + QLatin1Char(' ');
+        }
+        if (mean.compare(QLatin1String("com.apple.iTunes"), Qt::CaseInsensitive) == 0) addMbids(track, mbidKindOfDescription(name), values);
+        return;
+    }
     for (qint64 pos = item.start + item.headerSize; reader.next(pos, end, data); pos += data.size) {
         if (data.type != "data" || data.size < data.headerSize + 8 || data.size > 65536 + data.headerSize + 8) continue;
         if (!file.seek(data.start + data.headerSize + 8)) return; // version/flags + locale
@@ -508,6 +592,9 @@ QString albumFolder(const LocalTrack &track)
 
 QString albumKey(const LocalTrack &track, const QString &creditId)
 {
+    // A MusicBrainz release id says which release the track is on, whatever its folder, spelling or credit.
+    if (!track.releaseMbid.isEmpty())
+        return QString::fromUtf8(QJsonDocument(QJsonArray{QStringLiteral("mb"), track.releaseMbid, track.sourceId}).toJson(QJsonDocument::Compact));
     const QJsonArray fields{normalizedAlbumTag(track.album), creditId, track.sourceId, albumFolder(track)};
     return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
 }

@@ -22,6 +22,20 @@ bool beginWrite(QSqlDatabase &db)
     return begin.exec(QStringLiteral("BEGIN IMMEDIATE"));
 }
 
+// artist ids, album artist ids and release id, separated by tabs (ids hold no tab or space)
+QString mbidsText(const LocalTrack &t)
+{
+    return t.artistMbids.join(QLatin1Char(' ')) + QLatin1Char('\t') + t.albumArtistMbids.join(QLatin1Char(' ')) + QLatin1Char('\t') + t.releaseMbid;
+}
+
+void readMbidsText(const QString &text, LocalTrack &t)
+{
+    const QStringList parts = text.split(QLatin1Char('\t'));
+    t.artistMbids = parts.value(0).split(QLatin1Char(' '), QString::SkipEmptyParts);
+    t.albumArtistMbids = parts.value(1).split(QLatin1Char(' '), QString::SkipEmptyParts);
+    t.releaseMbid = parts.value(2).trimmed();
+}
+
 // Local files use the empty source id; a null QString would be bound as NULL, which the column rejects.
 QString boundSource(const QString &sourceId) { return sourceId.isNull() ? QStringLiteral("") : sourceId; }
 }
@@ -58,6 +72,11 @@ TrackCache::TrackCache(const QString &databasePath)
         db.rollback();
         return;
     }
+    // MusicBrainz ids: NULL until the file has been read for them, which makes the next scan read it again once.
+    if (!columns.contains(QStringLiteral("mbids")) && !query.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN mbids TEXT"))) {
+        db.rollback();
+        return;
+    }
     m_open = db.commit();
 }
 
@@ -72,7 +91,7 @@ QHash<QString, LocalTrack> TrackCache::load(const QString &sourceId) const
     QHash<QString, LocalTrack> result;
     if (!m_open) return result;
     QSqlQuery query(QSqlDatabase::database(m_connection, false));
-    query.prepare(QStringLiteral("SELECT path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs FROM tracks WHERE source = ?"));
+    query.prepare(QStringLiteral("SELECT path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs, mbids FROM tracks WHERE source = ?"));
     query.addBindValue(boundSource(sourceId));
     if (!query.exec()) return result;
     while (query.next()) {
@@ -92,7 +111,8 @@ QHash<QString, LocalTrack> TrackCache::load(const QString &sourceId) const
         t.year = query.value(11).toInt();
         t.albumArtist = query.value(12).toString();
         t.indexedDurationMs = query.value(13).toInt();
-        t.needsMetadataRefresh = query.isNull(11) || query.isNull(12);
+        t.needsMetadataRefresh = query.isNull(11) || query.isNull(12) || query.isNull(14);
+        readMbidsText(query.value(14).toString(), t);
         t.hasAudioProperties = !query.isNull(8);
         if (!t.hasAudioProperties && t.durationSeconds > 0 && t.size > 0)
             t.bitrate = int(qMin<double>(std::numeric_limits<int>::max(), double(t.size) * 8 / t.durationSeconds));
@@ -107,8 +127,8 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
     QSqlDatabase db = QSqlDatabase::database(m_connection, false);
     if (!beginWrite(db)) return false;
     QSqlQuery query(db);
-    query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs) "
-                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
+    query.prepare(QStringLiteral("INSERT OR REPLACE INTO tracks (source, path, size, mtime, title, artist, album, number, duration, bitrate, sampleRate, lossless, year, albumArtist, indexedDurationMs, mbids) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
     for (const LocalTrack &t : tracks) {
         query.addBindValue(boundSource(sourceId));
         query.addBindValue(t.path);
@@ -125,6 +145,7 @@ bool TrackCache::store(const QString &sourceId, const QVector<LocalTrack> &track
         query.addBindValue(t.year);
         query.addBindValue(t.albumArtist.isEmpty() ? QStringLiteral("") : t.albumArtist);
         query.addBindValue(t.indexedDurationMs);
+        query.addBindValue(mbidsText(t));
         if (!query.exec()) { db.rollback(); return false; }
     }
     return db.commit();

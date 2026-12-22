@@ -253,6 +253,11 @@ void testGrouping(const QDir &d)
         cached[oneCanonical].mtime += 5;
         cached[oneCanonical].size += 1;
         CHECK(titleOf(scanLocalMusic({lib.path()}, nullptr, &cached)) == "alpha");
+        // A cache row from before MusicBrainz ids were read is read once more, although the file is unchanged.
+        cached[oneCanonical].size -= 1;
+        cached[oneCanonical].needsMetadataRefresh = true;
+        CHECK(!cachedTrackIsCurrent(cached[oneCanonical], cached[oneCanonical].size, cached[oneCanonical].mtime));
+        CHECK(titleOf(scanLocalMusic({lib.path()}, nullptr, &cached)) == "alpha");
     }
     // A cancelled scan stops without reading anything.
     std::atomic_bool cancelled(true);
@@ -671,6 +676,140 @@ void testFeaturedArtists()
     CHECK(index.matches(1, Grouping::key("romanthony")) && !index.matches(0, Grouping::key("romanthony")));
 }
 
+// MusicBrainz ids: read from ID3 TXXX frames, Vorbis comments and freeform MP4 items; they decide the artist and the album.
+const char *const idA = "11111111-2222-3333-4444-555555555555";
+const char *const idB = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+const char *const idC = "01234567-89ab-cdef-0123-456789abcdef";
+const char *const release = "99999999-8888-7777-6666-555555555555";
+
+QByteArray txxx(const QByteArray &description, const QByteArray &value, bool v24)
+{
+    return frame("TXXX", description + QByteArray(1, 0) + value, v24, v24 ? 3 : 0);
+}
+
+QByteArray mp4Free(const QByteArray &name, const QList<QByteArray> &values)
+{
+    QByteArray boxes = mp4Box("mean", be32(0) + "com.apple.iTunes") + mp4Box("name", be32(0) + name);
+    for (const QByteArray &v : values) boxes += mp4Box("data", be32(1) + be32(0) + v);
+    return mp4Box("----", boxes);
+}
+
+void testMusicBrainzIds(const QDir &d)
+{
+    CHECK(Grouping::musicBrainzIds(QString("%1/%2;%1 junk").arg(idA, idB)) == (QStringList{idA, idB}));
+    CHECK(Grouping::musicBrainzIds(QString("  AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE ")) == QStringList{idB});
+    CHECK(Grouping::musicBrainzIds("not-an-id 1234 11111111-2222-3333-4444-55555555555").isEmpty());
+    CHECK(Grouping::musicBrainzIds(QString("fa%1").arg(idA)).isEmpty() && Grouping::musicBrainzIds("").isEmpty());
+
+    // ID3v2.3 (Latin-1 frames) and v2.4 with UTF-8 and several values.
+    LocalTrack t = readLocalTrack(write(d, "mb3.mp3", id3(3, {frame("TPE1", "Band", false, 0),
+        txxx("MusicBrainz Album Artist Id", idB, false), txxx("MusicBrainz Album Id", release, false), frame("TXXX", "", false, 0)})));
+    CHECK(t.artist == "Band" && t.albumArtistMbids == QStringList{idB} && t.releaseMbid == release && t.artistMbids.isEmpty());
+    t = readLocalTrack(write(d, "mb4.mp3", id3(4, {frame("TPE1", "Band", true),
+        txxx("MusicBrainz Artist Id", QByteArray(idA) + QByteArray(1, 0) + idB, true), txxx("musicbrainz artist id", idA, true),
+        txxx("MusicBrainz Album Id", "garbage", true), txxx("Other", idC, true)})));
+    CHECK(t.artistMbids == (QStringList{idA, idB}) && t.albumArtistMbids.isEmpty() && t.releaseMbid.isEmpty());
+    // UTF-16 description and value, as written by some taggers.
+    QByteArray wide("\xff\xfe");
+    for (QChar c : QString("MusicBrainz Artist Id")) { wide += char(c.unicode()); wide += char(0); }
+    wide += QByteArray(2, 0) + QByteArray("\xff\xfe");
+    for (QChar c : QString(idA)) { wide += char(c.unicode()); wide += char(0); }
+    t = readLocalTrack(write(d, "mb16.mp3", id3(4, {frame("TXXX", wide, true, 1)})));
+    CHECK(t.artistMbids == QStringList{idA});
+
+    // Vorbis comments: repeated keys, any case.
+    t = readLocalTrack(write(d, "mb.flac", flac(vorbisBlock({"ARTIST=Band", QByteArray("MUSICBRAINZ_ARTISTID=") + idA,
+        QByteArray("musicbrainz_artistid=") + idB, QByteArray("MUSICBRAINZ_ALBUMARTISTID=") + idC,
+        QByteArray("MUSICBRAINZ_ALBUMID=") + release, "MUSICBRAINZ_TRACKID=" + QByteArray(idA)}))));
+    CHECK(t.artistMbids == (QStringList{idA, idB}) && t.albumArtistMbids == QStringList{idC} && t.releaseMbid == release);
+    t = readLocalTrack(write(d, "mb.opus", opus(vorbisBlock({"TITLE=Opus", QByteArray("MUSICBRAINZ_ARTISTID=") + idA}))));
+    CHECK(t.artistMbids == QStringList{idA} && t.releaseMbid.isEmpty());
+
+    // MP4 freeform items.
+    t = readLocalTrack(write(d, "mb.m4a", mp4(mp4Text("\xa9" "ART", "Band") + mp4Free("MusicBrainz Artist Id", {idA})
+        + mp4Free("MusicBrainz Album Artist Id", {idB}) + mp4Free("MusicBrainz Album Id", {release})
+        + mp4Free("MusicBrainz Track Id", {idC}), true)));
+    CHECK(t.artist == "Band" && t.artistMbids == QStringList{idA} && t.albumArtistMbids == QStringList{idB} && t.releaseMbid == release);
+    t = readLocalTrack(write(d, "mb2.m4a", mp4(mp4Free("MusicBrainz Artist Id", {idA, idB}) + mp4Text("\xa9" "nam", "After"), false)));
+    CHECK(t.artistMbids == (QStringList{idA, idB}) && t.title == "After");
+    // A freeform item of another application is ignored.
+    QByteArray other = mp4Box("----", mp4Box("mean", be32(0) + "com.example") + mp4Box("name", be32(0) + "MusicBrainz Artist Id") + mp4Box("data", be32(1) + be32(0) + idA));
+    t = readLocalTrack(write(d, "mb3.m4a", mp4(other, true)));
+    CHECK(t.artistMbids.isEmpty());
+}
+
+LocalTrack idTrack(const char *path, const char *artist, const char *album, const char *artistId = nullptr,
+                   const char *releaseId = nullptr, const char *albumArtist = "", const char *albumArtistId = nullptr)
+{
+    LocalTrack t;
+    t.path = path; t.artist = artist; t.album = album; t.title = path; t.albumArtist = albumArtist;
+    if (artistId) t.artistMbids = QStringList{artistId};
+    if (albumArtistId) t.albumArtistMbids = QStringList{albumArtistId};
+    if (releaseId) t.releaseMbid = releaseId;
+    return t;
+}
+
+void testMusicBrainzGrouping()
+{
+    // Names spelled differently but with one id are one artist; the label is the most common spelling's best form.
+    LocalScan scan;
+    scan.tracks = {idTrack("/m/1.mp3", "The Beatles", "Help!", idA), idTrack("/m/2.mp3", "Beatles, The", "Help!", idA),
+                   idTrack("/m/3.mp3", "BEATLES", "Other", idA),
+                   // Two different artists with the same name stay apart, and so do their albums.
+                   idTrack("/n/1.mp3", "Nirvana", "Songs", idB), idTrack("/n/2.mp3", "Nirvana", "Songs", idC)};
+    AlbumIndex index;
+    index.rebuild(scan);
+    CHECK(index.artists().performers(0) == index.artists().performers(1) && index.artists().performers(1) == index.artists().performers(2));
+    CHECK(index.artists().performers(3) != index.artists().performers(4));
+    CHECK(index.artists().listed().size() == 3);
+    CHECK(index.keyForRow(3) != index.keyForRow(4));
+    CHECK(index.keysForArtist(index.artists().performers(0).value(0)).size() == 2);
+    CHECK(index.rowsForArtist(index.artists().performers(3).value(0)) == QVector<int>{3});
+    // A name that two ids share is ambiguous: the untagged track is neither of them.
+    scan.tracks.append(idTrack("/n/3.mp3", "Nirvana", "Songs"));
+    // A name with exactly one id takes untagged tracks of that name in.
+    scan.tracks.append(idTrack("/m/4.mp3", "beatles", "Help!"));
+    index.rebuild(scan);
+    CHECK(index.artists().performers(5) != index.artists().performers(3) && index.artists().performers(5) != index.artists().performers(4));
+    CHECK(index.artists().performers(6) == index.artists().performers(0));
+    CHECK(index.artists().listed().size() == 4);
+    CHECK(!index.artists().resolve("The Beatles").isEmpty() && index.artists().resolve("BEATLES") == index.artists().performers(0).value(0));
+    CHECK(index.rowsForArtist("The Beatles") == index.rowsForArtist(index.artists().performers(0).value(0)));
+
+    // The release id decides the album, across folders, spellings and credits.
+    scan.tracks.clear();
+    scan.tracks = {idTrack("/a/1.mp3", "One", "Mix", nullptr, release), idTrack("/b/2.mp3", "Two", "MIX (Deluxe)", nullptr, release),
+                   idTrack("/c/3.mp3", "Three", "Mix", nullptr, nullptr), idTrack("/c/4.mp3", "Four", "Mix", nullptr, idC)};
+    scan.tracks[3].sourceId = "";
+    index.rebuild(scan);
+    CHECK(index.keyForRow(0) == index.keyForRow(1) && index.keyForRow(0) != index.keyForRow(2) && index.keyForRow(3) != index.keyForRow(0));
+    CHECK(index.rows(index.keyForRow(0)).size() == 2);
+    scan.tracks[1].sourceId = "server";
+    index.rebuild(scan);
+    CHECK(index.keyForRow(0) != index.keyForRow(1)); // another source is another album
+
+    // Artists with several ids are not one artist, and a featured credit may carry two.
+    scan.tracks.clear();
+    LocalTrack duo = idTrack("/d/1.mp3", "Simon & Garfunkel", "Bookends");
+    duo.artistMbids = QStringList{idA, idB};
+    LocalTrack duo2 = duo; duo2.path = "/d/2.mp3"; duo2.artist = "Simon and Garfunkel";
+    LocalTrack solo = idTrack("/s/1.mp3", "Simon", "Songs", idA);
+    LocalTrack guest = idTrack("/s/2.mp3", "Simon feat. Paul", "Songs");
+    guest.artistMbids = QStringList{idA, idC};
+    scan.tracks = {duo, duo2, solo, guest};
+    index.rebuild(scan);
+    CHECK(index.artists().performers(0) == index.artists().performers(1) && index.artists().performers(0) != index.artists().performers(2));
+    CHECK(index.artists().label(index.artists().performers(0).value(0)).contains("Garfunkel"));
+    CHECK(index.artists().performers(3) == index.artists().performers(2));
+    // The album artist id gives the album credit.
+    scan.tracks = {idTrack("/v/1.mp3", "A", "Hits", idA, nullptr, "Various Artists", idB), idTrack("/v/2.mp3", "B", "Hits", idB, nullptr, "VA", idB),
+                   idTrack("/w/1.mp3", "C", "Hits", idC, nullptr, "Various Artists", idC)};
+    index.rebuild(scan);
+    CHECK(index.artists().credit(0) == index.artists().credit(1) && index.artists().credit(0) != index.artists().credit(2));
+    CHECK(index.artists().credit(0) == index.artists().performers(1).value(0)); // the performer with that id
+    CHECK(index.keyForRow(0) == index.keyForRow(1) && index.keyForRow(0) != index.keyForRow(2));
+}
+
 void testDuplicateWinners()
 {
     LocalTrack a;
@@ -791,6 +930,7 @@ int main(int argc, char **argv)
     testTitleOnlyAndGarbage(d);
     testFlac(d);
     testGstreamerFlac(d);
+    testMusicBrainzIds(d);
     testGrouping(d);
     testTrackNumbers(d);
     testMp4(d);
@@ -803,6 +943,7 @@ int main(int argc, char **argv)
     testAccentGrouping();
     testAmpersandAndAnd();
     testFeaturedArtists();
+    testMusicBrainzGrouping();
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

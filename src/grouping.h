@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QString>
+#include <QStringList>
 
 // Keys that decide which artist, album and search texts are "the same". They only ever group and search; the tags on
 // disk, in the cache and in the track rows are never changed.
@@ -15,6 +16,10 @@ QString key(const QString &text);
 // What a search matches against: the key, and (when it has a " & ") the same key with "and" for the ampersand, so that
 // "simon and" and "simon &" both find Simon & Garfunkel while a search for "and" still finds "Band".
 QString searchText(const QString &text);
+
+// The valid MusicBrainz ids (UUIDs) in the text, lowercase and without repeats, in order. The text may hold several, separated by
+// anything that cannot be part of an id ("/", ";", ",", spaces, NUL). Everything else is ignored.
+QStringList musicBrainzIds(const QString &text);
 
 // An artist credit split into the main artist and the featured artists:
 // "X feat. Y", "X feat Y", "X ft. Y", "X ft Y", "X featuring Y", "X (feat. Y)" and "X [ft. Y]" (any case, on word

@@ -1,5 +1,7 @@
 #include "ffprobe.h"
 
+#include "grouping.h"
+
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -20,8 +22,12 @@ QByteArray ffprobeScanCommand(const QByteArray &prefix)
     return prefix + remotePathSetup + "command -v ffprobe >/dev/null 2>&1 || exit 127; "
            "exec xargs -0 -n 1 sh -c '{ ffprobe -v error -select_streams a:0 -show_entries "
            "stream=codec_name,sample_rate:format=filename,duration,bit_rate:"
-           "format_tags=title,artist,album,album_artist,albumartist,album\\ artist,track,date:"
-           "stream_tags=title,artist,album,album_artist,albumartist,album\\ artist,track,date "
+           "format_tags=title,artist,album,album_artist,albumartist,album\\ artist,track,date,"
+           "musicbrainz_artistid,musicbrainz_albumartistid,musicbrainz_albumid,"
+           "musicbrainz\\ artist\\ id,musicbrainz\\ album\\ artist\\ id,musicbrainz\\ album\\ id:"
+           "stream_tags=title,artist,album,album_artist,albumartist,album\\ artist,track,date,"
+           "musicbrainz_artistid,musicbrainz_albumartistid,musicbrainz_albumid,"
+           "musicbrainz\\ artist\\ id,musicbrainz\\ album\\ artist\\ id,musicbrainz\\ album\\ id "
            "-of json \"$1\" </dev/null 2>/dev/null | tr -d \"\\n\"; echo; }' sh";
 }
 
@@ -71,6 +77,15 @@ bool parseProbeLine(const QByteArray &line, LocalTrack *track)
     if (track->albumArtist.isEmpty()) track->albumArtist = readTag("album artist");
     if (track->artist.isEmpty()) track->artist = track->albumArtist;
     track->album = readTag("album");
+    // ffprobe joins repeated tags with ";", which cannot be part of an id.
+    for (const char *name : {"musicbrainz_artistid", "musicbrainz artist id"})
+        for (const QString &id : Grouping::musicBrainzIds(readTag(name))) if (!track->artistMbids.contains(id)) track->artistMbids.append(id);
+    for (const char *name : {"musicbrainz_albumartistid", "musicbrainz album artist id"})
+        for (const QString &id : Grouping::musicBrainzIds(readTag(name))) if (!track->albumArtistMbids.contains(id)) track->albumArtistMbids.append(id);
+    for (const char *name : {"musicbrainz_albumid", "musicbrainz album id"}) {
+        const QStringList ids = Grouping::musicBrainzIds(readTag(name));
+        if (track->releaseMbid.isEmpty() && !ids.isEmpty()) track->releaseMbid = ids.first();
+    }
     track->year = parseTagYear(readTag("date"));
     bool ok = false;
     const int number = readTag("track").section(QLatin1Char('/'), 0, 0).trimmed().toInt(&ok);

@@ -12,6 +12,10 @@ struct LocalTrack {
     QString artist;
     QString album;
     QString albumArtist;
+    // MusicBrainz ids from the tags (lowercase UUIDs, in tag order); empty when the file has none.
+    QStringList artistMbids;
+    QStringList albumArtistMbids;
+    QString releaseMbid;
     int number = 0; // track number within the album; 0 when unknown
     int year = 0; // 0 when unknown
     int durationSeconds = 0; // 0 when unknown
@@ -20,7 +24,7 @@ struct LocalTrack {
     int sampleRate = 0; // Hz
     bool lossless = false;
     bool hasAudioProperties = false; // distinguishes legacy cache entries from a failed probe
-    bool needsMetadataRefresh = false; // legacy cache row without a year or album artist probe
+    bool needsMetadataRefresh = false; // legacy cache row without a year, album artist or MusicBrainz id probe
     QString sourceId; // empty for local files, otherwise the id of the SFTP source
     qint64 size = 0;  // bytes; a cached track is reused only while size and mtime are unchanged
     qint64 mtime = 0; // seconds since epoch
@@ -79,6 +83,7 @@ private:
         QHash<QString, int> variants;
     };
     QHash<QString, Group> m_groups;
+    QHash<QString, QString> m_byName; // name key -> group, for names given to resolve()
     QVector<QStringList> m_performers;
     QVector<QString> m_credit;
     QStringList m_listed;

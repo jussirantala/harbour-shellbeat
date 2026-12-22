@@ -9,6 +9,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Accents no longer separate names: Motörhead and Motorhead, or Hääyö and Haayo, are one artist (and one album title), and search ignores accents too (`motorhead` finds Motörhead). This also merges Finnish ä/a and ö/o. The label shown is the spelling with the most capitals, then the most tracks, then the most accented letters.
 - "&" and a standalone "and" are the same in names and titles (Simon & Garfunkel = Simon and Garfunkel); search finds either spelling. Names are never split, so "Earth, Wind & Fire" stays one artist.
 - Featured artists no longer make artists of their own: "X feat. Y", "X ft. Y", "X featuring Y" and "X (feat. Y)" are filed under X. The track keeps its full credit and search still finds Y.
+- MusicBrainz ids in the tags (Picard) group artists and albums exactly: one artist id is one artist whatever the spelling, same-named artists with different ids stay apart, and one release id is one album. The ids are read from MP3, FLAC, Ogg/Opus and M4A files and from servers with ffprobe; existing libraries are read once more in the background for them.
 - Faster start: local tracks are cached and the saved queue and library are available at once; only changed files are read again.
 - Large queues (thousands of tracks) no longer slow the GUI; the playing position is saved with a small write.
 - Pausing no longer drops the player's connection to the app's loopback server.

@@ -67,6 +67,22 @@ void testProbeParsing()
     CHECK(x.title == "a\nb");
 }
 
+void testProbeMusicBrainzIds()
+{
+    const QString a = "11111111-2222-3333-4444-555555555555", b = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", r = "99999999-8888-7777-6666-555555555555";
+    LocalTrack t;
+    // Vorbis style keys on the format, ID3/MP4 style keys on the stream; repeated tags arrive joined with ";".
+    CHECK(parseProbeLine(QString(R"({"streams":[{"tags":{"MusicBrainz Album Id":"%3"}}],"format":{"filename":"/m/a.flac","tags":{"MUSICBRAINZ_ARTISTID":"%1;%2","MUSICBRAINZ_ALBUMARTISTID":"%2","artist":"X"}}})").arg(a, b, r).toUtf8(), &t));
+    CHECK(t.artistMbids == (QStringList{a, b}) && t.albumArtistMbids == QStringList{b} && t.releaseMbid == r);
+    LocalTrack u;
+    CHECK(parseProbeLine(QString(R"({"format":{"filename":"/m/b.mp3","tags":{"MusicBrainz Artist Id":"%1","MusicBrainz Album Artist Id":"%1","MusicBrainz Album Id":"%2","title":"T"}}})").arg(a, r).toUtf8(), &u));
+    CHECK(u.artistMbids == QStringList{a} && u.albumArtistMbids == QStringList{a} && u.releaseMbid == r);
+    LocalTrack v;
+    CHECK(parseProbeLine(R"({"format":{"filename":"/m/c.mp3","tags":{"MusicBrainz Artist Id":"not an id"}}})", &v));
+    CHECK(v.artistMbids.isEmpty() && v.releaseMbid.isEmpty());
+    CHECK(ffprobeScanCommand().contains("musicbrainz_artistid") && ffprobeScanCommand().contains("musicbrainz\\ album\\ id"));
+}
+
 void testSafePathArguments()
 {
     // The command is a constant: no file name can ever become part of it.
@@ -189,6 +205,50 @@ void testCache()
     CHECK(cache.load("s2").value(a.path).indexedDurationMs == 0);
 }
 
+void testCacheMusicBrainzIds()
+{
+    const QString a = "11111111-2222-3333-4444-555555555555", b = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", r = "99999999-8888-7777-6666-555555555555";
+    QTemporaryDir directory;
+    const QString path = directory.path() + "/ids.sqlite";
+    {
+        // A cache from before the ids were read: the rows are complete but have no id column.
+        QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "ids-test");
+        db.setDatabaseName(path);
+        CHECK(db.open());
+        QSqlQuery query(db);
+        CHECK(query.exec("CREATE TABLE tracks (source TEXT NOT NULL, path TEXT NOT NULL, size INTEGER, mtime INTEGER, title TEXT, artist TEXT, "
+                         "album TEXT, number INTEGER, duration INTEGER, bitrate INTEGER, sampleRate INTEGER, lossless INTEGER, year INTEGER, "
+                         "albumArtist TEXT, indexedDurationMs INTEGER, PRIMARY KEY (source, path))"));
+        CHECK(query.exec("INSERT INTO tracks VALUES ('s1', '/t.mp3', 400000, 10, 'Title', 'Artist', 'Album', 1, 20, 128000, 44100, 0, 2003, '', 0)"));
+    }
+    QSqlDatabase::removeDatabase("ids-test");
+    {
+        TrackCache cache(path);
+        CHECK(cache.isOpen());
+        LocalTrack t = cache.load("s1").value("/t.mp3");
+        CHECK(t.title == "Title" && t.year == 2003 && t.hasAudioProperties);
+        // Nothing else is missing, but the file is read again once for the ids.
+        CHECK(t.needsMetadataRefresh && !cachedTrackIsCurrent(t, t.size, t.mtime));
+        CHECK(t.artistMbids.isEmpty() && t.releaseMbid.isEmpty());
+        t.artistMbids = QStringList{a, b};
+        t.albumArtistMbids = QStringList{b};
+        t.releaseMbid = r;
+        CHECK(cache.store("s1", {t}));
+        LocalTrack none = t;
+        none.path = "/none.mp3"; none.artistMbids.clear(); none.albumArtistMbids.clear(); none.releaseMbid.clear();
+        CHECK(cache.store("s1", {none}));
+    }
+    TrackCache again(path);
+    const QHash<QString, LocalTrack> loaded = again.load("s1");
+    const LocalTrack t = loaded.value("/t.mp3");
+    CHECK(t.artistMbids == (QStringList{a, b}) && t.albumArtistMbids == QStringList{b} && t.releaseMbid == r);
+    CHECK(!t.needsMetadataRefresh && cachedTrackIsCurrent(t, t.size, t.mtime));
+    // A file without ids is read once and then remembered as having none.
+    const LocalTrack none = loaded.value("/none.mp3");
+    CHECK(none.artistMbids.isEmpty() && none.albumArtistMbids.isEmpty() && none.releaseMbid.isEmpty());
+    CHECK(!none.needsMetadataRefresh && cachedTrackIsCurrent(none, none.size, none.mtime));
+}
+
 void testCacheMigration()
 {
     QTemporaryDir directory;
@@ -277,12 +337,14 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     testProbeParsing();
+    testProbeMusicBrainzIds();
     testSafePathArguments();
     testRanges();
     testStreamPath();
     testStreamPathConcurrent();
     testCache();
     testCacheMigration();
+    testCacheMusicBrainzIds();
     testTagsFromGenericDevice();
     testTranscodeCommand();
     std::puts(failures ? "FAILED" : "all tests passed");
