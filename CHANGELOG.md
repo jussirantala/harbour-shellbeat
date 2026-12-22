@@ -12,6 +12,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - "Buffering… N %" in Now playing, the mini player and the app cover when the player runs out of data; playback
   resumes after about 10 seconds are buffered. Media controls keep reporting Playing.
 - Not yet: automatic SSH reconnect, prefetching the next track and cache settings (planned).
+- RPM release 8: keep the library responsive while SFTP scan results are indexed, and keep search focused while its results change.
 - RPM release 7: resume from the beginning when a track finishes in Repeat one mode.
 - RPM release 6: show the full duration of local fragmented M4A tracks when a complete segment index is available.
 - RPM release 6: translate the playlist multi-selection action and selected-item count into Finnish.
