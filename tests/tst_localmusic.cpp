@@ -810,6 +810,70 @@ void testMusicBrainzGrouping()
     CHECK(index.keyForRow(0) == index.keyForRow(1) && index.keyForRow(0) != index.keyForRow(2));
 }
 
+// Several values in one tag are several artists; a single name is never split, whatever it contains.
+void testMultiValueArtists(const QDir &d)
+{
+    const QByteArray nul(1, 0);
+    // ID3v2.4: NUL-separated values (UTF-8 and UTF-16), also for the album artist.
+    LocalTrack t = readLocalTrack(write(d, "mv4.mp3", id3(4, {frame("TPE1", "Alice" + nul + "Bob" + nul + "Alice", true),
+        frame("TPE2", QByteArray("Alice") + nul + "Carol", true), frame("TALB", "Duets", true)})));
+    CHECK(t.artistValues == (QStringList{"Alice", "Bob"}) && t.artist == "Alice, Bob");
+    CHECK(t.albumArtistValues == (QStringList{"Alice", "Carol"}) && t.albumArtist == "Alice, Carol");
+    QByteArray wide("\xff\xfe");
+    for (QChar c : QString::fromUtf8("Zo\xc3\xa9")) { wide += char(c.unicode()); wide += char(0); }
+    wide += QByteArray(2, 0) + QByteArray("\xff\xfe");
+    for (QChar c : QString("Yan")) { wide += char(c.unicode()); wide += char(0); }
+    t = readLocalTrack(write(d, "mv16.mp3", id3(4, {frame("TPE1", wide, true, 1)})));
+    CHECK(t.artistValues == (QStringList{QString::fromUtf8("Zo\xc3\xa9"), "Yan"}));
+    // A trailing terminator and a single value are one name; ID3v2.3 and names with separators are never split.
+    t = readLocalTrack(write(d, "mv1.mp3", id3(4, {frame("TPE1", "Solo" + nul, true)})));
+    CHECK(t.artist == "Solo" && t.artistValues.isEmpty());
+    t = readLocalTrack(write(d, "mv3.mp3", id3(3, {frame("TPE1", "Alice/Bob", false, 0), frame("TPE2", "AC/DC", false, 0)})));
+    CHECK(t.artist == "Alice/Bob" && t.artistValues.isEmpty() && t.albumArtist == "AC/DC" && t.albumArtistValues.isEmpty());
+    t = readLocalTrack(write(d, "mvname.mp3", id3(4, {frame("TPE1", "Simon & Garfunkel; Friends, The / AC/DC feat. Y", true)})));
+    CHECK(t.artistValues.isEmpty() && t.artist == "Simon & Garfunkel; Friends, The / AC/DC feat. Y");
+    // Repeated Vorbis comments.
+    t = readLocalTrack(write(d, "mv.flac", flac(vorbisBlock({"ARTIST=Alice", "artist=Bob", "ARTIST=alice", "ALBUMARTIST=Alice", "ALBUMARTIST=Carol",
+                                                              "ALBUM ARTIST=Dave", "ALBUM=Duets"}))));
+    CHECK(t.artistValues == (QStringList{"Alice", "Bob", "alice"}) && t.artist == "Alice, Bob, alice"); // names are not merged here
+    CHECK(t.albumArtistValues == (QStringList{"Alice", "Carol"}));
+    t = readLocalTrack(write(d, "mv.opus", opus(vorbisBlock({"ARTIST=One", "ARTIST=Two"}))));
+    CHECK(t.artistValues == (QStringList{"One", "Two"}) && t.artist == "One, Two");
+    t = readLocalTrack(write(d, "mv1.opus", opus(vorbisBlock({"ARTIST=Only; Name", "ALBUMARTIST=Only; Name"}))));
+    CHECK(t.artist == "Only; Name" && t.artistValues.isEmpty() && t.albumArtistValues.isEmpty());
+    // Without an artist the album artist's values stand in for it.
+    t = readLocalTrack(write(d, "mva.opus", opus(vorbisBlock({"ALBUMARTIST=Left", "ALBUMARTIST=Right"}))));
+    CHECK(t.artist == "Left, Right" && t.artistValues == (QStringList{"Left", "Right"}));
+
+    // The track is listed under every artist; the album belongs to the album artist's first name (or the first artist).
+    LocalScan scan;
+    const auto track = [&](const char *path, const QStringList &artists, const QStringList &albumArtists, const char *album) {
+        LocalTrack x;
+        x.path = path; x.title = path; x.album = album;
+        x.artist = artists.join(", "); if (artists.size() > 1) x.artistValues = artists;
+        x.albumArtist = albumArtists.join(", "); if (albumArtists.size() > 1) x.albumArtistValues = albumArtists;
+        scan.tracks.append(x);
+    };
+    track("/a/1.mp3", {"Alice", "Bob"}, {}, "Duets");
+    track("/a/2.mp3", {"ALICE"}, {}, "Duets");
+    track("/a/3.mp3", {"Bob", "Zed"}, {}, "Other");
+    track("/a/4.mp3", {"Bob", "bob"}, {"Carol", "Dave"}, "Group");
+    AlbumIndex index;
+    index.rebuild(scan);
+    CHECK(index.artists().performers(0).size() == 2 && index.artists().performers(1).size() == 1);
+    CHECK(index.artists().performers(0).contains(index.artists().performers(1).value(0)));
+    CHECK(index.artists().performers(3).size() == 1); // the same name twice is one performer
+    CHECK(index.artists().listed().size() == 3); // Alice, Bob, Zed (Carol and Dave are only album credits)
+    CHECK(index.rowsForArtist("Alice") == (QVector<int>{0, 1}));
+    CHECK(index.rowsForArtist("bob").size() == 3 && index.rowsForArtist("Zed") == QVector<int>{2});
+    CHECK(index.keyForRow(0) == index.keyForRow(1));  // album credit: the first artist
+    CHECK(index.artists().credit(0) == index.artists().performers(1).value(0));
+    CHECK(index.artists().credit(2) == index.artists().performers(2).value(0) && index.artists().label(index.artists().credit(2)) == "Bob");
+    CHECK(index.artists().label(index.artists().credit(3)) == "Carol");
+    CHECK(index.keysForArtist("Alice").size() == 1 && index.keysForArtist("Bob").size() == 3);
+    CHECK(index.matches(0, Grouping::key("bob")) && index.matches(0, Grouping::key("alice, bob")));
+}
+
 void testDuplicateWinners()
 {
     LocalTrack a;
@@ -944,6 +1008,7 @@ int main(int argc, char **argv)
     testAmpersandAndAnd();
     testFeaturedArtists();
     testMusicBrainzGrouping();
+    testMultiValueArtists(d);
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

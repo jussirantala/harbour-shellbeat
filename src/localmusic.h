@@ -16,6 +16,10 @@ struct LocalTrack {
     QStringList artistMbids;
     QStringList albumArtistMbids;
     QString releaseMbid;
+    // Separate names when the tag held several values (ID3v2.4 with NUL separators, repeated Vorbis comments); then artist
+    // and albumArtist hold them joined with ", ". Empty for a single name: a name that merely contains ";", "/" or "&" is one.
+    QStringList artistValues;
+    QStringList albumArtistValues;
     int number = 0; // track number within the album; 0 when unknown
     int year = 0; // 0 when unknown
     int durationSeconds = 0; // 0 when unknown

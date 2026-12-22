@@ -80,6 +80,10 @@ void testProbeMusicBrainzIds()
     LocalTrack v;
     CHECK(parseProbeLine(R"({"format":{"filename":"/m/c.mp3","tags":{"MusicBrainz Artist Id":"not an id"}}})", &v));
     CHECK(v.artistMbids.isEmpty() && v.releaseMbid.isEmpty());
+    // ffprobe joins repeated tags with ";", which a name may contain too: a probed credit is never split.
+    LocalTrack joined;
+    CHECK(parseProbeLine(R"({"format":{"filename":"/m/d.flac","tags":{"ARTIST":"Alice;Bob","album_artist":"Earth, Wind & Fire"}}})", &joined));
+    CHECK(joined.artist == "Alice;Bob" && joined.artistValues.isEmpty() && joined.albumArtistValues.isEmpty());
     CHECK(ffprobeScanCommand().contains("musicbrainz_artistid") && ffprobeScanCommand().contains("musicbrainz\\ album\\ id"));
 }
 
@@ -235,6 +239,10 @@ void testCacheMusicBrainzIds()
         t.releaseMbid = r;
         CHECK(cache.store("s1", {t}));
         LocalTrack none = t;
+        LocalTrack many = t;
+        many.path = "/many.mp3"; many.artist = "Zo\xc3\xa9, Yan"; many.artistValues = QStringList{QString::fromUtf8("Zo\xc3\xa9"), "Yan"};
+        many.albumArtist = "Left, Right"; many.albumArtistValues = QStringList{"Left", "Right"};
+        CHECK(cache.store("s1", {many}));
         none.path = "/none.mp3"; none.artistMbids.clear(); none.albumArtistMbids.clear(); none.releaseMbid.clear();
         CHECK(cache.store("s1", {none}));
     }
@@ -244,6 +252,10 @@ void testCacheMusicBrainzIds()
     CHECK(t.artistMbids == (QStringList{a, b}) && t.albumArtistMbids == QStringList{b} && t.releaseMbid == r);
     CHECK(!t.needsMetadataRefresh && cachedTrackIsCurrent(t, t.size, t.mtime));
     // A file without ids is read once and then remembered as having none.
+    // The separate names of multi-valued credits survive the cache; single names stay single.
+    const LocalTrack many = loaded.value("/many.mp3");
+    CHECK(many.artistValues == (QStringList{QString::fromUtf8("Zo\xc3\xa9"), "Yan"}) && many.albumArtistValues == (QStringList{"Left", "Right"}));
+    CHECK(many.artist == QString::fromUtf8("Zo\xc3\xa9, Yan") && t.artistValues.isEmpty() && t.albumArtistValues.isEmpty());
     const LocalTrack none = loaded.value("/none.mp3");
     CHECK(none.artistMbids.isEmpty() && none.albumArtistMbids.isEmpty() && none.releaseMbid.isEmpty());
     CHECK(!none.needsMetadataRefresh && cachedTrackIsCurrent(none, none.size, none.mtime));

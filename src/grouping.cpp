@@ -222,20 +222,32 @@ void ArtistGroups::build(const LocalScan &scan)
 
     // Every credit is a name, with the MusicBrainz id the tags give it (if any).
     struct Credit { QString name; QString id; };
-    QVector<Credit> performers(count), credits(count);
+    QVector<QVector<Credit>> performers(count);
+    QVector<Credit> credits(count);
     QHash<QString, QSet<QString>> idsOfName; // name key -> ids that tracks with this name carry
     for (int row = 0; row < count; ++row) {
         const LocalTrack &track = scan.tracks.at(row);
-        const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist);
-        performers[row] = {artist.main, singleId(track.artistMbids, !artist.featured.isEmpty())};
+        if (track.artistValues.size() > 1) {
+            // Several names: each is a performer, with the id at the same place when the tag has one id for every name.
+            const bool paired = track.artistMbids.size() == track.artistValues.size();
+            for (int i = 0; i < track.artistValues.size(); ++i)
+                performers[row].append({Grouping::splitFeatured(track.artistValues.at(i)).main, paired ? track.artistMbids.at(i) : QString()});
+        } else {
+            const Grouping::FeaturedCredit artist = Grouping::splitFeatured(track.artist);
+            performers[row].append({artist.main, singleId(track.artistMbids, !artist.featured.isEmpty())});
+        }
         if (track.albumArtist.isEmpty()) {
-            credits[row] = performers.at(row);
+            credits[row] = performers.at(row).first(); // the first performer
+        } else if (track.albumArtistValues.size() > 1) {
+            const bool paired = track.albumArtistMbids.size() == track.albumArtistValues.size();
+            credits[row] = {Grouping::splitFeatured(track.albumArtistValues.first()).main, paired ? track.albumArtistMbids.first() : QString()};
         } else {
             const Grouping::FeaturedCredit albumArtist = Grouping::splitFeatured(track.albumArtist);
             credits[row] = {albumArtist.main, singleId(track.albumArtistMbids, !albumArtist.featured.isEmpty())};
         }
-        for (const Credit &credit : {performers.at(row), credits.at(row)})
+        for (const Credit &credit : performers.at(row))
             if (!credit.id.isEmpty()) idsOfName[Grouping::key(credit.name)].insert(credit.id);
+        if (!credits.at(row).id.isEmpty()) idsOfName[Grouping::key(credits.at(row).name)].insert(credits.at(row).id);
     }
 
     // A credit with an id is the artist with that id. One without an id joins the artist of its name when the library knows
@@ -248,16 +260,24 @@ void ArtistGroups::build(const LocalScan &scan)
     };
     QSet<QString> listed;
     for (int row = 0; row < count; ++row) {
-        const QString performer = groupOf(performers.at(row));
-        m_performers[row] = QStringList{performer};
-        ++m_groups[performer].variants[Grouping::tidy(performers.at(row).name)];
-        listed.insert(performer);
+        QSet<QString> seen;
+        QStringList ids;
+        for (const Credit &performer : performers.at(row)) {
+            const QString group = groupOf(performer);
+            if (seen.contains(group)) continue; // the same artist twice in one tag
+            seen.insert(group);
+            ids.append(group);
+            ++m_groups[group].variants[Grouping::tidy(performer.name)];
+            listed.insert(group);
+            const QString nameKey = Grouping::key(performer.name);
+            if (!m_byName.contains(nameKey) || group < m_byName.value(nameKey)) m_byName.insert(nameKey, group);
+        }
+        m_performers[row] = ids;
         const QString credit = groupOf(credits.at(row));
         m_credit[row] = credit;
-        if (credit != performer || Grouping::tidy(credits.at(row).name) != Grouping::tidy(performers.at(row).name))
+        // The credit's own spelling counts for its group, unless it is the performer's spelling already counted above.
+        if (!(seen.contains(credit) && Grouping::tidy(credits.at(row).name) == Grouping::tidy(performers.at(row).first().name)))
             ++m_groups[credit].variants[Grouping::tidy(credits.at(row).name)];
-        const QString nameKey = Grouping::key(performers.at(row).name);
-        if (!m_byName.contains(nameKey) || performer < m_byName.value(nameKey)) m_byName.insert(nameKey, performer);
     }
     for (auto it = m_groups.begin(); it != m_groups.end(); ++it) it->label = Grouping::chooseLabel(it->variants);
     for (const QString &id : listed) m_listed.append(id);

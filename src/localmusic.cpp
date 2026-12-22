@@ -157,6 +157,16 @@ void addMbids(LocalTrack &track, MbidKind kind, const QString &text)
     }
 }
 
+// Several names of one tag: the credit is the names joined with ", " and the list is kept; one name is just the credit.
+void assignCredit(QString &credit, QStringList &values, QStringList found)
+{
+    found.removeAll(QString());
+    found.removeDuplicates();
+    if (!credit.isEmpty() || found.isEmpty()) return;
+    credit = found.join(QStringLiteral(", "));
+    if (found.size() > 1) values = found;
+}
+
 void readMp3Properties(QIODevice &file, qint64 offset, LocalTrack &track)
 {
     if (!file.seek(offset)) return;
@@ -209,8 +219,11 @@ void readMp3(QIODevice &file, LocalTrack &track)
                 if (!p[9]) {
                     const QByteArray id(p, 4);
                     if (id == "TIT2" && track.title.isEmpty()) track.title = id3Text(tag.mid(pos, length));
-                    if (id == "TPE1" && track.artist.isEmpty()) track.artist = id3Text(tag.mid(pos, length));
-                    if (id == "TPE2" && track.albumArtist.isEmpty()) track.albumArtist = id3Text(tag.mid(pos, length));
+                    // Only ID3v2.4 defines several values in one text frame (separated by NUL).
+                    if (id == "TPE1" && track.artist.isEmpty())
+                        assignCredit(track.artist, track.artistValues, version == 4 ? id3Strings(tag.mid(pos, length)) : QStringList{id3Text(tag.mid(pos, length))});
+                    if (id == "TPE2" && track.albumArtist.isEmpty())
+                        assignCredit(track.albumArtist, track.albumArtistValues, version == 4 ? id3Strings(tag.mid(pos, length)) : QStringList{id3Text(tag.mid(pos, length))});
                     if (id == "TALB" && track.album.isEmpty()) track.album = id3Text(tag.mid(pos, length));
                     if ((id == "TDRC" || id == "TYER") && !track.year) track.year = parseTagYear(id3Text(tag.mid(pos, length)));
                     if (id == "TRCK" && !track.number) track.number = parseTrackNumber(id3Text(tag.mid(pos, length)));
@@ -251,9 +264,11 @@ void readVorbisComments(const QByteArray &block, LocalTrack &track)
     pos += vendor;
     const qint64 count = takeLength();
     if (count < 0 || count > (block.size() - pos) / 4) return;
+    QStringList artists, albumArtists; // repeated comments are several values
+    QByteArray albumArtistKey;
     for (int i = 0; i < count; ++i) {
         const qint64 length = takeLength();
-        if (length < 0 || length > block.size() - pos) return;
+        if (length < 0 || length > block.size() - pos) break;
         const QByteArray entry = block.mid(pos, length);
         pos += length;
         const int separator = entry.indexOf('=');
@@ -261,14 +276,18 @@ void readVorbisComments(const QByteArray &block, LocalTrack &track)
         const QByteArray key = entry.left(separator).toUpper();
         const QString value = clean(QString::fromUtf8(entry.constData() + separator + 1, entry.size() - separator - 1));
         if (key == "TITLE" && track.title.isEmpty()) track.title = value;
-        if (key == "ARTIST" && track.artist.isEmpty()) track.artist = value;
-        if ((key == "ALBUMARTIST" || key == "ALBUM ARTIST" || key == "ALBUM_ARTIST") && track.albumArtist.isEmpty())
-            track.albumArtist = value;
+        if (key == "ARTIST") artists.append(value);
+        if (key == "ALBUMARTIST" || key == "ALBUM ARTIST" || key == "ALBUM_ARTIST") {
+            if (albumArtistKey.isEmpty()) albumArtistKey = key; // one spelling of the key only
+            if (key == albumArtistKey) albumArtists.append(value);
+        }
         if (key == "ALBUM" && track.album.isEmpty()) track.album = value;
         if (key == "DATE" && !track.year) track.year = parseTagYear(value);
         if (key == "TRACKNUMBER" && !track.number) track.number = parseTrackNumber(value);
         addMbids(track, mbidKindOfDescription(QString::fromLatin1(key)), value);
     }
+    assignCredit(track.artist, track.artistValues, artists);
+    assignCredit(track.albumArtist, track.albumArtistValues, albumArtists);
 }
 
 void readFlac(QIODevice &file, LocalTrack &track)
@@ -525,7 +544,10 @@ LocalTrack readTrackFromDevice(QIODevice &device, const QString &path)
     else if (suffix == "wav") readWav(device, track);
     else if (suffix == "ogg" || suffix == "opus") readOgg(device, track);
     track.hasAudioProperties = true;
-    if (track.artist.isEmpty()) track.artist = track.albumArtist;
+    if (track.artist.isEmpty()) {
+        track.artist = track.albumArtist;
+        track.artistValues = track.albumArtistValues;
+    }
     if (track.bitrate <= 0 && track.durationSeconds > 0 && device.size() > 0)
         track.bitrate = int(qMin<double>(INT_MAX, double(device.size()) * 8 / track.durationSeconds));
     if (track.title.isEmpty()) track.title = info.completeBaseName();

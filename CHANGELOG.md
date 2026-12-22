@@ -10,6 +10,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - "&" and a standalone "and" are the same in names and titles (Simon & Garfunkel = Simon and Garfunkel); search finds either spelling. Names are never split, so "Earth, Wind & Fire" stays one artist.
 - Featured artists no longer make artists of their own: "X feat. Y", "X ft. Y", "X featuring Y" and "X (feat. Y)" are filed under X. The track keeps its full credit and search still finds Y.
 - MusicBrainz ids in the tags (Picard) group artists and albums exactly: one artist id is one artist whatever the spelling, same-named artists with different ids stay apart, and one release id is one album. The ids are read from MP3, FLAC, Ogg/Opus and M4A files and from servers with ffprobe; existing libraries are read once more in the background for them.
+- A tag with several artists (ID3v2.4 with several values, or repeated ARTIST comments in FLAC/Ogg/Opus) lists the track under each of them; the album stays with the first. Single names are never split at `;`, `/`, `&` or commas, and servers scanned with ffprobe keep their credit whole.
 - Faster start: local tracks are cached and the saved queue and library are available at once; only changed files are read again.
 - Large queues (thousands of tracks) no longer slow the GUI; the playing position is saved with a small write.
 - Pausing no longer drops the player's connection to the app's loopback server.
