@@ -57,9 +57,18 @@ ApplicationWindow {
         return { source: item.source || "", path: item.path, title: item.title || "", artist: item.artist || "", orig: item.orig || 0 }
     }
     // Plain objects: ListModel items passed to C++ arrive as empty maps (advance() and saveQueue() would see no paths).
+    // The array is cached until the list changes (every change goes through queueChanged()), so next() and the periodic
+    // save do not rebuild thousands of objects.
+    property var queueArrayCache: null
+    property int queueRevision: 0
+    property int savedRevision: -1
+    property int savedCount: -1
+    function queueChanged() { queueArrayCache = null; ++queueRevision }
     function queueArray() {
+        if (queueArrayCache !== null) return queueArrayCache
         var result = []
         for (var i = 0; i < queueData.count; ++i) result.push(toRef(queueData.get(i)))
+        queueArrayCache = result
         return result
     }
     // Key of the playing queue item as a plain string, set together with nowPlaying. List delegates compare against it
@@ -81,14 +90,18 @@ ApplicationWindow {
     }
     // Every track of the library as track references (used by the cover's idle action).
     function allLibraryItems() {
-        var result = []
-        var artists = library.artists("")
-        for (var i = 0; i < artists.length; ++i) result = result.concat(library.artistItems(artists[i].name))
+        return library.allItems()
+    }
+    // One append call with an array; a model that notifies per item is what froze the UI on big libraries.
+    function refsOf(items) {
+        var result = new Array(items.length)
+        for (var i = 0; i < items.length; ++i) result[i] = toRef(items[i])
         return result
     }
     function fillQueue(refs) {
         queueData.clear()
-        for (var i = 0; i < refs.length; ++i) queueData.append(toRef(refs[i]))
+        if (refs.length > 0) queueData.append(refsOf(refs))
+        queueChanged()
     }
 
     // Shuffled copy of `items` with the item at `keep` first; every item remembers its original position (orig, 1-based).
@@ -124,12 +137,14 @@ ApplicationWindow {
         if (items.length === 0) return
         if (!hasTrack) { addToQueue(items); return }
         for (var i = 0; i < items.length; ++i) queueData.insert(queueIndex + 1 + i, toRef(items[i]))
+        queueChanged()
         saveSoon()
     }
     function addToQueue(items) {
         if (items.length === 0) return
         var wasEmpty = queueData.count === 0
-        for (var i = 0; i < items.length; ++i) queueData.append(toRef(items[i]))
+        queueData.append(refsOf(items))
+        queueChanged()
         if (wasEmpty) {
             queueIndex = 0
             prepareCurrent(0)
@@ -174,6 +189,7 @@ ApplicationWindow {
         var wasCurrent = index === queueIndex
         var wasPlaying = playing
         queueData.remove(index)
+        queueChanged()
         if (queueData.count === 0) { clearQueue(); return }
         if (index < queueIndex) {
             queueIndex = queueIndex - 1
@@ -187,6 +203,7 @@ ApplicationWindow {
     function moveItem(from, to) {
         if (from === to || from < 0 || to < 0 || from >= queueData.count || to >= queueData.count) return
         queueData.move(from, to, 1)
+        queueChanged()
         if (from === queueIndex) queueIndex = to
         else if (from < queueIndex && to >= queueIndex) queueIndex = queueIndex - 1
         else if (from > queueIndex && to <= queueIndex) queueIndex = queueIndex + 1
@@ -200,6 +217,7 @@ ApplicationWindow {
         player.stop()
         library.stopStreaming()
         queueData.clear()
+        queueChanged()
         queueIndex = -1
         nowPlaying = ({})
         currentKey = ""
@@ -438,7 +456,14 @@ ApplicationWindow {
     // ---- persistence: queue, current index and position are restored paused after a restart
     function saveNow() {
         if (!restored) return
+        // The list is written in full only when it changed; otherwise a small file holds the position and flags.
+        if (savedRevision === queueRevision && savedCount === queueData.count) {
+            library.saveQueuePosition(queueData.count, queueIndex, position, shuffle, repeatMode)
+            return
+        }
         library.saveQueue(queueArray(), queueIndex, position, shuffle, repeatMode)
+        savedRevision = queueRevision
+        savedCount = queueData.count
     }
     function saveSoon() { saveTimer.restart() }
     function tryRestore() {

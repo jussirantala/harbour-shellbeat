@@ -202,6 +202,24 @@ int main(int argc, char **argv)
         CHECK(!again.isAvailable(QString(), fixture.fileName()));
         CHECK(again.trackCount() == 1);
     }
+    // Position-only saves are a small overlay on the saved queue; a full save wins again.
+    {
+        Library queues;
+        QVariantList items;
+        for (const char *name : {"a.mp3", "b.mp3", "c.mp3"}) items.append(QVariantMap{{"source", ""}, {"path", name}});
+        queues.saveQueue(items, 0, 0, false, 0);
+        queues.saveQueuePosition(3, 2, 12345, true, 1);
+        QVariantMap loaded = queues.loadQueue();
+        CHECK(loaded.value("index").toInt() == 2 && loaded.value("position").toLongLong() == 12345);
+        CHECK(loaded.value("shuffle").toBool() && loaded.value("repeat").toInt() == 1 && loaded.value("items").toList().size() == 3);
+        queues.saveQueuePosition(7, 1, 99, false, 2); // belongs to a different list: ignored, the full file stands
+        loaded = queues.loadQueue();
+        CHECK(loaded.value("index").toInt() == 0 && loaded.value("position").toLongLong() == 0);
+        queues.saveQueue(items, 1, 500, false, 0);
+        loaded = queues.loadQueue();
+        CHECK(loaded.value("index").toInt() == 1 && loaded.value("position").toLongLong() == 500 && !loaded.value("shuffle").toBool());
+        CHECK(queues.allItems().size() == queues.trackCount());
+    }
     // Removing a server forgets its pinned host key, unless another server still uses that host and port.
     {
         SftpSource a, b, c;

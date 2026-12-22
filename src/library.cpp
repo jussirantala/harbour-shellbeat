@@ -1,5 +1,8 @@
 #include "library.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
+
 #include "coverprovider.h"
 #include "ffprobe.h"
 #include "m3u.h"
@@ -730,6 +733,14 @@ QVariantList Library::artistItems(const QString &artist) const
     return result;
 }
 
+QVariantList Library::allItems() const
+{
+    QVariantList result;
+    result.reserve(m_scan.tracks.size());
+    for (int row = 0; row < m_scan.tracks.size(); ++row) result.append(itemFor(row));
+    return result;
+}
+
 bool Library::isAvailable(const QString &source, const QString &path) const { return rowFor(source, path) >= 0; }
 
 QUrl Library::urlFor(const QString &source, const QString &path)
@@ -848,6 +859,7 @@ QVariantMap Library::infoFor(const QString &source, const QString &path) const
 }
 
 namespace {
+QString queuePositionFilePath() { return QDir(SourceStore::dataDirectory()).filePath(QStringLiteral("queue-position.json")); }
 QString queueFilePath() { return QDir(SourceStore::dataDirectory()).filePath(QStringLiteral("queue.json")); }
 
 TrackRef refFromVariant(const QVariant &value)
@@ -875,6 +887,18 @@ void Library::saveQueue(const QVariantList &items, int index, qint64 positionMs,
     file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
     file.write(serializeQueue(state));
     file.commit();
+    QFile::remove(queuePositionFilePath()); // the full file is the newest state now
+}
+
+void Library::saveQueuePosition(int count, int index, qint64 positionMs, bool shuffle, int repeat)
+{
+    QSaveFile file(queuePositionFilePath());
+    if (!file.open(QIODevice::WriteOnly)) return;
+    file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+    file.write(QJsonDocument(QJsonObject{{QStringLiteral("count"), count}, {QStringLiteral("index"), index},
+                                         {QStringLiteral("position"), double(qMax<qint64>(0, positionMs))},
+                                         {QStringLiteral("shuffle"), shuffle}, {QStringLiteral("repeat"), repeat}}).toJson(QJsonDocument::Compact));
+    file.commit();
 }
 
 QVariantMap Library::loadQueue() const
@@ -882,6 +906,17 @@ QVariantMap Library::loadQueue() const
     QueueState state;
     QFile file(queueFilePath());
     if (file.open(QIODevice::ReadOnly)) state = parseQueue(file.read(64 * 1024 * 1024));
+    QFile positionFile(queuePositionFilePath());
+    if (!state.items.isEmpty() && positionFile.open(QIODevice::ReadOnly)) {
+        const QJsonObject o = QJsonDocument::fromJson(positionFile.read(4096)).object();
+        const int repeat = o.value(QStringLiteral("repeat")).toInt(-1);
+        if (o.value(QStringLiteral("count")).toInt(-1) == state.items.size() && repeat >= 0 && repeat <= 2) {
+            state.index = qBound(0, o.value(QStringLiteral("index")).toInt(), state.items.size() - 1);
+            state.positionMs = qMax<qint64>(0, qint64(o.value(QStringLiteral("position")).toDouble()));
+            state.shuffle = o.value(QStringLiteral("shuffle")).toBool();
+            state.repeat = repeat;
+        }
+    }
     QVariantList items;
     for (const TrackRef &ref : state.items) {
         items.append(QVariantMap{{QStringLiteral("source"), ref.sourceId}, {QStringLiteral("path"), ref.path},

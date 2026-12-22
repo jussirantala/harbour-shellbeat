@@ -170,6 +170,8 @@ public:
     // Track references {source, path, title, artist, duration} of an album / of all albums of an artist, in play order.
     Q_INVOKABLE QVariantList albumItems(const QString &albumKey) const;
     Q_INVOKABLE QVariantList artistItems(const QString &artist) const;
+    // Every available track as track references, in one pass (the cover's shuffle-all action).
+    Q_INVOKABLE QVariantList allItems() const;
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
     Q_INVOKABLE QUrl urlFor(const QString &source, const QString &path);
     // Read-ahead state of the playing remote track for the buffering indicator: active, underrun (the player has
@@ -192,6 +194,9 @@ public:
     // Queue persistence (private data directory). items: track references.
     Q_INVOKABLE void saveQueue(const QVariantList &items, int index, qint64 positionMs, bool shuffle, int repeat);
     // {items, index, position, shuffle, repeat}
+    // Small write for changes that do not touch the list (position, current item, shuffle, repeat). `count` must be
+    // the item count of the last saveQueue; loadQueue ignores a mismatching file.
+    Q_INVOKABLE void saveQueuePosition(int count, int index, qint64 positionMs, bool shuffle, int repeat);
     Q_INVOKABLE QVariantMap loadQueue() const;
     // Index to play after `current` (see advanceIndex): step +1/-1, repeat 0 off / 1 all / 2 one; -1 = stop.
     Q_INVOKABLE int advance(const QVariantList &items, int current, int step, int repeat, bool userInitiated) const;

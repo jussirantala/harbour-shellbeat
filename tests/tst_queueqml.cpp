@@ -66,7 +66,11 @@ public:
                            {QStringLiteral("shuffle"), false}, {QStringLiteral("repeat"), 0}};
     Q_INVOKABLE QVariantMap loadQueue() const { return savedQueue; }
     int queueSaves = 0;
+    int positionSaves = 0;
+    QVariantList everyItem;
+    Q_INVOKABLE QVariantList allItems() const { return everyItem; }
     Q_INVOKABLE void saveQueue(const QVariantList &, int, qint64, bool, int) { ++queueSaves; }
+    Q_INVOKABLE void saveQueuePosition(int, int, qint64, bool, int) { ++positionSaves; }
     int streamStops = 0;
     Q_INVOKABLE void stopStreaming() { ++streamStops; }
     QVariantMap stream; // what the read-ahead cache reports
@@ -831,6 +835,49 @@ int queueRestoresBeforeTheIndexIsReady()
     return 0;
 }
 
+// Large queues: one bulk append, a cached array that follows every change, and small position-only saves.
+int largeQueueStaysCheap()
+{
+    QueueLibraryStub library;
+    library.busy = false;
+    for (int i = 0; i < 5000; ++i)
+        library.everyItem.append(QVariantMap{{QStringLiteral("path"), QStringLiteral("t%1.mp3").arg(i)}, {QStringLiteral("title"), QStringLiteral("T%1").arg(i)}});
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/harbour-shellbeat.qml")));
+    QScopedPointer<QObject> window(component.create());
+    CHECK(window);
+    QVariant all;
+    CHECK(QMetaObject::invokeMethod(window.data(), "allLibraryItems", Q_RETURN_ARG(QVariant, all)));
+    CHECK(all.value<QJSValue>().property(QStringLiteral("length")).toInt() == 5000);
+    CHECK(QMetaObject::invokeMethod(window.data(), "fillQueue", Q_ARG(QVariant, all)));
+    CHECK(window->property("queueCount").toInt() == 5000);
+    auto arrayLength = [&] {
+        QVariant array;
+        CHECK(QMetaObject::invokeMethod(window.data(), "queueArray", Q_RETURN_ARG(QVariant, array)));
+        return array.value<QJSValue>().property(QStringLiteral("length")).toInt();
+    };
+    CHECK(arrayLength() == 5000);
+    CHECK(QMetaObject::invokeMethod(window.data(), "removeAt", Q_ARG(QVariant, 10)));
+    CHECK(arrayLength() == 4999); // the cache follows a removal
+    CHECK(QMetaObject::invokeMethod(window.data(), "moveItem", Q_ARG(QVariant, 0), Q_ARG(QVariant, 5)));
+    CHECK(arrayLength() == 4999);
+    const QVariant extra = QVariantList{QVariantMap{{QStringLiteral("path"), QStringLiteral("extra.mp3")}}};
+    CHECK(QMetaObject::invokeMethod(window.data(), "addToQueue", Q_ARG(QVariant, extra)));
+    CHECK(arrayLength() == 5000 && window->property("queueCount").toInt() == 5000);
+    // The first save writes the list, a second one with no change writes only the position.
+    CHECK(window->setProperty("restored", true));
+    CHECK(QMetaObject::invokeMethod(window.data(), "saveNow"));
+    CHECK(library.queueSaves == 1 && library.positionSaves == 0);
+    CHECK(QMetaObject::invokeMethod(window.data(), "saveNow"));
+    CHECK(library.queueSaves == 1 && library.positionSaves == 1);
+    CHECK(QMetaObject::invokeMethod(window.data(), "removeAt", Q_ARG(QVariant, 3)));
+    CHECK(QMetaObject::invokeMethod(window.data(), "saveNow"));
+    CHECK(library.queueSaves == 2);
+    std::puts("Large queue: bulk fill, cached array and position-only saves");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
@@ -842,7 +889,8 @@ int main(int argc, char **argv)
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
         || libraryPageOpensAlbumWithItsLabel()
-        || queueRestoresBeforeTheIndexIsReady();
+        || queueRestoresBeforeTheIndexIsReady()
+        || largeQueueStaysCheap();
 }
 
 #include "tst_queueqml.moc"
