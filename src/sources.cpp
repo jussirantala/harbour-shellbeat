@@ -86,6 +86,8 @@ QVector<SftpSource> loadSources()
         s.useKey = settings.value(QStringLiteral("useKey")).toBool();
         s.scanMode = settings.value(QStringLiteral("scanMode")).toInt() == 1 ? 1 : 0;
         s.enabled = settings.value(QStringLiteral("enabled"), true).toBool(); // sources saved before 0.4.3 stay on
+        s.altHost = settings.value(QStringLiteral("altHost")).toString();
+        s.altPort = settings.value(QStringLiteral("altPort"), 0).toInt();
         result.append(s);
     }
     settings.endArray();
@@ -109,6 +111,8 @@ void saveSources(const QVector<SftpSource> &sources)
         settings.setValue(QStringLiteral("useKey"), s.useKey);
         settings.setValue(QStringLiteral("scanMode"), s.scanMode);
         settings.setValue(QStringLiteral("enabled"), s.enabled);
+        settings.setValue(QStringLiteral("altHost"), s.altHost);
+        settings.setValue(QStringLiteral("altPort"), s.altPort);
     }
     settings.endArray();
     settings.sync();
@@ -204,6 +208,49 @@ QString importKey(const QString &id, const QString &sourcePath)
         return QStringLiteral("The file is not a PEM or OpenSSH private key");
     if (!writePrivateFile(keyFilePath(id), data)) return QStringLiteral("Cannot store the key");
     return {};
+}
+
+bool parseAddress(const QString &text, QString *host, int *port)
+{
+    const QString t = text.trimmed();
+    QString h;
+    QString portText;
+    if (t.startsWith(QLatin1Char('['))) {
+        const int close = t.indexOf(QLatin1Char(']'));
+        if (close < 2) return false;
+        h = t.mid(1, close - 1);
+        const QString rest = t.mid(close + 1);
+        if (!rest.isEmpty()) {
+            if (!rest.startsWith(QLatin1Char(':'))) return false;
+            portText = rest.mid(1);
+            if (portText.isEmpty()) return false;
+        }
+    } else if (t.count(QLatin1Char(':')) == 1) {
+        h = t.left(t.indexOf(QLatin1Char(':')));
+        portText = t.mid(t.indexOf(QLatin1Char(':')) + 1);
+        if (portText.isEmpty()) return false;
+    } else {
+        h = t; // a name, an IPv4 address or a bare IPv6 address
+    }
+    int number = 0;
+    if (!portText.isEmpty()) {
+        bool ok = false;
+        number = portText.toInt(&ok);
+        if (!ok || number < 1 || number > 65535) return false;
+    }
+    if (h.isEmpty() || h.contains(QLatin1Char('/')) || h.contains(QChar(0))) return false;
+    for (const QChar ch : h) {
+        if (ch.isSpace()) return false;
+    }
+    *host = h;
+    *port = number;
+    return true;
+}
+
+QString formatAddress(const QString &host, int port)
+{
+    const QString h = host.contains(QLatin1Char(':')) ? QLatin1Char('[') + host + QLatin1Char(']') : host;
+    return port > 0 ? h + QLatin1Char(':') + QString::number(port) : (host.contains(QLatin1Char(':')) ? host : h);
 }
 
 SshTarget targetFor(const SftpSource &source)

@@ -1,4 +1,5 @@
 #include "coverprovider.h"
+#include "sourceconnect.h"
 
 #include "coverart.h"
 #include "onlinemeta.h"
@@ -142,7 +143,7 @@ bool remoteSession(const QString &sourceId, SshClient **client)
         if (now - connectFailures.value(sourceId, 0) < connectRetryMs) return false;
         std::unique_ptr<SshClient> fresh(new SshClient);
         QString error;
-        if (fresh->open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok
+        if (SourceConnect::openSource(*fresh, source, &error) != SshClient::Ok
             || !fresh->openSftp(&error)) {
             connectFailures.insert(sourceId, QDateTime::currentMSecsSinceEpoch());
             return false;

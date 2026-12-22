@@ -14,6 +14,11 @@ Page {
     property bool changedKey: false
     property string keyMessage
     property string saveError
+    property string altMessage // result of testing the alternative address
+    property bool altOk: false
+    property bool altMismatch: false
+    property string altFingerprint // the key the alternative address presents when it differs from the main address's key
+    property string altTrustedFingerprint
 
     function fields() {
         return {
@@ -21,6 +26,7 @@ Page {
             name: nameField.text,
             host: hostField.text,
             port: parseInt(portField.text),
+            alternative: altField.text,
             user: userField.text,
             root: rootField.text,
             useKey: authBox.currentIndex === 1,
@@ -39,6 +45,17 @@ Page {
             page.pendingFingerprint = needsTrust ? fingerprint : ""
             page.changedFingerprint = changedKey ? fingerprint : ""
             page.trustedFingerprint = changedKey ? library.trustedHostKey(hostField.text, parseInt(portField.text)) : ""
+        }
+    }
+
+    Connections {
+        target: library
+        onAlternativeTestFinished: {
+            page.altOk = ok
+            page.altMessage = message
+            page.altMismatch = mismatch
+            page.altFingerprint = mismatch ? presentedFingerprint : ""
+            page.altTrustedFingerprint = mismatch ? mainFingerprint : ""
         }
     }
 
@@ -99,6 +116,17 @@ Page {
                     EnterKey.iconSource: "image://theme/icon-m-enter-next"
                     EnterKey.onClicked: userField.focus = true
                 }
+            }
+            TextField {
+                id: altField
+                width: parent.width
+                label: qsTr("Alternative address")
+                placeholderText: label
+                description: qsTr("Used when the main address can't be reached, for example over a VPN.")
+                text: draft.alternative
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhUrlCharactersOnly
+                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.onClicked: userField.focus = true
             }
             TextField {
                 id: userField
@@ -186,6 +214,9 @@ Page {
                     page.pendingFingerprint = ""
                     page.changedFingerprint = ""
                     page.changedKey = false
+                    page.altMessage = ""
+                    page.altMismatch = false
+                    page.altFingerprint = ""
                     library.testConnection(page.fields())
                 }
             }
@@ -197,7 +228,37 @@ Page {
                 color: page.changedKey ? Theme.highlightColor : page.testOk ? Theme.highlightColor : Theme.secondaryHighlightColor
                 font.bold: page.changedKey
                 textFormat: Text.PlainText
-                text: page.testMessage
+                text: altField.text.trim() !== "" && page.testMessage !== "" ? qsTr("Main address: %1").arg(page.testMessage) : page.testMessage
+            }
+            Label {
+                visible: page.altMessage !== ""
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: page.altMismatch || page.altOk ? Theme.highlightColor : Theme.secondaryHighlightColor
+                font.bold: page.altMismatch
+                textFormat: Text.PlainText
+                text: qsTr("Alternative address: %1").arg(page.altMessage)
+            }
+            Column {
+                visible: page.altFingerprint !== ""
+                width: parent.width
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.WrapAnywhere
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    textFormat: Text.PlainText
+                    text: qsTr("Trusted key of the main address:") + "\n" + page.altTrustedFingerprint + "\n\n" + qsTr("Key the alternative address presents:") + "\n" + page.altFingerprint
+                }
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.Wrap
+                    color: Theme.secondaryHighlightColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    text: qsTr("The alternative address is only used when it presents the same key as the main address. If this is the same server, fix the key on the main address first; otherwise check the address.")
+                }
             }
             Column {
                 visible: page.pendingFingerprint !== ""

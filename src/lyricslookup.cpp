@@ -1,4 +1,5 @@
 #include "lyricslookup.h"
+#include "sourceconnect.h"
 
 #include "onlinemeta.h"
 #include "sources.h"
@@ -45,7 +46,7 @@ void LyricsThread::run()
         SshClient client;
         QString error;
         if (SourceStore::findSource(ref.sourceId, &source) && source.enabled
-            && client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) == SshClient::Ok
+            && SourceConnect::openSource(client, source, &error) == SshClient::Ok
             && client.openSftp(&error)) {
             SshClient::File file;
             if (client.openFile(ref.path, &file, &error)) {

@@ -1,4 +1,5 @@
 #include "library.h"
+#include "sourceconnect.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -202,6 +203,52 @@ void Library::requestLyrics(const QString &source, const QString &path)
 
 void ConnectionTestThread::run()
 {
+    testMain();
+    if (m_source.hasAlternative() && !m_cancel) testAlternative();
+}
+
+void ConnectionTestThread::testAlternative()
+{
+    alternativeTested = true;
+    mainFingerprint = SourceStore::trustedFingerprint(m_source.host, m_source.port);
+    if (mainFingerprint.isEmpty()) {
+        // The alternative is only ever used with the key pinned for the main address.
+        alternativeMessage = Library::tr("Trust the host key of the main address first. The alternative address is only used when it presents the same key.");
+        return;
+    }
+    SshTarget target = m_target;
+    target.host = m_source.altHost;
+    target.port = m_source.alternativePort();
+    target.connectTimeoutMs = 3000;
+    SshClient client;
+    QString error;
+    switch (client.open(target, mainFingerprint, &error)) {
+    case SshClient::Ok: break;
+    case SshClient::HostKeyMismatch:
+        alternativeMismatch = true;
+        alternativeFingerprint = client.hostKeyFingerprint();
+        alternativeMessage = Library::tr("WARNING: the alternative address (%1) presents a different host key than the main address. It will not be used.")
+                                 .arg(SourceStore::formatAddress(m_source.altHost, m_source.alternativePort()));
+        return;
+    default:
+        alternativeMessage = error;
+        return;
+    }
+    // Same key as the main address: remember it for this host and port too.
+    if (SourceStore::trustedFingerprint(m_source.altHost, m_source.alternativePort()) != mainFingerprint)
+        SourceStore::trustFingerprint(m_source.altHost, m_source.alternativePort(), mainFingerprint);
+    if (!client.openSftp(&error)) { alternativeMessage = error; return; }
+    SftpEntry root;
+    if (!client.statFile(m_source.root, &root, &error) || !root.isDir) {
+        alternativeMessage = Library::tr("Connected, but the music folder was not found.");
+        return;
+    }
+    alternativeOk = true;
+    alternativeMessage = Library::tr("Connected. Music folder found.");
+}
+
+void ConnectionTestThread::testMain()
+{
     SshClient client;
     QString error;
     switch (client.open(m_target, SourceStore::trustedFingerprint(m_source.host, m_source.port), &error)) {
@@ -241,6 +288,7 @@ Library::Library(QObject *parent)
       m_sources(SourceStore::loadSources())
 {
     SourceStore::removeOrphanKeys();
+    new SourceConnect::NetworkWatcher(this); // a network change makes the next connection try both addresses again
     m_stream.start();
     m_localCacheValid = m_settings.value(localCacheVersionKey, 0).toInt() == localCacheVersion;
     loadCachedLocalTracks();
@@ -765,7 +813,7 @@ void EncoderCheckThread::run()
 {
     SshClient client;
     QString error;
-    if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok) {
+    if (SourceConnect::openSource(client, source, &error) != SshClient::Ok) {
         state = Library::EncoderFailed;
         detail = error.isEmpty() ? Library::tr("cannot connect to the server") : error;
         return;
@@ -1130,7 +1178,10 @@ QVariantMap Library::trackInfo(int row) const
     if (!t.sourceId.isEmpty()) {
         source = tr("SFTP");
         for (const SftpSource &s : m_sources) {
-            if (s.id == t.sourceId) source = tr("SFTP") + QStringLiteral(" · ") + s.name;
+            if (s.id == t.sourceId) {
+                source = tr("SFTP") + QStringLiteral(" · ") + s.name;
+                if (SourceConnect::AddressPreference::shared().alternativeInUse(s.id)) source += QStringLiteral(" · ") + tr("Alternative address");
+            }
         }
     }
     const QString &albumKey = m_albumIndex.keyForRow(row);
@@ -1196,6 +1247,7 @@ QVariantMap Library::sourceDraft(const QString &id) const
     return QVariantMap{{QStringLiteral("id"), s.id}, {QStringLiteral("name"), s.name}, {QStringLiteral("host"), s.host},
                        {QStringLiteral("port"), s.port}, {QStringLiteral("user"), s.user}, {QStringLiteral("root"), s.root},
                        {QStringLiteral("useKey"), s.useKey}, {QStringLiteral("scanMode"), s.scanMode},
+                       {QStringLiteral("alternative"), s.hasAlternative() ? SourceStore::formatAddress(s.altHost, s.altPort) : QString()},
                        {QStringLiteral("existing"), existing}};
 }
 
@@ -1220,11 +1272,23 @@ SftpSource Library::sourceFromFields(const QVariantMap &f, QString *error) const
     s.root = f.value(QStringLiteral("root")).toString().trimmed();
     s.useKey = f.value(QStringLiteral("useKey")).toBool();
     s.scanMode = f.value(QStringLiteral("scanMode")).toInt() == 1 ? 1 : 0;
+    const QString alternative = f.value(QStringLiteral("alternative")).toString().trimmed();
+    bool alternativeValid = true;
+    if (!alternative.isEmpty()) {
+        alternativeValid = SourceStore::parseAddress(alternative, &s.altHost, &s.altPort);
+        // The same address as the main one is no alternative.
+        if (alternativeValid && s.altHost.compare(s.host, Qt::CaseInsensitive) == 0 && (s.altPort == 0 || s.altPort == s.port)) {
+            s.altHost.clear();
+            s.altPort = 0;
+        }
+        if (alternativeValid && s.altPort == s.port) s.altPort = 0; // "same as the main port" is stored as such
+    }
     if (!SourceStore::isValidId(s.id)) *error = tr("Invalid source");
     else if (s.host.isEmpty() || s.host.contains(QLatin1Char('/')) || s.host.contains(QChar(0))) *error = tr("Enter a host name");
     else if (s.port < 1 || s.port > 65535) *error = tr("The port must be between 1 and 65535");
     else if (s.user.isEmpty()) *error = tr("Enter a user name");
     else if (s.root.isEmpty()) *error = tr("Enter the remote music folder");
+    else if (!alternativeValid) *error = tr("Enter the alternative address as a host name or address, optionally followed by :port");
     else if (s.name.isEmpty()) s.name = s.host;
     return s;
 }
@@ -1237,8 +1301,10 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     if (!error.isEmpty()) return error;
     if (source.useKey && !SourceStore::hasKey(source.id)) return tr("Import a private key file");
     bool replaced = false;
+    SftpSource previous;
     for (SftpSource &existing : m_sources) {
         if (existing.id != source.id) continue;
+        previous = existing;
         const bool wasEnabled = existing.enabled; // editing does not switch a source on or off
         existing = source;
         existing.enabled = wasEnabled;
@@ -1259,9 +1325,23 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     SourceStore::saveSources(m_sources);
     m_encoders.remove(source.id);
     m_originalAllowed.remove(source.id);
+    // The address that worked last may not exist any more; the pin of an alternative address nobody uses goes away.
+    SourceConnect::AddressPreference::shared().forget(source.id);
+    if (replaced && previous.hasAlternative()) forgetUnusedPin(previous.altHost, previous.alternativePort());
     emit sourcesChanged();
     rescan();
     return {};
+}
+
+void Library::forgetUnusedPin(const QString &host, int port)
+{
+    const auto same = [&](const QString &otherHost, int otherPort) {
+        return otherPort == port && otherHost.compare(host, Qt::CaseInsensitive) == 0;
+    };
+    const bool used = std::any_of(m_sources.cbegin(), m_sources.cend(), [&](const SftpSource &other) {
+        return same(other.host, other.port) || (other.hasAlternative() && same(other.altHost, other.alternativePort()));
+    });
+    if (!used) SourceStore::forgetFingerprint(host, port);
 }
 
 void Library::removeSftpSource(const QString &id)
@@ -1275,12 +1355,11 @@ void Library::removeSftpSource(const QString &id)
         const SftpSource removed = m_sources.at(i);
         m_sources.remove(i);
         SourceStore::saveSources(m_sources);
-        // The pinned host key goes with the last server that uses that host and port, so a re-installed server can be
-        // added again.
-        const bool hostStillUsed = std::any_of(m_sources.cbegin(), m_sources.cend(), [&](const SftpSource &other) {
-            return other.port == removed.port && other.host.compare(removed.host, Qt::CaseInsensitive) == 0;
-        });
-        if (!hostStillUsed) SourceStore::forgetFingerprint(removed.host, removed.port);
+        // The pinned host key goes with the last server that uses that host and port (as its main or alternative
+        // address), so a re-installed server can be added again.
+        forgetUnusedPin(removed.host, removed.port);
+        if (removed.hasAlternative()) forgetUnusedPin(removed.altHost, removed.alternativePort());
+        SourceConnect::AddressPreference::shared().forget(id);
         m_encoders.remove(id);
         m_originalAllowed.remove(id);
         SourceStore::removeSourceData(id);
@@ -1319,6 +1398,9 @@ void Library::testConnection(const QVariantMap &fields)
         m_test = nullptr;
         emit testChanged();
         emit testFinished(test->ok, test->message, test->fingerprint, test->needsTrust, test->changedKey);
+        if (test->alternativeTested)
+            emit alternativeTestFinished(test->alternativeOk, test->alternativeMessage, test->alternativeFingerprint,
+                                         test->mainFingerprint, test->alternativeMismatch);
         test->deleteLater();
     });
     test->start();

@@ -1,5 +1,6 @@
 // Exercise the real browsing API against synthetic cache rows, with no SSH connections.
 #include "library.h"
+#include "sourceconnect.h"
 #include "trackcache.h"
 
 #include <QCoreApplication>
@@ -316,6 +317,81 @@ int main(int argc, char **argv)
         fields["password"] = "secret";
         CHECK(keys.saveSftpSource(fields).isEmpty());
         CHECK(!SourceStore::hasKey(k.id));
+    }
+    // Alternative address: stored with the source, validated, pinned and unpinned with the server, and never part of the
+    // identity of its tracks.
+    {
+        SftpSource a, other;
+        a.id = SourceStore::newId(); a.name = "alt"; a.host = "main.invalid"; a.port = 22; a.user = "u"; a.root = "/m";
+        a.altHost = "vpn.invalid"; a.altPort = 2200;
+        other.id = SourceStore::newId(); other.name = "other"; other.host = "vpn.invalid"; other.port = 2200; other.user = "u"; other.root = "/m";
+        const LocalTrack song = track("/m/song.mp3", "Song", "Artist", "Album", "", 1);
+        {
+            TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
+            CHECK(cache.store(a.id, {song}));
+        }
+        SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{a});
+        Library withAlt;
+        const auto settle = [&] {
+            for (int i = 0; i < 100 && withAlt.scanning(); ++i) {
+                QEventLoop wait;
+                QTimer::singleShot(50, &wait, &QEventLoop::quit);
+                wait.exec();
+            }
+        };
+        settle();
+        CHECK(withAlt.isAvailable(a.id, song.path));
+        CHECK(withAlt.sourceDraft(a.id).value("alternative").toString() == "vpn.invalid:2200");
+        const QString albumKey = withAlt.infoFor(a.id, song.path).value("albumKey").toString();
+        // The source line says so when the alternative address is the one in use.
+        CHECK(!withAlt.infoFor(a.id, song.path).value("source").toString().contains("Alternative address"));
+        SourceConnect::AddressPreference::shared().worked(a.id, SourceConnect::Alternative);
+        CHECK(withAlt.infoFor(a.id, song.path).value("source").toString().endsWith("alt · Alternative address"));
+        SourceConnect::AddressPreference::shared().worked(a.id, SourceConnect::Main);
+        CHECK(!withAlt.infoFor(a.id, song.path).value("source").toString().contains("Alternative address"));
+
+        // Pins of the main and the alternative address; a server that uses the alternative host as its main address keeps it.
+        SourceStore::trustFingerprint("main.invalid", 22, "SHA256:key");
+        SourceStore::trustFingerprint("vpn.invalid", 2200, "SHA256:key");
+        QVariantMap fields{{"id", a.id}, {"name", "alt"}, {"host", "main.invalid"}, {"port", 22}, {"user", "u"}, {"root", "/m"},
+                           {"useKey", false}, {"scanMode", 1}, {"password", ""}, {"passphrase", ""}, {"alternative", "vpn.invalid:2200"}};
+        // Bad input is refused; the same address as the main one is no alternative.
+        fields["alternative"] = "bad address";
+        CHECK(!withAlt.saveSftpSource(fields).isEmpty());
+        fields["alternative"] = "vpn.invalid:99999";
+        CHECK(!withAlt.saveSftpSource(fields).isEmpty());
+        fields["alternative"] = "MAIN.invalid:22";
+        CHECK(withAlt.saveSftpSource(fields).isEmpty());
+        CHECK(withAlt.sourceDraft(a.id).value("alternative").toString().isEmpty());
+        CHECK(withAlt.trustedHostKey("vpn.invalid", 2200).isEmpty()); // nobody uses it any more
+        settle();
+        // Changing the address changes neither the source id nor what the library holds for it.
+        fields["alternative"] = "10.8.0.2"; // no port: the main port
+        CHECK(withAlt.saveSftpSource(fields).isEmpty());
+        settle();
+        CHECK(withAlt.sourceDraft(a.id).value("alternative").toString() == "10.8.0.2");
+        CHECK(withAlt.isAvailable(a.id, song.path) && withAlt.trackCount() >= 1);
+        CHECK(withAlt.infoFor(a.id, song.path).value("albumKey").toString() == albumKey);
+        SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{other});
+        Library second;
+        for (int i = 0; i < 100 && second.scanning(); ++i) {
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        fields["alternative"] = "vpn.invalid:2200";
+        CHECK(second.saveSftpSource(fields).isEmpty());
+        for (int i = 0; i < 100 && second.scanning(); ++i) {
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        SourceStore::trustFingerprint("vpn.invalid", 2200, "SHA256:key");
+        second.removeSftpSource(a.id); // main.invalid is free; vpn.invalid:2200 is still the main address of "other"
+        CHECK(second.trustedHostKey("main.invalid", 22).isEmpty());
+        CHECK(second.trustedHostKey("vpn.invalid", 2200) == "SHA256:key");
+        second.removeSftpSource(other.id);
+        CHECK(second.trustedHostKey("vpn.invalid", 2200).isEmpty());
     }
     std::puts("tst_library: all checks passed");
     return 0;

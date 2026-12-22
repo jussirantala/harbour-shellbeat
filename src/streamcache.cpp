@@ -1,4 +1,5 @@
 #include "streamcache.h"
+#include "sourceconnect.h"
 
 #include "mp4boxes.h"
 #include "sshclient.h"
@@ -39,7 +40,7 @@ void downloadFile(StreamJob &job, const StreamCache::Request &request, const QSt
     SshClient client;
     QString error;
     if (out.isCancelled()) return;
-    if (client.open(SourceStore::targetFor(request.source), SourceStore::trustedFingerprint(request.source.host, request.source.port), &error) != SshClient::Ok) {
+    if (SourceConnect::openSource(client, request.source, &error) != SshClient::Ok) {
         out.fail(GrowingFile::ConnectFailure);
         return;
     }
@@ -92,7 +93,7 @@ void downloadTranscode(StreamJob &job, const StreamCache::Request &request)
     const QByteArray command = ffmpegTranscodeCommand(request.path, request.startSeconds, request.kbps);
     SshClient client;
     QString error;
-    if (command.isEmpty() || client.open(SourceStore::targetFor(request.source), SourceStore::trustedFingerprint(request.source.host, request.source.port), &error) != SshClient::Ok) {
+    if (command.isEmpty() || SourceConnect::openSource(client, request.source, &error) != SshClient::Ok) {
         out.fail(GrowingFile::ConnectFailure);
         return;
     }

@@ -13,7 +13,6 @@
 #include <unistd.h>
 
 namespace {
-constexpr int connectTimeoutMs = 15000;
 constexpr int sessionTimeoutMs = 30000;
 constexpr int execIdleTimeoutMs = 120000;
 
@@ -23,7 +22,7 @@ bool libraryReady()
     return ready;
 }
 
-int connectSocket(const QString &host, int port, QString *error)
+int connectSocket(const QString &host, int port, int timeoutMs, const std::atomic_bool &aborted, QString *error)
 {
     addrinfo hints = {};
     hints.ai_family = AF_UNSPEC;
@@ -41,10 +40,17 @@ int connectSocket(const QString &host, int port, QString *error)
         fcntl(fd, F_SETFL, flags | O_NONBLOCK);
         bool connected = connect(fd, a->ai_addr, a->ai_addrlen) == 0;
         if (!connected && errno == EINPROGRESS) {
+            // Wait in short slices so that an abort is noticed quickly.
+            int waited = 0, ready = 0;
             pollfd p = {fd, POLLOUT, 0};
+            while (waited < timeoutMs && !aborted.load()) {
+                ready = poll(&p, 1, qMin(100, timeoutMs - waited));
+                if (ready != 0) break;
+                waited += 100;
+            }
             int soError = 0;
             socklen_t length = sizeof soError;
-            connected = poll(&p, 1, connectTimeoutMs) == 1 && getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &length) == 0 && soError == 0;
+            connected = ready == 1 && !aborted.load() && getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &length) == 0 && soError == 0;
         }
         if (connected) {
             fcntl(fd, F_SETFL, flags);
@@ -87,7 +93,29 @@ void SshClient::close()
         libssh2_session_free(m_session);
         m_session = nullptr;
     }
+    std::lock_guard<std::mutex> lock(m_socketMutex);
     if (m_socket >= 0) { ::close(m_socket); m_socket = -1; }
+}
+
+void SshClient::abort()
+{
+    m_aborted = true;
+    std::lock_guard<std::mutex> lock(m_socketMutex);
+    if (m_socket >= 0) ::shutdown(m_socket, SHUT_RDWR); // a handshake or login in progress fails at once
+}
+
+void SshClient::takeFrom(SshClient &other)
+{
+    close();
+    std::lock_guard<std::mutex> lock(other.m_socketMutex);
+    m_socket = other.m_socket;
+    m_session = other.m_session;
+    m_sftp = other.m_sftp;
+    m_fingerprint = other.m_fingerprint;
+    other.m_socket = -1;
+    other.m_session = nullptr;
+    other.m_sftp = nullptr;
+    m_aborted = false;
 }
 
 SshClient::Status SshClient::open(const SshTarget &target, const QString &trustedFingerprint, QString *error)
@@ -95,8 +123,14 @@ SshClient::Status SshClient::open(const SshTarget &target, const QString &truste
     close();
     m_fingerprint.clear();
     if (!libraryReady()) { *error = QStringLiteral("SSH library initialisation failed"); return ProtocolError; }
-    m_socket = connectSocket(target.host, target.port, error);
-    if (m_socket < 0) return ConnectFailed;
+    if (m_aborted) { *error = QStringLiteral("Cancelled"); return ConnectFailed; }
+    const int socketFd = connectSocket(target.host, target.port, target.connectTimeoutMs, m_aborted, error);
+    if (socketFd < 0) return ConnectFailed;
+    {
+        std::lock_guard<std::mutex> lock(m_socketMutex);
+        m_socket = socketFd;
+    }
+    if (m_aborted) { *error = QStringLiteral("Cancelled"); return ConnectFailed; }
     m_session = libssh2_session_init();
     if (!m_session) { *error = QStringLiteral("Cannot create SSH session"); return ProtocolError; }
     libssh2_session_set_timeout(m_session, sessionTimeoutMs);

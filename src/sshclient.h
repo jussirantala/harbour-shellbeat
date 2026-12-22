@@ -6,6 +6,7 @@
 #include <QVector>
 #include <atomic>
 #include <functional>
+#include <mutex>
 
 struct _LIBSSH2_SESSION;
 struct _LIBSSH2_SFTP;
@@ -19,6 +20,7 @@ struct SshTarget {
     QString password;   // password auth
     QString keyPath;    // private key file (key auth)
     QString passphrase; // optional key passphrase
+    int connectTimeoutMs = 15000; // time allowed to open the TCP connection
 };
 
 struct SftpEntry {
@@ -46,6 +48,12 @@ public:
     Status open(const SshTarget &target, const QString &trustedFingerprint, QString *error);
     void close();
     QString hostKeyFingerprint() const { return m_fingerprint; }
+    // Ends an open() running on another thread as soon as possible (it then fails) and keeps later opens from starting.
+    void abort();
+    // Moves the connection of another client here (the other one is left closed).
+    void takeFrom(SshClient &other);
+    // For a client that did not connect: remember the fingerprint reported by another attempt.
+    void rememberFingerprint(const QString &fingerprint) { m_fingerprint = fingerprint; }
 
     bool openSftp(QString *error);
     bool listDirectory(const QString &path, QVector<SftpEntry> *entries, QString *error);
@@ -82,6 +90,8 @@ private:
     _LIBSSH2_SESSION *m_session = nullptr;
     _LIBSSH2_SFTP *m_sftp = nullptr;
     QString m_fingerprint;
+    std::atomic_bool m_aborted{false};
+    std::mutex m_socketMutex; // guards publishing, shutting down and closing the socket across threads
 };
 
 // Read-only random access device over a remote file with a small block cache; lets the tag parsers read

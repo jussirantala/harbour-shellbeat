@@ -20,6 +20,8 @@ Sailjail sandbox) but is not in the store yet.
 - **Host key pinning:** the first connection shows the server's host key fingerprint and only
   connects after you accept it. Later connections must present the same key; a changed key stops the
   connection.
+- **Alternative address:** an optional second address for a server (for example its VPN address) that is
+  used when the main one can't be reached, only with the same host key as the main address.
 - **Server-side scan:** when `ffprobe` is available on the server (also found in `~/.local/bin` and
   `~/bin`), tags are read there and only metadata travels over the network. Without it, Shellbeat falls
   back to SFTP and reads tags from parts of each file. Unchanged files are skipped on rescans. The previous

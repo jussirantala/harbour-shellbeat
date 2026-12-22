@@ -1,4 +1,5 @@
 #include "sftpscanner.h"
+#include "sourceconnect.h"
 
 #include "ffprobe.h"
 
@@ -72,14 +73,16 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
     SshClient client;
     QString error;
     progress(QStringLiteral("Connecting…"));
-    switch (client.open(target, trustedFingerprint, &error)) {
+    SourceConnect::Info connectInfo;
+    const SshClient::Status opened = SourceConnect::openSource(client, source, target, trustedFingerprint, &error, &connectInfo, cancel);
+    switch (opened) {
     case SshClient::Ok: break;
     case SshClient::HostKeyUnknown:
         result.untrustedFingerprint = client.hostKeyFingerprint();
-        result.error = QStringLiteral("The server's host key is not trusted yet. Test the connection to review it.");
+        result.error = SourceConnect::hostKeyProblemText(opened, connectInfo);
         return result;
     case SshClient::HostKeyMismatch:
-        result.error = QStringLiteral("WARNING: the server's host key has changed. Scanning was stopped.");
+        result.error = SourceConnect::hostKeyProblemText(opened, connectInfo);
         return result;
     default:
         result.error = error;
@@ -160,7 +163,8 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
                 // Transport failure: keep what completed and re-open the session for the fallback.
                 if (cancel && cancel->load()) { result.error = QStringLiteral("Cancelled"); }
                 client.close();
-                const SshClient::Status again = client.open(target, trustedFingerprint, &error);
+                SourceConnect::AddressPreference::shared().transportFailed(source.id); // retry through the other address first
+                const SshClient::Status again = SourceConnect::openSource(client, source, target, trustedFingerprint, &error, nullptr, cancel);
                 if (again != SshClient::Ok || !client.openSftp(&error)) {
                     cache.store(source.id, fresh);
                     result.error = QStringLiteral("Connection lost during server scan");

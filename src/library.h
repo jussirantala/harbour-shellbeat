@@ -75,11 +75,20 @@ public:
     bool changedKey = false;
     QString message;
     QString fingerprint;
+    // The alternative address, tested on its own when the source has one.
+    bool alternativeTested = false;
+    bool alternativeOk = false;
+    bool alternativeMismatch = false; // it presents another host key than the main address
+    QString alternativeMessage;
+    QString alternativeFingerprint;   // the key it presented, for a mismatch
+    QString mainFingerprint;          // the key pinned for the main address
 
 protected:
     void run() override;
 
 private:
+    void testMain();
+    void testAlternative();
     SftpSource m_source;
     SshTarget m_target;
     std::atomic_bool m_cancel{false};
@@ -265,6 +274,9 @@ signals:
     void lyricsReady(const QString &source, const QString &path, const QVariantMap &result);
     // ok: connection and folder worked; needsTrust: show fingerprint and ask; changedKey: refuse with a warning
     void testFinished(bool ok, const QString &message, const QString &fingerprint, bool needsTrust, bool changedKey);
+    // The alternative address of the tested server: its own result. mismatch: it presents another key than the main address.
+    void alternativeTestFinished(bool ok, const QString &message, const QString &presentedFingerprint,
+                                 const QString &mainFingerprint, bool mismatch);
 
 private:
     QStringList allowedRoots() const;
@@ -284,6 +296,7 @@ private:
     void loadCachedRemoteTracks();
     void loadCachedLocalTracks();
     void applyPendingRemovals();
+    void forgetUnusedPin(const QString &host, int port); // drops the pinned key when no server uses host:port any more
     AppSettings m_settings;
     QStringList m_folders;
     QStringList m_disabledFolders;

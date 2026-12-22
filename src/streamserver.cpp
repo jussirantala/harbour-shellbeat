@@ -1,4 +1,5 @@
 #include "streamserver.h"
+#include "sourceconnect.h"
 
 #include "httprange.h"
 #include "mp4boxes.h"
@@ -124,7 +125,7 @@ void serveDirect(QTcpSocket &socket, bool headOnly, const SftpSource &source, co
     SshClient client;
     QString error;
     if (playerGone(socket, thread)) return;
-    if (client.open(SourceStore::targetFor(source), SourceStore::trustedFingerprint(source.host, source.port), &error) != SshClient::Ok) {
+    if (SourceConnect::openSource(client, source, &error) != SshClient::Ok) {
         reply(socket, 502, "Bad Gateway");
         return;
     }

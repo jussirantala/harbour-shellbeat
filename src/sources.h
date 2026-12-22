@@ -16,6 +16,11 @@ struct SftpSource {
     bool useKey = false;
     int scanMode = 0; // 0 automatic (server ffprobe, SFTP fallback), 1 SFTP only
     bool enabled = true; // off: hidden from the library, never contacted; the cached index is kept
+    QString altHost;     // optional second address of the same server (for example the VPN address); empty: none
+    int altPort = 0;     // 0: the main port
+
+    bool hasAlternative() const { return !altHost.isEmpty(); }
+    int alternativePort() const { return altPort > 0 ? altPort : port; }
 };
 
 // Persistent source configuration, trusted host keys and credentials.
@@ -52,6 +57,11 @@ QString keyFilePath(const QString &id);
 bool hasKey(const QString &id);
 // Copies a private key chosen by the user into the private directory (0600). Returns an error text or an empty string.
 QString importKey(const QString &id, const QString &sourcePath);
+
+// Splits "host" or "host:port" (IPv6 as "[::1]" or "[::1]:2222"; a bare IPv6 address has no port). The port is 0 when
+// absent. Returns false for text that is not an address.
+bool parseAddress(const QString &text, QString *host, int *port);
+QString formatAddress(const QString &host, int port); // the inverse; port 0 gives just the host
 
 SshTarget targetFor(const SftpSource &source);
 

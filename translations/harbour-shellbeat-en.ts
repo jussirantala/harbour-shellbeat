@@ -4,6 +4,10 @@
 <context>
     <name>AddToPlaylistPage</name>
     <message>
+        <source>Could not add the tracks. Try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../qml/AddToPlaylistPage.qml" line="+24"/>
         <source>Add to playlist</source>
         <translation type="unfinished"></translation>
@@ -87,6 +91,26 @@
 </context>
 <context>
     <name>Library</name>
+    <message>
+        <source>Trust the host key of the main address first. The alternative address is only used when it presents the same key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>WARNING: the alternative address (%1) presents a different host key than the main address. It will not be used.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected. Music folder found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alternative address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter the alternative address as a host name or address, optionally followed by :port</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <location filename="../src/library.cpp" line="+26"/>
         <source>Server scan (ffprobe)</source>
@@ -903,6 +927,58 @@
 </context>
 <context>
     <name>SftpSourcePage</name>
+    <message>
+        <source>Alternative address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Used when the main address can't be reached, for example over a VPN.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Main address: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alternative address: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trusted key of the main address:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key the alternative address presents:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The alternative address is only used when it presents the same key as the main address. If this is the same server, fix the key on the main address first; otherwise check the address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a valid port number first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trusted key:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key the server presents now:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace the trusted key only if you know why it changed, for example the server was reinstalled. Check the new fingerprint with the server's owner first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace trusted key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replacing trusted key</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <location filename="../qml/SftpSourcePage.qml" line="+47"/>
         <source>Remove server</source>
