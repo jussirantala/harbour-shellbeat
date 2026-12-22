@@ -7,7 +7,6 @@
 #include <QSet>
 #include <QString>
 #include <atomic>
-#include <functional>
 #include <memory>
 #include <mutex>
 
@@ -47,7 +46,6 @@ struct Plan {
     QString mainPin;            // pinned host key of the main address; empty when not trusted yet
     Address preferred = Main;   // tried first
     int headStartMs = 1500;     // the other address starts after this, or as soon as the first one fails
-    std::function<void()> alternativeVerified; // called when the alternative address connected with the pinned key
 };
 
 struct Outcome {
@@ -58,6 +56,7 @@ struct Outcome {
     QString error;
     QString fingerprint;
     bool alternativeSkipped = false; // not tried because the main address has no trusted key yet
+    bool mainKeyChanged = false;
     bool mainTried = false;
     bool alternativeTried = false;
 };
@@ -69,17 +68,24 @@ Outcome connect(const Plan &plan, Connector &connector, const std::atomic_bool *
 
 // The address that worked last, per source. It is remembered in memory and in the (non-secret) settings, and forgotten
 // when the network changes so that the next connection tries both addresses again.
-class AddressPreference {
+class AddressPreference : public QObject {
+    Q_OBJECT
 public:
     explicit AddressPreference(bool persist = true) : m_persist(persist) {}
     static AddressPreference &shared();
 
     Address preferred(const QString &sourceId);
-    void worked(const QString &sourceId, Address address);
+    void worked(const QString &sourceId, Address address, bool mainKeyChanged = false);
     void transportFailed(const QString &sourceId); // the connection broke: the other address goes first next time
     void forget(const QString &sourceId);          // the source was edited or removed
     void networkChanged();                         // forget every preference
     bool alternativeInUse(const QString &sourceId) const; // the last connection of this session used the alternative
+
+    QString warning(const SftpSource &source) const;
+
+signals:
+    void warningChanged();
+    void selectionChanged(const QString &sourceId);
 
 private:
     bool m_persist;
@@ -87,6 +93,7 @@ private:
     QHash<QString, Address> m_preferred;
     QSet<QString> m_known;      // sources whose stored preference was read (or deliberately dropped)
     QSet<QString> m_inUse;
+    QSet<QString> m_mainKeyWarnings;
 };
 
 // Watches the network configuration and calls AddressPreference::shared().networkChanged() when the online state or
@@ -95,6 +102,7 @@ class NetworkWatcher : public QObject {
     Q_OBJECT
 public:
     explicit NetworkWatcher(QObject *parent = nullptr);
+    ~NetworkWatcher() override;
 private:
     class Impl;
     Impl *m_impl;
@@ -116,7 +124,7 @@ SshClient::Status openSource(SshClient &client, const SftpSource &source, const 
 SshClient::Status openSource(SshClient &client, const SftpSource &source, QString *error, Info *info = nullptr,
                              const std::atomic_bool *cancel = nullptr);
 
-// Text for a host key problem reported by openSource (English, like the other scanner messages).
+// Text for a host key problem reported by openSource.
 QString hostKeyProblemText(SshClient::Status status, const Info &info);
 
 }

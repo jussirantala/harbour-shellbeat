@@ -1,12 +1,12 @@
 #include "sourceconnect.h"
 
+#include <QCoreApplication>
 #include <QNetworkConfigurationManager>
 #include <QNetworkConfiguration>
 
 #include <chrono>
 #include <condition_variable>
 #include <thread>
-#include <vector>
 
 namespace SourceConnect {
 namespace {
@@ -27,9 +27,14 @@ struct Lane {
     Result result;
 };
 
+QString cancelledText()
+{
+    return QCoreApplication::translate("SourceConnect", "Cancelled");
+}
+
 QString alternativeMismatchText()
 {
-    return QStringLiteral("The alternative address presents a different host key than the main address. It was not used.");
+    return QCoreApplication::translate("SourceConnect", "The alternative address presents a different host key than the main address. It was not used.");
 }
 }
 
@@ -37,9 +42,11 @@ Outcome connect(const Plan &plan, Connector &connector, const std::atomic_bool *
 {
     Outcome out;
     const auto cancelled = [&] { return cancel && cancel->load(); };
-    // One address, or the alternative cannot be used yet: connect the plain way, on this thread.
-    if (!plan.hasAlternative || plan.mainPin.isEmpty()) {
-        out.alternativeSkipped = plan.hasAlternative;
+    const bool race = plan.hasAlternative && !plan.mainPin.isEmpty();
+    out.alternativeSkipped = plan.hasAlternative && !race;
+    if (cancelled()) { out.error = cancelledText(); return out; }
+    // Without a cancel flag, a single attempt needs no helper thread.
+    if (!race && !cancel) {
         out.mainTried = true;
         std::unique_ptr<Attempt> attempt = connector.create(Main, plan.mainPin);
         const Result r = attempt->run();
@@ -53,7 +60,7 @@ Outcome connect(const Plan &plan, Connector &connector, const std::atomic_bool *
     std::mutex mutex;
     std::condition_variable changed;
     Lane lanes[2];
-    const Address first = plan.preferred;
+    const Address first = race ? plan.preferred : Main;
     lanes[first].which = first;
     lanes[other(first)].which = other(first);
     const auto start = [&](Address which) {
@@ -76,13 +83,14 @@ Outcome connect(const Plan &plan, Connector &connector, const std::atomic_bool *
     {
         std::unique_lock<std::mutex> lock(mutex);
         for (;;) {
+            if (cancelled()) break;
             for (int i = 0; i < 2; ++i) {
                 if (lanes[i].started && lanes[i].done && lanes[i].result.status == SshClient::Ok) { winner = i; break; }
             }
-            if (winner >= 0 || cancelled()) break;
+            if (winner >= 0) break;
             Lane &one = lanes[first];
             Lane &two = lanes[other(first)];
-            if (!two.started && (Clock::now() >= secondAt || (one.done && tryOtherAfter(one.result.status)))) {
+            if (race && !two.started && (Clock::now() >= secondAt || (one.done && tryOtherAfter(one.result.status)))) {
                 lock.unlock();
                 start(two.which);
                 lock.lock();
@@ -108,11 +116,12 @@ Outcome connect(const Plan &plan, Connector &connector, const std::atomic_bool *
     }
     out.mainTried = lanes[Main].started;
     out.alternativeTried = lanes[Alternative].started;
+    if (cancelled()) { out.error = cancelledText(); return out; }
+    out.mainKeyChanged = lanes[Main].started && lanes[Main].result.status == SshClient::HostKeyMismatch;
     if (winner >= 0) {
         out.status = SshClient::Ok;
         out.used = Address(winner);
         out.winner = std::move(lanes[winner].attempt);
-        if (winner == Alternative && plan.alternativeVerified) plan.alternativeVerified();
         return out;
     }
     // No connection: report the main address, unless it simply could not be reached and the alternative got further.
@@ -125,7 +134,6 @@ Outcome connect(const Plan &plan, Connector &connector, const std::atomic_bool *
         shown = alt.result;
         if (alt.result.status == SshClient::HostKeyMismatch) shown.error = alternativeMismatchText();
     }
-    if (cancelled() && shown.error.isEmpty()) shown.error = QStringLiteral("Cancelled");
     out.status = shown.status;
     out.error = shown.error;
     out.fingerprint = shown.fingerprint;
@@ -154,9 +162,16 @@ Address AddressPreference::preferred(const QString &id)
     return m_preferred.value(id, Main);
 }
 
-void AddressPreference::worked(const QString &id, Address address)
+void AddressPreference::worked(const QString &id, Address address, bool mainKeyChanged)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
+    std::unique_lock<std::mutex> lock(m_mutex);
+    const bool selectionDidChange = m_inUse.contains(id) != (address == Alternative);
+    bool warningDidChange = false;
+    if (address == Main) warningDidChange = m_mainKeyWarnings.remove(id);
+    else if (mainKeyChanged && !m_mainKeyWarnings.contains(id)) {
+        m_mainKeyWarnings.insert(id);
+        warningDidChange = true;
+    }
     const bool changed = !m_known.contains(id) || m_preferred.value(id, Main) != address;
     m_known.insert(id);
     m_preferred.insert(id, address);
@@ -167,6 +182,9 @@ void AddressPreference::worked(const QString &id, Address address)
         settings.setValue(preferenceKey(id), address == Alternative ? QStringLiteral("alternative") : QStringLiteral("main"));
         settings.sync();
     }
+    lock.unlock();
+    if (selectionDidChange) emit selectionChanged(id);
+    if (warningDidChange) emit warningChanged();
 }
 
 void AddressPreference::transportFailed(const QString &id)
@@ -178,15 +196,19 @@ void AddressPreference::transportFailed(const QString &id)
 
 void AddressPreference::forget(const QString &id)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
+    std::unique_lock<std::mutex> lock(m_mutex);
     m_preferred.remove(id);
     m_known.insert(id); // do not read the old stored value again
-    m_inUse.remove(id);
+    const bool wasAlternative = m_inUse.remove(id);
+    const bool hadWarning = m_mainKeyWarnings.remove(id);
     if (m_persist && SourceStore::isValidId(id)) {
         AppSettings settings;
         settings.remove(preferenceKey(id));
         settings.sync();
     }
+    lock.unlock();
+    if (wasAlternative) emit selectionChanged(id);
+    if (hadWarning) emit warningChanged();
 }
 
 void AddressPreference::networkChanged()
@@ -204,6 +226,14 @@ bool AddressPreference::alternativeInUse(const QString &id) const
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     return m_inUse.contains(id);
+}
+
+QString AddressPreference::warning(const SftpSource &source) const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (!m_mainKeyWarnings.contains(source.id)) return QString();
+    return QCoreApplication::translate("SourceConnect", "WARNING: the main address (%1) presented a changed host key. Connected through the trusted alternative address.")
+        .arg(SourceStore::formatAddress(source.host, source.port));
 }
 
 class NetworkWatcher::Impl {
@@ -228,6 +258,8 @@ NetworkWatcher::NetworkWatcher(QObject *parent) : QObject(parent), m_impl(new Im
     connect(&m_impl->manager, &QNetworkConfigurationManager::configurationAdded, this, checkDefault);
     connect(&m_impl->manager, &QNetworkConfigurationManager::configurationRemoved, this, checkDefault);
 }
+
+NetworkWatcher::~NetworkWatcher() { delete m_impl; }
 
 namespace {
 class SshAttempt : public Attempt {
@@ -258,7 +290,6 @@ public:
             target.host = m_source.altHost;
             target.port = m_source.alternativePort();
         }
-        target.connectTimeoutMs = 3000; // two addresses: a dead one must not hold the other back
         return std::unique_ptr<Attempt>(new SshAttempt(target, expected));
     }
 private:
@@ -273,25 +304,18 @@ SshClient::Status openSource(SshClient &client, const SftpSource &source, const 
     Info local;
     Info &i = info ? *info : local;
     i = Info();
-    if (!source.hasAlternative() || !SourceStore::isValidId(source.id)) {
-        return client.open(mainTarget, mainPin, error);
-    }
-    i.alternativeConfigured = true;
+    i.alternativeConfigured = source.hasAlternative() && SourceStore::isValidId(source.id);
+    if (!i.alternativeConfigured && !cancel) return client.open(mainTarget, mainPin, error);
     Plan plan;
-    plan.hasAlternative = true;
+    plan.hasAlternative = i.alternativeConfigured;
     plan.mainPin = mainPin;
-    plan.preferred = AddressPreference::shared().preferred(source.id);
-    plan.alternativeVerified = [&] {
-        // The alternative presented the key pinned for the main address: pin it for its own host and port as well.
-        if (SourceStore::trustedFingerprint(source.altHost, source.alternativePort()) != mainPin)
-            SourceStore::trustFingerprint(source.altHost, source.alternativePort(), mainPin);
-    };
+    if (plan.hasAlternative && !mainPin.isEmpty()) plan.preferred = AddressPreference::shared().preferred(source.id);
     SshConnector connector(source, mainTarget);
     Outcome outcome = connect(plan, connector, cancel);
     i.alternativeSkipped = outcome.alternativeSkipped;
     if (outcome.winner) {
         client.takeFrom(static_cast<SshAttempt &>(*outcome.winner).client());
-        AddressPreference::shared().worked(source.id, outcome.used);
+        if (plan.hasAlternative) AddressPreference::shared().worked(source.id, outcome.used, outcome.mainKeyChanged);
         i.used = outcome.used;
         return SshClient::Ok;
     }
@@ -312,10 +336,10 @@ QString hostKeyProblemText(SshClient::Status status, const Info &info)
 {
     if (status == SshClient::HostKeyMismatch) {
         return info.reported == Alternative
-            ? QStringLiteral("The alternative address presents a different host key than the main address. It was not used.")
-            : QStringLiteral("WARNING: the server's host key has changed. Scanning was stopped.");
+            ? alternativeMismatchText()
+            : QCoreApplication::translate("SourceConnect", "WARNING: the server's host key has changed. Scanning was stopped.");
     }
-    return QStringLiteral("The server's host key is not trusted yet. Test the connection to review it.");
+    return QCoreApplication::translate("SourceConnect", "The server's host key is not trusted yet. Test the connection to review it.");
 }
 
 }

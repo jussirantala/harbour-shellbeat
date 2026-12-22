@@ -3,6 +3,7 @@
 
 #include "ffprobe.h"
 
+#include <QCoreApplication>
 #include <QSet>
 
 namespace {
@@ -27,16 +28,16 @@ Listing listMusic(SshClient &client, const QString &root, const ScanProgress &pr
     pending.append(qMakePair(root, 0));
     int folders = 0;
     while (!pending.isEmpty()) {
-        if (cancel && cancel->load()) { listing.complete = false; *error = QStringLiteral("Cancelled"); break; }
+        if (cancel && cancel->load()) { listing.complete = false; *error = QCoreApplication::translate("SftpScanner", "Cancelled"); break; }
         const auto current = pending.takeLast();
         QVector<SftpEntry> entries;
         QString folderError;
         if (!client.listDirectory(current.first, &entries, &folderError)) {
             listing.complete = false; // do not treat unreadable folders as deleted music
-            if (current.first == root) *error = folderError;
+            if (current.first == root) *error = QCoreApplication::translate("SftpScanner", "Cannot list the music folder: %1").arg(folderError);
             continue;
         }
-        progress(QStringLiteral("Listing folders (%1), %2 music files").arg(++folders).arg(listing.files.size()));
+        progress(QCoreApplication::translate("SftpScanner", "Listing folders (%1), %2 music files").arg(++folders).arg(listing.files.size()));
         for (const SftpEntry &entry : entries) {
             const QString path = joinPath(current.first, entry.name);
             if (entry.isDir) {
@@ -70,9 +71,10 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
 {
     SourceScanResult result;
     result.sourceId = source.id;
+    const auto cancelled = [&] { return cancel && cancel->load(); };
     SshClient client;
     QString error;
-    progress(QStringLiteral("Connecting…"));
+    progress(QCoreApplication::translate("SftpScanner", "Connecting…"));
     SourceConnect::Info connectInfo;
     const SshClient::Status opened = SourceConnect::openSource(client, source, target, trustedFingerprint, &error, &connectInfo, cancel);
     switch (opened) {
@@ -85,10 +87,11 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
         result.error = SourceConnect::hostKeyProblemText(opened, connectInfo);
         return result;
     default:
-        result.error = error;
+        result.error = cancelled() ? QCoreApplication::translate("SftpScanner", "Cancelled")
+                                   : QCoreApplication::translate("SftpScanner", "Connection failed: %1").arg(error);
         return result;
     }
-    if (!client.openSftp(&error)) { result.error = error; return result; }
+    if (!client.openSftp(&error)) { result.error = QCoreApplication::translate("SftpScanner", "Cannot open SFTP: %1").arg(error); return result; }
 
     Listing listing = listMusic(client, source.root, progress, cancel, &error);
     if (!error.isEmpty()) { result.error = error; return result; }
@@ -145,7 +148,7 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
                 parsed.mtime = it->mtime;
                 fresh.append(parsed);
                 pendingByName.erase(it);
-                if (fresh.size() % 25 == 0) progress(QStringLiteral("Server scan: %1 of %2 files").arg(fresh.size()).arg(todo.size()));
+                if (fresh.size() % 25 == 0) progress(QCoreApplication::translate("SftpScanner", "Server scan: %1 of %2 files").arg(fresh.size()).arg(todo.size()));
             };
             int exitStatus = 0;
             QString execError;
@@ -159,15 +162,16 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
             }, &exitStatus, &execError, cancel);
             if (!buffer.isEmpty()) takeLine(buffer);
             usedServer = !fresh.isEmpty();
-            if (!ran) {
+            if (!ran && !cancelled()) {
                 // Transport failure: keep what completed and re-open the session for the fallback.
-                if (cancel && cancel->load()) { result.error = QStringLiteral("Cancelled"); }
                 client.close();
-                SourceConnect::AddressPreference::shared().transportFailed(source.id); // retry through the other address first
+                if (cancelled()) { result.error = QCoreApplication::translate("SftpScanner", "Cancelled"); return result; }
+                if (source.hasAlternative()) SourceConnect::AddressPreference::shared().transportFailed(source.id);
                 const SshClient::Status again = SourceConnect::openSource(client, source, target, trustedFingerprint, &error, nullptr, cancel);
-                if (again != SshClient::Ok || !client.openSftp(&error)) {
+                if (again != SshClient::Ok || cancelled() || !client.openSftp(&error)) {
                     cache.store(source.id, fresh);
-                    result.error = QStringLiteral("Connection lost during server scan");
+                    result.error = cancelled() ? QCoreApplication::translate("SftpScanner", "Cancelled")
+                                               : QCoreApplication::translate("SftpScanner", "Connection lost during server scan");
                     result.tracks = known + fresh;
                     return result;
                 }
@@ -180,7 +184,7 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
         int index = 0;
         for (const LocalTrack &file : rest) {
             if (cancel && cancel->load()) break;
-            if (++index % 10 == 1) progress(QStringLiteral("SFTP fallback: %1 of %2 files").arg(index).arg(rest.size()));
+            if (++index % 10 == 1) progress(QCoreApplication::translate("SftpScanner", "SFTP fallback: %1 of %2 files").arg(index).arg(rest.size()));
             SshClient::File remote;
             QString fileError;
             if (!client.openFile(file.path, &remote, &fileError)) { ++result.filesFailed; continue; }
@@ -198,9 +202,9 @@ SourceScanResult scanSftpSource(const SftpSource &source, const SshTarget &targe
     if (!fresh.isEmpty()) cache.store(source.id, fresh);
     result.tracks = known + fresh;
     result.mode = combine(usedServer, usedSftp);
-    if (cancel && cancel->load()) result.error = QStringLiteral("Cancelled");
+    if (cancel && cancel->load()) result.error = QCoreApplication::translate("SftpScanner", "Cancelled");
     result.complete = result.error.isEmpty();
     if (result.filesFailed && result.error.isEmpty())
-        result.error = QStringLiteral("%1 files could not be read").arg(result.filesFailed);
+        result.error = QCoreApplication::translate("SftpScanner", "%1 files could not be read").arg(result.filesFailed);
     return result;
 }

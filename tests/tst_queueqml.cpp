@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QPointer>
 #include <QKeyEvent>
+#include <QMetaMethod>
 #include <QScopedPointer>
 #include <QDataStream>
 #include <QElapsedTimer>
@@ -45,11 +46,12 @@ public:
     bool scanning() const { return busy; }
     bool busy = true;
     QStringList attempts;
+    QHash<QString, QString> sourceLabels;
     QSet<QString> offSources; // sources that are switched off: their tracks are not in the library
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &) const { return !offSources.contains(source); }
     Q_INVOKABLE QVariantMap infoFor(const QString &source, const QString &path) const
     {
-        return offSources.contains(source) ? QVariantMap() : QVariantMap{{QStringLiteral("title"), path}};
+        return offSources.contains(source) ? QVariantMap() : QVariantMap{{QStringLiteral("title"), path}, {QStringLiteral("source"), sourceLabels.value(source)}};
     }
     Q_INVOKABLE QVariantMap playbackPlan(const QString &, const QString &) const { return {{QStringLiteral("mode"), QStringLiteral("original")}, {QStringLiteral("label"), QString()}}; }
     QHash<QString, QUrl> mediaUrls;
@@ -104,10 +106,101 @@ public:
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
     void scanChanged();
+    void sourceAddressChanged(const QString &sourceId);
     void libraryChanged();
     void playlistsChanged();
     void lyricsReady(const QString &source, const QString &path, const QVariantMap &result);
 };
+
+class SftpSourcePageLibraryStub : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool testing READ testing CONSTANT)
+public:
+    bool testing() const { return false; }
+    Q_INVOKABLE QVariantMap sourceDraft(const QString &) const
+    {
+        return {{"id", "synthetic"}, {"name", "Example"}, {"host", "main.example.com"}, {"port", 22},
+                {"alternative", ""}, {"user", "fixture"}, {"root", "/music"}, {"useKey", false},
+                {"scanMode", 0}, {"existing", false}};
+    }
+    Q_INVOKABLE bool hasSecret(const QString &, const QString &) const { return false; }
+    Q_INVOKABLE bool hasKey(const QString &) const { return false; }
+    Q_INVOKABLE void testConnection(const QVariantMap &) {}
+    Q_INVOKABLE QString trustedHostKey(const QString &host, int port) const
+    {
+        return host == QStringLiteral("main.example.com") && port == 22 ? QStringLiteral("SHA256:OLD") : QString();
+    }
+    Q_INVOKABLE void trustHost(const QString &host, int port, const QString &fingerprint)
+    {
+        trusted = QStringList{host, QString::number(port), fingerprint};
+    }
+    QStringList trusted;
+
+signals:
+    void testFinished(bool ok, const QString &message, const QString &fingerprint, bool needsTrust, bool changedKey,
+                      const QString &testedHost, int testedPort);
+    void alternativeTestFinished(bool ok, const QString &message, const QString &presentedFingerprint,
+                                 const QString &mainFingerprint, bool mismatch);
+};
+
+// Silica's Button announces clicked(QQuickMouseEvent*); the page's handlers do not use the event.
+bool click(QObject *button)
+{
+    const QMetaObject *meta = button->metaObject();
+    for (int i = 0; i < meta->methodCount(); ++i) {
+        const QMetaMethod method = meta->method(i);
+        if (method.methodType() != QMetaMethod::Signal || method.name() != "clicked") continue;
+        void *noEvent = nullptr;
+        return method.parameterCount() == 0 ? method.invoke(button, Qt::DirectConnection)
+                                            : method.invoke(button, Qt::DirectConnection, QGenericArgument("QQuickMouseEvent*", &noEvent));
+    }
+    return false;
+}
+
+int sftpHostKeyReviewUsesTestedEndpoint()
+{
+    SftpSourcePageLibraryStub library;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/SftpSourcePage.qml")));
+    QScopedPointer<QObject> page(component.create());
+    if (!page) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(page);
+    QObject *host = nullptr, *port = nullptr, *trust = nullptr, *replace = nullptr;
+    for (QObject *item : page->findChildren<QObject *>()) {
+        const QString label = item->property("label").toString();
+        const QString text = item->property("text").toString();
+        if (label == QStringLiteral("Host")) host = item;
+        if (label == QStringLiteral("Port")) port = item;
+        if (item->metaObject()->indexOfSignal("clicked(QQuickMouseEvent*)") >= 0) {
+            if (text == QStringLiteral("Trust this host key")) trust = item;
+            if (text == QStringLiteral("Replace trusted key")) replace = item;
+        }
+    }
+    CHECK(host && port && trust && replace);
+    CHECK(host->setProperty("text", QStringLiteral("other.example.com")));
+    emit library.testFinished(false, QString(), QStringLiteral("SHA256:NEW"), false, true,
+                              QStringLiteral("main.example.com"), 22);
+    CHECK(page->property("trustedFingerprint").toString() == QStringLiteral("SHA256:OLD"));
+    CHECK(!replace->property("enabled").toBool());
+    CHECK(host->setProperty("text", QStringLiteral("main.example.com")));
+    CHECK(port->setProperty("text", QStringLiteral("22junk")));
+    CHECK(!replace->property("enabled").toBool());
+    CHECK(port->setProperty("text", QStringLiteral("22")));
+    CHECK(replace->property("enabled").toBool());
+
+    emit library.testFinished(false, QString(), QStringLiteral("SHA256:NEW"), true, false,
+                              QStringLiteral("main.example.com"), 22);
+    CHECK(port->setProperty("text", QStringLiteral("2222")));
+    CHECK(!trust->property("enabled").toBool());
+    CHECK(click(trust));
+    CHECK(library.trusted.isEmpty());
+    CHECK(port->setProperty("text", QStringLiteral("22")));
+    CHECK(click(trust));
+    CHECK((library.trusted == QStringList{QStringLiteral("main.example.com"), QStringLiteral("22"), QStringLiteral("SHA256:NEW")}));
+    return 0;
+}
 
 class QueueQmlTest : public QObject
 {
@@ -943,6 +1036,18 @@ int queueRestoresBeforeTheIndexIsReady()
     emit library.scanChanged();
     CHECK(library.attempts == QStringList{QStringLiteral("a.mp3")});
     CHECK(window->property("queueIndex").toInt() == 0);
+    const auto nowPlayingSource = [&] {
+        return window->property("nowPlaying").toMap().value(QStringLiteral("source")).toString();
+    };
+    library.sourceLabels.insert(QStringLiteral("A"), QStringLiteral("A · Alternative address"));
+    emit library.sourceAddressChanged(QStringLiteral("B"));
+    CHECK(nowPlayingSource().isEmpty());
+    emit library.sourceAddressChanged(QStringLiteral("A"));
+    CHECK(nowPlayingSource() == QStringLiteral("A · Alternative address"));
+    library.sourceLabels.insert(QStringLiteral("A"), QStringLiteral("A"));
+    emit library.sourceAddressChanged(QStringLiteral("A"));
+    CHECK(nowPlayingSource() == QStringLiteral("A"));
+    CHECK(library.attempts == QStringList{QStringLiteral("a.mp3")}); // no reload or restart
     std::puts("Saved queue is restored before the index is ready and Play waits for the index");
     return 0;
 }
@@ -1059,7 +1164,7 @@ int main(int argc, char **argv)
         || mprisFollowsAndControlsPlayback() || stopAndSingleTrackNext() || naturalEndRepeatsOrStops()
         || lyricsViewCentresPlainAndSyncedLyrics()
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
-        || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
+        || sftpHostKeyReviewUsesTestedEndpoint() || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
         || libraryPageOpensAlbumWithItsLabel() || libraryPageMenuIsAboveTheTabs()
         || failureStreakStopsSkipping()

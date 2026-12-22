@@ -125,15 +125,12 @@ void mainDownAlternativeTakesOver()
     FakeConnector c;
     c.main.reachable = false;
     c.alt.key = keyA;
-    int pinned = 0;
     Plan plan = planWith(true, keyA, Main, 5000);
-    plan.alternativeVerified = [&] { ++pinned; };
     const auto start = std::chrono::steady_clock::now();
     Outcome o = connect(plan, c);
     const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
     CHECK(o.status == SshClient::Ok && o.used == Alternative && o.winner);
     CHECK(took < 2000); // started when the main address failed, not after the head start
-    CHECK(pinned == 1);
     CHECK(c.record.expected.value(int(Alternative)) == keyA); // it had to present the main address's key
 }
 
@@ -199,26 +196,39 @@ void alternativeWithOtherKeyIsRejected()
     FakeConnector c;
     c.main.reachable = false;
     c.alt.key = keyB; // another machine, or someone in the middle
-    int pinned = 0;
     Plan plan = planWith(true, keyA, Main, 5000);
-    plan.alternativeVerified = [&] { ++pinned; };
     Outcome o = connect(plan, c);
     CHECK(o.status == SshClient::HostKeyMismatch && !o.winner);
     CHECK(o.reported == Alternative && o.fingerprint == keyB); // the UI shows what the alternative presented
     CHECK(o.error.contains("alternative address"));
-    CHECK(pinned == 0);
 }
 
-void alternativeWithSameKeyIsPinned()
+void changedMainKeyWarnsWhenAlternativeWorks()
 {
     FakeConnector c;
-    c.main.reachable = false;
+    c.main.key = keyB;
     c.alt.key = keyA;
-    QString pinnedKey;
-    Plan plan = planWith(true, keyA, Main, 5000);
-    plan.alternativeVerified = [&] { pinnedKey = keyA; };
-    Outcome o = connect(plan, c);
-    CHECK(o.status == SshClient::Ok && o.used == Alternative && pinnedKey == keyA);
+    Outcome o = connect(planWith(true, keyA, Main, 5000), c);
+    CHECK(o.status == SshClient::Ok && o.used == Alternative && o.mainKeyChanged);
+    CHECK(c.record.expected.value(int(Alternative)) == keyA);
+
+    AddressPreference preference(false);
+    SftpSource source;
+    source.id = "id";
+    source.host = "main.example.com";
+    int selections = 0, warnings = 0;
+    QObject::connect(&preference, &AddressPreference::selectionChanged, [&](const QString &id) {
+        CHECK(id == source.id);
+        ++selections;
+    });
+    QObject::connect(&preference, &AddressPreference::warningChanged, [&] { ++warnings; });
+    preference.worked(source.id, o.used, o.mainKeyChanged);
+    CHECK(preference.alternativeInUse(source.id) && selections == 1 && warnings == 1);
+    CHECK(preference.warning(source).contains(source.host));
+    preference.worked(source.id, Alternative); // the main host was not rechecked
+    CHECK(selections == 1 && warnings == 1 && !preference.warning(source).isEmpty());
+    preference.worked(source.id, Main);
+    CHECK(selections == 2 && warnings == 2 && preference.warning(source).isEmpty());
 }
 
 void noPinOnMainMeansNoAlternative()
@@ -280,6 +290,32 @@ void cancelAbandonsEverything()
     later.join();
     CHECK(!o.winner && o.status != SshClient::Ok);
     CHECK(c.record.aborted == 2 && c.record.destroyed == 2);
+}
+
+void cancelAbandonsSingleAddress()
+{
+    for (const bool hasAlternative : {false, true}) { // no alternative, or alternative disabled by missing main pin
+        FakeConnector c;
+        c.main.hang = true;
+        std::atomic_bool cancel{false};
+        std::thread later([&] {
+            for (;;) {
+                {
+                    std::lock_guard<std::mutex> lock(c.record.mutex);
+                    if (!c.record.created.isEmpty()) break;
+                }
+                std::this_thread::yield();
+            }
+            cancel = true;
+        });
+        const Outcome o = connect(planWith(hasAlternative, QString()), c, &cancel);
+        later.join();
+        CHECK(!o.winner && o.status == SshClient::ConnectFailed && o.error == "Cancelled");
+        CHECK(c.record.created == QList<Address>{Main} && c.record.aborted == 1 && c.record.destroyed == 1);
+        FakeConnector notStarted;
+        CHECK(!connect(planWith(hasAlternative, QString()), notStarted, &cancel).winner);
+        CHECK(notStarted.record.created.isEmpty());
+    }
 }
 
 void persistedPreference()
@@ -355,12 +391,13 @@ int main(int argc, char **argv)
     rememberedAlternativeGoesFirst();
     networkChangeForgets();
     alternativeWithOtherKeyIsRejected();
-    alternativeWithSameKeyIsPinned();
+    changedMainKeyWarnsWhenAlternativeWorks();
     noPinOnMainMeansNoAlternative();
     noAlternativeIsTheOldBehaviour();
     failedLoginDoesNotTryTheOtherAddress();
     bothDownReportsTheMainAddress();
     cancelAbandonsEverything();
+    cancelAbandonsSingleAddress();
     persistedPreference();
     addressParsing();
     sourceFieldsPersist();

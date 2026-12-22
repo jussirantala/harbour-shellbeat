@@ -40,7 +40,7 @@ void downloadFile(StreamJob &job, const StreamCache::Request &request, const QSt
     SshClient client;
     QString error;
     if (out.isCancelled()) return;
-    if (SourceConnect::openSource(client, request.source, &error) != SshClient::Ok) {
+    if (SourceConnect::openSource(client, request.source, &error, nullptr, out.cancelFlag()) != SshClient::Ok) {
         out.fail(GrowingFile::ConnectFailure);
         return;
     }
@@ -93,7 +93,7 @@ void downloadTranscode(StreamJob &job, const StreamCache::Request &request)
     const QByteArray command = ffmpegTranscodeCommand(request.path, request.startSeconds, request.kbps);
     SshClient client;
     QString error;
-    if (command.isEmpty() || SourceConnect::openSource(client, request.source, &error) != SshClient::Ok) {
+    if (command.isEmpty() || SourceConnect::openSource(client, request.source, &error, nullptr, out.cancelFlag()) != SshClient::Ok) {
         out.fail(GrowingFile::ConnectFailure);
         return;
     }

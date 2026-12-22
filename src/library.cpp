@@ -234,9 +234,6 @@ void ConnectionTestThread::testAlternative()
         alternativeMessage = error;
         return;
     }
-    // Same key as the main address: remember it for this host and port too.
-    if (SourceStore::trustedFingerprint(m_source.altHost, m_source.alternativePort()) != mainFingerprint)
-        SourceStore::trustFingerprint(m_source.altHost, m_source.alternativePort(), mainFingerprint);
     if (!client.openSftp(&error)) { alternativeMessage = error; return; }
     SftpEntry root;
     if (!client.statFile(m_source.root, &root, &error) || !root.isDir) {
@@ -289,6 +286,10 @@ Library::Library(QObject *parent)
 {
     SourceStore::removeOrphanKeys();
     new SourceConnect::NetworkWatcher(this); // a network change makes the next connection try both addresses again
+    connect(&SourceConnect::AddressPreference::shared(), &SourceConnect::AddressPreference::selectionChanged,
+            this, &Library::sourceAddressChanged, Qt::QueuedConnection);
+    connect(&SourceConnect::AddressPreference::shared(), &SourceConnect::AddressPreference::warningChanged,
+            this, &Library::sourcesChanged, Qt::QueuedConnection);
     m_stream.start();
     m_localCacheValid = m_settings.value(localCacheVersionKey, 0).toInt() == localCacheVersion;
     loadCachedLocalTracks();
@@ -1208,6 +1209,7 @@ QVariantMap Library::sourceStatus(const SftpSource &source) const
     const uint time = status.value(QStringLiteral("time"), 0).toUInt();
     map.insert(QStringLiteral("lastScan"), time ? QDateTime::fromTime_t(time).toString(QStringLiteral("yyyy-MM-dd HH:mm")) : QString());
     map.insert(QStringLiteral("error"), status.value(QStringLiteral("error")).toString());
+    map.insert(QStringLiteral("warning"), SourceConnect::AddressPreference::shared().warning(source));
     map.insert(QStringLiteral("scanning"), scanning());
     map.insert(QStringLiteral("progress"), m_progress.value(source.id));
     return map;
@@ -1376,14 +1378,14 @@ void Library::testConnection(const QVariantMap &fields)
     if (m_test) return;
     QString error;
     const SftpSource source = sourceFromFields(fields, &error);
-    if (!error.isEmpty()) { emit testFinished(false, error, QString(), false, false); return; }
+    if (!error.isEmpty()) { emit testFinished(false, error, QString(), false, false, QString(), 0); return; }
     SshTarget target;
     target.host = source.host;
     target.port = source.port;
     target.user = source.user;
     target.useKey = source.useKey;
     if (source.useKey) {
-        if (!SourceStore::hasKey(source.id)) { emit testFinished(false, tr("Import a private key file"), QString(), false, false); return; }
+        if (!SourceStore::hasKey(source.id)) { emit testFinished(false, tr("Import a private key file"), QString(), false, false, QString(), 0); return; }
         target.keyPath = SourceStore::keyFilePath(source.id);
         const QString typed = fields.value(QStringLiteral("passphrase")).toString();
         target.passphrase = typed.isEmpty() ? SourceStore::readSecret(source.id, QStringLiteral("passphrase")) : typed;
@@ -1393,10 +1395,10 @@ void Library::testConnection(const QVariantMap &fields)
     }
     auto *test = new ConnectionTestThread(source, target);
     m_test = test;
-    connect(test, &QThread::finished, this, [this, test] {
+    connect(test, &QThread::finished, this, [this, test, source] {
         m_test = nullptr;
         emit testChanged();
-        emit testFinished(test->ok, test->message, test->fingerprint, test->needsTrust, test->changedKey);
+        emit testFinished(test->ok, test->message, test->fingerprint, test->needsTrust, test->changedKey, source.host, source.port);
         if (test->alternativeTested)
             emit alternativeTestFinished(test->alternativeOk, test->alternativeMessage, test->alternativeFingerprint,
                                          test->mainFingerprint, test->alternativeMismatch);

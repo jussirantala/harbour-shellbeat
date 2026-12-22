@@ -535,6 +535,11 @@ ApplicationWindow {
     }
     Connections {
         target: library
+        onSourceAddressChanged: {
+            if (!app.hasTrack || (queueData.get(app.queueIndex).source || "") !== sourceId) return
+            var info = app.infoOf(queueData.get(app.queueIndex))
+            if (!info.missing) app.nowPlaying = info
+        }
         onEncoderChanged: {
             if (!app.waitingForEncoder || !app.hasTrack || queueData.get(app.queueIndex).source !== source) return
             app.waitingForEncoder = false

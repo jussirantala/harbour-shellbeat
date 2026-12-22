@@ -264,6 +264,7 @@ signals:
     void scanChanged();
     void sourcesChanged();
     void sourceProgressChanged();
+    void sourceAddressChanged(const QString &sourceId);
     void libraryChanged();
     void qualityChanged();
     void nowPlayingLyricsChanged();
@@ -273,7 +274,8 @@ signals:
     void playlistsChanged();
     void lyricsReady(const QString &source, const QString &path, const QVariantMap &result);
     // ok: connection and folder worked; needsTrust: show fingerprint and ask; changedKey: refuse with a warning
-    void testFinished(bool ok, const QString &message, const QString &fingerprint, bool needsTrust, bool changedKey);
+    void testFinished(bool ok, const QString &message, const QString &fingerprint, bool needsTrust, bool changedKey,
+                      const QString &testedHost, int testedPort);
     // The alternative address of the tested server: its own result. mismatch: it presents another key than the main address.
     void alternativeTestFinished(bool ok, const QString &message, const QString &presentedFingerprint,
                                  const QString &mainFingerprint, bool mismatch);

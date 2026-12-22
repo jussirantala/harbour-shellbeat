@@ -8,6 +8,9 @@ Page {
     property var draft: library.sourceDraft(sourceId)
     property string testMessage
     property bool testOk: false
+    property string reviewHost
+    property int reviewPort
+    readonly property bool testedEndpointMatches: reviewHost !== "" && hostField.text.trim() === reviewHost && enteredPort() === reviewPort
     property string pendingFingerprint
     property string changedFingerprint // the key the server presents now, when it differs from the trusted one
     property string trustedFingerprint
@@ -20,12 +23,18 @@ Page {
     property string altFingerprint // the key the alternative address presents when it differs from the main address's key
     property string altTrustedFingerprint
 
+    function enteredPort() {
+        var text = portField.text.trim()
+        var port = /^[0-9]+$/.test(text) ? Number(text) : 0
+        return port >= 1 && port <= 65535 ? port : 0
+    }
+
     function fields() {
         return {
             id: draft.id,
             name: nameField.text,
             host: hostField.text,
-            port: parseInt(portField.text),
+            port: enteredPort(),
             alternative: altField.text,
             user: userField.text,
             root: rootField.text,
@@ -39,12 +48,14 @@ Page {
     Connections {
         target: library
         onTestFinished: {
+            page.reviewHost = testedHost
+            page.reviewPort = testedPort
             page.testOk = ok
             page.testMessage = message
             page.changedKey = changedKey
             page.pendingFingerprint = needsTrust ? fingerprint : ""
             page.changedFingerprint = changedKey ? fingerprint : ""
-            page.trustedFingerprint = changedKey ? library.trustedHostKey(hostField.text, parseInt(portField.text)) : ""
+            page.trustedFingerprint = changedKey ? library.trustedHostKey(testedHost, testedPort) : ""
         }
     }
 
@@ -274,13 +285,10 @@ Page {
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("Trust this host key")
+                    enabled: page.testedEndpointMatches && !library.testing
                     onClicked: {
-                        var port = parseInt(portField.text)
-                        if (isNaN(port) || port < 1 || port > 65535) {
-                            page.testMessage = qsTr("Enter a valid port number first.")
-                            return
-                        }
-                        library.trustHost(hostField.text, port, page.pendingFingerprint)
+                        if (!page.testedEndpointMatches) return
+                        library.trustHost(page.reviewHost, page.reviewPort, page.pendingFingerprint)
                         page.pendingFingerprint = ""
                         page.testMessage = ""
                         library.testConnection(page.fields())
@@ -309,10 +317,16 @@ Page {
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("Replace trusted key")
+                    enabled: page.testedEndpointMatches && !library.testing
                     onClicked: {
+                        if (!page.testedEndpointMatches) return
+                        var host = page.reviewHost
+                        var port = page.reviewPort
                         var fingerprint = page.changedFingerprint
                         replaceRemorse.execute(qsTr("Replacing trusted key"), function() {
-                            library.replaceTrustedHost(hostField.text, parseInt(portField.text), fingerprint)
+                            if (!page.testedEndpointMatches || page.reviewHost !== host || page.reviewPort !== port
+                                    || page.changedFingerprint !== fingerprint || library.testing) return
+                            library.replaceTrustedHost(host, port, fingerprint)
                             page.changedFingerprint = ""
                             page.trustedFingerprint = ""
                             page.changedKey = false

@@ -122,6 +122,15 @@ Page {
                             visible: modelData.enabled && modelData.error !== "" && modelData.progress === ""
                             text: qsTr("Error: %1").arg(modelData.error)
                         }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            color: Theme.secondaryHighlightColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            textFormat: Text.PlainText
+                            visible: modelData.enabled && modelData.warning !== ""
+                            text: modelData.warning
+                        }
                     }
                 }
             }
