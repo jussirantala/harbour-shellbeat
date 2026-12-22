@@ -87,6 +87,18 @@ int main(int argc, char **argv)
     CHECK(library.allAlbums("Various Artists").size() == 2);
     CHECK(library.albums("Guest") == found && library.albums("Singer").size() == 3);
     CHECK(library.artists("Guest").value(0).toMap().value("albums").toInt() == 1);
+    // Artist rows are keyed by a group id the pages hand back; plain names in any case resolve to the same artist.
+    {
+        const QVariantList rows = library.artists("singer");
+        CHECK(rows.size() == 1);
+        const QVariantMap row = rows.first().toMap();
+        CHECK(row.value("label").toString() == "Singer" && row.value("tracks").toInt() == 3);
+        CHECK(library.albums(row.value("name").toString()) == library.albums("Singer"));
+        CHECK(library.albums("SINGER") == library.albums("Singer"));
+        CHECK(paths(library.artistItems(row.value("name").toString())) == paths(library.artistItems("sInGeR")));
+        CHECK(library.artists("  SINGER ").size() == 1);
+        CHECK(library.albums("No such artist").isEmpty());
+    }
     CHECK(library.albumYear(key) == 2006 && library.coverFor(key) == summary.value("cover").toString());
     CHECK(library.infoFor(main.id, second.path).value("albumKey").toString() == key);
     CHECK(library.infoFor(copy.id, duplicate.path).value("albumKey").toString() == key);

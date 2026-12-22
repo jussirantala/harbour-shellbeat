@@ -4,6 +4,7 @@
 //        tst_localmusic scan DIR   print what the scanner finds below DIR (read-only)
 
 #include "localmusic.h"
+#include "grouping.h"
 #include "queuestate.h"
 #include "coverart.h"
 #include "lyrics.h"
@@ -459,6 +460,59 @@ void testCompilationAlbumIndex(const QDir &d)
     CHECK(index.keysForArtist("").size() == 3);
 }
 
+void testCaseInsensitiveGrouping()
+{
+    // Keys: case, whitespace, invisible characters, compatibility forms and typographic punctuation.
+    CHECK(Grouping::key("ABBA") == Grouping::key("  abba "));
+    CHECK(Grouping::key("Abba") == Grouping::key(QString::fromUtf8("A\xE2\x80\x8B" "bba")));
+    CHECK(Grouping::key(QString::fromUtf8("Guns N\xE2\x80\x99 Roses")) == Grouping::key("guns n' roses"));
+    CHECK(Grouping::key(QString::fromUtf8("Jay\xE2\x80\x93Z")) == Grouping::key("jay-z"));
+    CHECK(Grouping::key(QString::fromUtf8("\xEF\xBC\xA1\xEF\xBC\xA2\xEF\xBC\xA2\xEF\xBC\xA1")) == Grouping::key("abba")); // fullwidth
+    CHECK(Grouping::key("Two   Words") == Grouping::key("two words"));
+    CHECK(Grouping::key(QString::fromUtf8("Wait\xE2\x80\xA6")) == Grouping::key("wait..."));
+    CHECK(Grouping::key("").isEmpty() && Grouping::key("  \t ").isEmpty());
+    // Different names stay different: no accent folding, no punctuation removal, no "The" handling.
+    CHECK(Grouping::key(QString::fromUtf8("Mot\xC3\xB6rhead")) != Grouping::key("Motorhead"));
+    CHECK(Grouping::key("AC/DC") != Grouping::key("AC DC"));
+    CHECK(Grouping::key("The Who") != Grouping::key("Who"));
+    // Labels: most uppercase wins, then more tracks, then the lexically smallest.
+    CHECK(Grouping::chooseLabel({{"abba", 5}, {"ABBA", 1}, {"Abba", 9}}) == "ABBA");
+    CHECK(Grouping::chooseLabel({{"Abba", 1}, {"AbbA", 3}}) == "AbbA");
+    CHECK(Grouping::chooseLabel({{"Aa", 1}, {"aA", 1}}) == "Aa");
+    CHECK(Grouping::tidy(QString::fromUtf8("  Ab\xE2\x80\x8B" "  ba ")) == "Ab ba");
+
+    // The index merges artists and albums by key; one artist row, one album, labels from the tags.
+    LocalScan scan;
+    const auto track = [&](const char *path, const char *artist, const char *album, const char *title, int number) {
+        LocalTrack t;
+        t.path = path; t.artist = artist; t.album = album; t.title = title; t.number = number;
+        scan.tracks.append(t);
+    };
+    track("/m/abba/1.mp3", "Abba", "Gold", "One", 1);
+    track("/m/abba/2.mp3", "ABBA", "GOLD", "Two", 2);
+    track("/m/abba/3.mp3", " abba ", "gold ", "Three", 3);
+    track("/m/other/1.mp3", "Other", "Gold", "Four", 1);
+    AlbumIndex index;
+    index.rebuild(scan);
+    const QStringList listed = index.artists().listed();
+    CHECK(listed.size() == 2);
+    CHECK(index.artists().label(index.artists().performers(0).value(0)) == "ABBA");
+    CHECK(index.artists().performers(0) == index.artists().performers(2));
+    const QStringList abbaAlbums = index.keysForArtist("abba");
+    CHECK(abbaAlbums.size() == 1);
+    CHECK(index.rows(abbaAlbums.value(0)) == (QVector<int>{0, 1, 2}));
+    CHECK(index.albumLabel(abbaAlbums.value(0)) == "GOLD");
+    CHECK(index.keyForRow(3) != index.keyForRow(0)); // the same title by another artist is another album
+    CHECK(index.keysForArtist("ABBA") == abbaAlbums && index.keysForArtist(listed.value(0)).size() + index.keysForArtist(listed.value(1)).size() == 2);
+    CHECK(index.rowsForArtist("Abba") == (QVector<int>{0, 1, 2}));
+    CHECK(index.keysForArtist("Nobody").isEmpty());
+    CHECK(index.matches(0, Grouping::key("GOLD")) && index.matches(1, Grouping::key("abba")) && !index.matches(3, Grouping::key("abba")));
+    // A different folder is a different album even with the same artist and title.
+    track("/m/live/1.mp3", "Abba", "Gold", "Five", 1);
+    index.rebuild(scan);
+    CHECK(index.keysForArtist("abba").size() == 2);
+}
+
 void testDuplicateWinners()
 {
     LocalTrack a;
@@ -587,6 +641,7 @@ int main(int argc, char **argv)
     testOgg(d);
     testAlbumOrderAndExtensions(d);
     testCompilationAlbumIndex(d);
+    testCaseInsensitiveGrouping();
     testDuplicateWinners();
     testEnabledTracks();
     testQueueSkipsDisabledSources();

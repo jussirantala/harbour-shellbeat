@@ -1,4 +1,5 @@
 #include "localmusic.h"
+#include "grouping.h"
 #include "mp4boxes.h"
 
 #include <QDateTime>
@@ -485,10 +486,7 @@ QString albumCredit(const LocalTrack &track)
 }
 
 namespace {
-QString normalizedAlbumTag(const QString &tag)
-{
-    return tag.simplified().toCaseFolded().normalized(QString::NormalizationForm_C);
-}
+QString normalizedAlbumTag(const QString &tag) { return Grouping::key(tag); }
 
 int discFolderNumber(const QString &folder)
 {
@@ -508,10 +506,9 @@ QString albumFolder(const LocalTrack &track)
     return folder;
 }
 
-QString albumKey(const LocalTrack &track)
+QString albumKey(const LocalTrack &track, const QString &creditId)
 {
-    const QJsonArray fields{normalizedAlbumTag(track.album), normalizedAlbumTag(albumCredit(track)),
-                           track.sourceId, albumFolder(track)};
+    const QJsonArray fields{normalizedAlbumTag(track.album), creditId, track.sourceId, albumFolder(track)};
     return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
 }
 }
@@ -521,10 +518,17 @@ void AlbumIndex::rebuild(const LocalScan &scan)
     m_keysByRow.clear();
     m_rowsByKey.clear();
     m_keysByArtist.clear();
+    m_albumLabels.clear();
+    m_searchText.clear();
+    m_groups.build(scan);
+    m_searchText.reserve(scan.tracks.size());
     for (int i = 0; i < scan.tracks.size(); ++i) {
-        const QString key = albumKey(scan.tracks.at(i));
+        const LocalTrack &track = scan.tracks.at(i);
+        const QString key = albumKey(track, m_groups.credit(i));
         m_keysByRow.append(key);
         m_rowsByKey[key].append(i);
+        m_searchText.append(Grouping::key(track.title) + QLatin1Char('\n') + Grouping::key(track.artist) + QLatin1Char('\n')
+                            + Grouping::key(track.album) + QLatin1Char('\n') + Grouping::key(track.albumArtist));
     }
     for (auto it = m_rowsByKey.begin(); it != m_rowsByKey.end(); ++it) {
         QVector<int> &rows = it.value();
@@ -540,20 +544,38 @@ void AlbumIndex::rebuild(const LocalScan &scan)
             if (x.title != y.title) return nameLess(x.title, y.title);
             return std::tie(x.path, x.sourceId) < std::tie(y.path, y.sourceId);
         });
+        QHash<QString, int> titles;
+        for (int row : rows) ++titles[Grouping::tidy(scan.tracks.at(row).album)];
+        m_albumLabels.insert(it.key(), Grouping::chooseLabel(titles));
     }
     m_sortedKeys = m_rowsByKey.keys();
     std::sort(m_sortedKeys.begin(), m_sortedKeys.end(), [&](const QString &a, const QString &b) {
-        const LocalTrack &x = scan.tracks.at(m_rowsByKey.value(a).first());
-        const LocalTrack &y = scan.tracks.at(m_rowsByKey.value(b).first());
-        if (x.album != y.album) return nameLess(x.album, y.album);
-        if (albumCredit(x) != albumCredit(y)) return nameLess(albumCredit(x), albumCredit(y));
+        const QString &titleA = m_albumLabels.value(a), &titleB = m_albumLabels.value(b);
+        if (Grouping::key(titleA) != Grouping::key(titleB)) return nameLess(titleA, titleB);
+        const QString creditA = m_groups.label(m_groups.credit(m_rowsByKey.value(a).first()));
+        const QString creditB = m_groups.label(m_groups.credit(m_rowsByKey.value(b).first()));
+        if (Grouping::key(creditA) != Grouping::key(creditB)) return nameLess(creditA, creditB);
         return a < b;
     });
     for (const QString &key : m_sortedKeys) {
         QSet<QString> performers;
-        for (int row : m_rowsByKey.value(key)) performers.insert(scan.tracks.at(row).artist);
-        for (const QString &artist : performers) m_keysByArtist[artist].append(key);
+        for (int row : m_rowsByKey.value(key)) {
+            for (const QString &id : m_groups.performers(row)) performers.insert(id);
+        }
+        for (const QString &id : performers) m_keysByArtist[id].append(key);
     }
+}
+
+QVector<int> AlbumIndex::rowsForArtist(const QString &artist) const
+{
+    const QString id = m_groups.resolve(artist);
+    QVector<int> result;
+    for (const QString &key : m_keysByArtist.value(id)) {
+        for (int row : m_rowsByKey.value(key)) {
+            if (m_groups.performers(row).contains(id)) result.append(row);
+        }
+    }
+    return result;
 }
 
 bool cachedTrackIsCurrent(const LocalTrack &cached, qint64 size, qint64 mtime)

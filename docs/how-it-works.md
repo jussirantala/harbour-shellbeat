@@ -76,6 +76,8 @@ normalized title, album artist (falling back to track artist), source and releas
 can appear as separate albums; files in one folder with identical title and credit cannot be
 reliably distinguished. Artist views link to complete albums while keeping track performer credits.
 Compilations with different track artists need a consistent album artist tag to group together.
+
+Artists and albums are grouped without regard to case: "ABBA", "Abba" and " abba " are one artist, and the same goes for album titles. Extra spaces, invisible characters, full-width and other compatibility forms (for example `ＡＢＢＡ`) and typographic quotes, dashes and ellipses are treated as their plain forms for grouping and search. Accents, punctuation such as `AC/DC` against `AC DC`, and a leading "The" still make names different. The tags in the files and the cache are never changed; the list shows the spelling with the most capital letters (then the most tracks).
 The duplicate filter keeps tracks on identically titled releases with distinct credits, folder
 paths or tagged years; copies at the same path on different sources can still be deduplicated.
 Older remote cache rows remain available offline and are refreshed on the next successful scan.

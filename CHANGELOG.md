@@ -4,6 +4,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 
 ## 0.6.0 - 2026-12-22
 
+- Artists and albums that differ only in case, extra spaces, invisible characters, full-width forms or typographic quotes and dashes are shown as one (for example ABBA / Abba / abba). The files' tags are not changed.
 - Albums with the same title are kept apart when they come from different release folders (including numbered disc
   subfolders); guest performers no longer split an album whose tracks share an album artist. The duplicate filter no
   longer hides songs of distinct same-title releases.

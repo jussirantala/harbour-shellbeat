@@ -55,6 +55,34 @@ bool nameLess(const QString &a, const QString &b);
 // Use the album credit for grouping and display, without replacing the track's performer.
 QString albumCredit(const LocalTrack &track);
 
+// Which artist group every track belongs to. Artists are grouped by Grouping::key of their name, so "ABBA", "Abba" and
+// " abba " are one artist. A group id is an opaque string; names given to resolve() are accepted as well.
+class ArtistGroups
+{
+public:
+    void build(const LocalScan &scan);
+    // Group ids of the track's performers, in tag order.
+    const QStringList &performers(int row) const { return m_performers.at(row); }
+    // Group id of the album credit (album artist, else the first performer).
+    const QString &credit(int row) const { return m_credit.at(row); }
+    // The label to show; empty for the unknown artist.
+    QString label(const QString &id) const;
+    // Group ids that have tracks as performer, in display order.
+    QStringList listed() const { return m_listed; }
+    // The group id for an id or a plain name; empty when there is no such artist.
+    QString resolve(const QString &idOrName) const;
+
+private:
+    struct Group {
+        QString label;
+        QHash<QString, int> variants;
+    };
+    QHash<QString, Group> m_groups;
+    QVector<QStringList> m_performers;
+    QVector<QString> m_credit;
+    QStringList m_listed;
+};
+
 // Album identity over the visible scan. Artist lists retain track performers, but link to full albums.
 class AlbumIndex
 {
@@ -63,13 +91,24 @@ public:
     const QString &keyForRow(int row) const { return m_keysByRow.at(row); }
     QVector<int> rows(const QString &key) const { return m_rowsByKey.value(key); }
     QStringList keys() const { return m_sortedKeys; }
-    QStringList keysForArtist(const QString &artist) const { return m_keysByArtist.value(artist); }
+    // Albums with tracks by the artist; the argument is a group id or a plain name.
+    QStringList keysForArtist(const QString &artist) const { return m_keysByArtist.value(m_groups.resolve(artist)); }
+    // Every track row of the artist, album by album.
+    QVector<int> rowsForArtist(const QString &artist) const;
+    const ArtistGroups &artists() const { return m_groups; }
+    // The album title to show for the key (empty for an album without a title).
+    QString albumLabel(const QString &key) const { return m_albumLabels.value(key); }
+    // True when the track's title, artist, album or album artist contains the needle (a Grouping::key).
+    bool matches(int row, const QString &needleKey) const { return needleKey.isEmpty() || m_searchText.at(row).contains(needleKey); }
 
 private:
     QVector<QString> m_keysByRow;
     QHash<QString, QVector<int>> m_rowsByKey;
     QStringList m_sortedKeys;
     QHash<QString, QStringList> m_keysByArtist;
+    QHash<QString, QString> m_albumLabels;
+    QVector<QString> m_searchText;
+    ArtistGroups m_groups;
 };
 
 // The tracks of sources that are switched on: drops remote tracks of the disabled source ids and local tracks inside a
