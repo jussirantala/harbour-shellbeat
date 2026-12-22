@@ -22,7 +22,8 @@ Sources, Scanner, Library and Playback, behind a thin UI.
        |
        v
   Library -----------------------------------------------------------
-    SQLite cache, Qt list models for artists / albums / tracks
+    SQLite cache, Qt lists for artists / albums / tracks
+    rescans index results in the background before replacing the browsable library
        |
        +--> UI        Silica pages: browse, filter, search, cover art
        +--> Playback  local file directly, or SFTP streamed through a

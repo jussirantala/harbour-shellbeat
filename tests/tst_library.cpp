@@ -4,6 +4,11 @@
 
 #include <QCoreApplication>
 #include <QTemporaryDir>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QStandardPaths>
+#include <QTimer>
 #include <cstdio>
 
 #define CHECK(condition) do { if (!(condition)) { \
@@ -130,6 +135,48 @@ int main(int argc, char **argv)
     library.setSourceEnabled(main.id, true);
     library.setHideDuplicates(false);
     CHECK(library.tracks(key).size() == 2 && library.tracks(copyKey).size() == 1 && library.duplicatesHidden() == 0);
+    // A settings change while the indexing worker owns a snapshot must invalidate that snapshot.
+    const QString music = directory.path() + "/synthetic-music";
+    CHECK(QDir().mkpath(music));
+    const QString config = directory.path() + "/config";
+    CHECK(QDir().mkpath(config));
+    QFile userDirs(config + "/user-dirs.dirs");
+    CHECK(userDirs.open(QIODevice::WriteOnly));
+    CHECK(userDirs.write("XDG_MUSIC_DIR=\"" + music.toUtf8() + "\"\n") > 0);
+    userDirs.close();
+    CHECK(QStandardPaths::writableLocation(QStandardPaths::MusicLocation) == music);
+    QFile fixture(music + "/Synthetic scan track.wav");
+    CHECK(fixture.open(QIODevice::WriteOnly));
+    fixture.close();
+    library.setSourceEnabled(main.id, false);
+    library.setSourceEnabled(copy.id, false);
+    int publications = 0;
+    bool indexingSeen = false;
+    QEventLoop loop;
+    QObject::connect(&library, &Library::scanChanged, &loop, [&] {
+        if (library.indexingScan() && !indexingSeen) {
+            indexingSeen = true;
+            // Enabling a cached remote while building a local-only result needs no remote connection.
+            library.setSourceEnabled(copy.id, true);
+            library.setHideDuplicates(true);
+        }
+        if (!library.scanning()) loop.quit();
+    });
+    bool publishedLatest = false;
+    QObject::connect(&library, &Library::libraryChanged, &loop, [&] {
+        ++publications;
+        publishedLatest = library.isAvailable(copy.id, duplicate.path) && !library.isAvailable(main.id, first.path)
+            && library.isAvailable(QString(), fixture.fileName());
+    });
+    CHECK(library.addFolder(music));
+    CHECK(library.scanning() && library.trackCount() == 0);
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+    loop.exec();
+    CHECK(indexingSeen && !library.scanning());
+    CHECK(publications == 1 && publishedLatest && library.trackCount() == 2);
+    CHECK(library.artists().size() == 2 && library.allAlbums().size() == 2);
+    CHECK(library.artists("Synthetic scan track").size() == 1);
+    CHECK(library.loadQueue() == queueBefore);
     std::puts("tst_library: all checks passed");
     return 0;
 }

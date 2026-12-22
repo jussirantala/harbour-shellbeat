@@ -8,6 +8,7 @@
 
 #include <QDateTime>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QSaveFile>
 #include <QSet>
 #include <algorithm>
@@ -30,21 +31,119 @@ QString modeLabel(int mode)
     default: return QString();
     }
 }
+QVector<LocalTrack> cachedTracks(TrackCache &cache, const QVector<SftpSource> &sources)
+{
+    QVector<LocalTrack> tracks;
+    for (const SftpSource &source : sources) {
+        const auto cached = cache.load(source.id);
+        for (auto it = cached.cbegin(); it != cached.cend(); ++it) tracks.append(it.value());
+    }
+    return tracks;
 }
+
+QSet<QString> disabledSourceIds(const QVector<SftpSource> &sources)
+{
+    QSet<QString> ids;
+    for (const SftpSource &source : sources) {
+        if (!source.enabled) ids.insert(source.id);
+    }
+    return ids;
+}
+
+QVariantList artistSummaries(const LocalScan &scan, const AlbumIndex &index, const QString &needle,
+                             const QVariantList &unfiltered = {});
+QVariantMap albumSummary(const LocalScan &scan, const QVector<int> &rows, const QString &key);
+
+struct LibraryIndex {
+    LocalScan scan;
+    int enabledTrackCount = 0;
+    AlbumIndex albumIndex;
+    QVariantList artists;
+    QVariantList albums;
+    QHash<QString, int> rowByRef;
+};
+
+LibraryIndex buildIndex(const LocalScan &local, const QVector<LocalTrack> &remote, const QStringList &disabledFolders,
+                        const QSet<QString> &disabledSources, bool hideDuplicates)
+{
+    LibraryIndex result;
+    const QVector<LocalTrack> all = enabledTracks(local.tracks + remote, disabledFolders, disabledSources);
+    result.enabledTrackCount = all.size();
+    const QVector<int> winners = hideDuplicates ? duplicateWinners(all) : QVector<int>();
+    result.scan.unavailableFolders = local.unavailableFolders;
+    result.scan.tracks.reserve(all.size());
+    result.rowByRef.reserve(all.size());
+    QVector<int> visibleRows(all.size(), -1);
+    for (int i = 0; i < all.size(); ++i) {
+        if (!winners.isEmpty() && winners.at(i) != i) continue;
+        visibleRows[i] = result.scan.tracks.size();
+        result.scan.tracks.append(all.at(i));
+    }
+    for (int i = 0; i < all.size(); ++i) {
+        const LocalTrack &t = all.at(i);
+        result.rowByRef.insert(t.sourceId + QLatin1Char('\x1f') + t.path, visibleRows.at(winners.value(i, i)));
+    }
+    result.albumIndex.rebuild(result.scan);
+    result.artists = artistSummaries(result.scan, result.albumIndex, QString());
+    for (const QString &key : result.albumIndex.keys())
+        result.albums.append(albumSummary(result.scan, result.albumIndex.rows(key), key));
+    return result;
+}
+}
+
+class LibraryIndexThread : public QThread
+{
+public:
+    LibraryIndexThread(const LocalScan &local, const QVector<LocalTrack> &remote, const QStringList &disabledFolders,
+                       const QSet<QString> &disabledSources, bool hideDuplicates)
+        : m_local(local), m_remote(remote), m_disabledFolders(disabledFolders),
+          m_disabledSources(disabledSources), m_hideDuplicates(hideDuplicates) {}
+
+    LibraryIndex result;
+
+protected:
+    void run() override { result = buildIndex(m_local, m_remote, m_disabledFolders, m_disabledSources, m_hideDuplicates); }
+
+private:
+    const LocalScan m_local;
+    const QVector<LocalTrack> m_remote;
+    const QStringList m_disabledFolders;
+    const QSet<QString> m_disabledSources;
+    const bool m_hideDuplicates;
+};
 
 void ScanThread::run()
 {
     local = scanLocalMusic(m_folders);
-    if (m_sources.isEmpty()) return;
-    TrackCache cache(m_cachePath);
-    for (const SftpSource &source : m_sources) {
-        if (m_cancel) break;
-        if (!SourceStore::isSourceEnabled(source.id)) continue; // switched off while this scan was running
-        const QString id = source.id;
-        remote.append(scanSftpSource(source, SourceStore::targetFor(source),
-                                     SourceStore::trustedFingerprint(source.host, source.port), cache,
-                                     [this, id](const QString &text) { emit sourceProgress(id, text); }, &m_cancel));
+    // Keep tracks from folders intentionally skipped because they were disabled at scan start.
+    if (!m_disabledFolders.isEmpty()) {
+        for (const LocalTrack &t : m_previousLocal.tracks) {
+            const auto contains = [&](const QString &folder) { return isInFolder(t.path, folder); };
+            if (std::any_of(m_disabledFolders.cbegin(), m_disabledFolders.cend(), contains)
+                    && std::none_of(m_folders.cbegin(), m_folders.cend(), contains))
+                local.tracks.append(t);
+        }
     }
+    if (m_sources.isEmpty() || m_cancel) return;
+    TrackCache cache(m_cachePath);
+    for (const SftpSource &source : m_servers) {
+        if (m_cancel) return;
+        if (!SourceStore::isSourceEnabled(source.id)) continue;
+        QElapsedTimer progressTimer;
+        const QString id = source.id;
+        const auto result = scanSftpSource(source, SourceStore::targetFor(source),
+                                     SourceStore::trustedFingerprint(source.host, source.port), cache,
+                                     [this, &id, &progressTimer](const QString &text) {
+            if (!progressTimer.isValid() || progressTimer.elapsed() >= 200) {
+                progressTimer.start();
+                emit sourceProgress(id, text);
+            }
+        }, &m_cancel);
+        remote.append({id, result.error, result.mode, result.tracks.size(), result.tagBytesRead,
+                       result.complete || result.mode != SourceScanResult::ModeNone || result.error.isEmpty()});
+    }
+    // Reload persisted rows after pruning/writing, including cached rows from incomplete or disabled sources.
+    if (!m_cancel) cachedRemote = cachedTracks(cache, m_sources);
 }
 
 void Library::requestLyrics(const QString &source, const QString &path)
@@ -125,6 +224,10 @@ Library::~Library()
         m_worker->wait();
         delete m_worker;
     }
+    if (m_indexWorker) {
+        m_indexWorker->wait();
+        delete m_indexWorker;
+    }
     if (m_test) {
         m_test->wait();
         delete m_test;
@@ -141,38 +244,56 @@ Library::~Library()
 
 void Library::loadCachedRemoteTracks()
 {
-    m_remoteTracks.clear();
-    if (m_sources.isEmpty()) return;
+    if (m_sources.isEmpty()) { m_remoteTracks.clear(); return; }
     TrackCache cache(cacheFilePath());
-    for (const SftpSource &source : m_sources) {
-        const QHash<QString, LocalTrack> cached = cache.load(source.id);
-        for (auto it = cached.constBegin(); it != cached.constEnd(); ++it) m_remoteTracks.append(it.value());
-    }
+    m_remoteTracks = cachedTracks(cache, m_sources);
 }
 
 void Library::mergeScan()
 {
-    QSet<QString> disabledSources;
-    for (const SftpSource &s : m_sources) {
-        if (!s.enabled) disabledSources.insert(s.id);
+    LibraryIndex index = buildIndex(m_localScan, m_remoteTracks, m_disabledFolders, disabledSourceIds(m_sources), hideDuplicates());
+    m_enabledTrackCount = index.enabledTrackCount;
+    m_scan = std::move(index.scan);
+    m_albumIndex = std::move(index.albumIndex);
+    m_rowByRef = std::move(index.rowByRef);
+    m_artists = std::move(index.artists);
+    m_albums = std::move(index.albums);
+}
+
+void Library::updateIndex()
+{
+    ++m_indexRevision;
+    if (scanning()) {
+        if (!m_indexWorker) startIndex();
+    } else {
+        mergeScan();
+        emit libraryChanged();
+        emit scanChanged();
     }
-    const QVector<LocalTrack> all = enabledTracks(m_localScan.tracks + m_remoteTracks, m_disabledFolders, disabledSources);
-    m_enabledTrackCount = all.size();
-    const QVector<int> winners = hideDuplicates() ? duplicateWinners(all) : QVector<int>();
-    m_scan.unavailableFolders = m_localScan.unavailableFolders;
-    m_scan.tracks.clear();
-    m_rowByRef.clear();
-    QVector<int> visibleRows(all.size(), -1);
-    for (int i = 0; i < all.size(); ++i) {
-        if (!winners.isEmpty() && winners.at(i) != i) continue;
-        visibleRows[i] = m_scan.tracks.size();
-        m_scan.tracks.append(all.at(i));
-    }
-    for (int i = 0; i < all.size(); ++i) {
-        const LocalTrack &t = all.at(i);
-        m_rowByRef.insert(t.sourceId + QLatin1Char('\x1f') + t.path, visibleRows.at(winners.value(i, i)));
-    }
-    m_albumIndex.rebuild(m_scan);
+}
+
+void Library::startIndex()
+{
+    const quint64 revision = m_indexRevision;
+    auto *worker = new LibraryIndexThread(m_localScan, m_remoteTracks, m_disabledFolders, disabledSourceIds(m_sources), hideDuplicates());
+    m_indexWorker = worker;
+    connect(worker, &QThread::finished, this, [this, worker, revision] {
+        m_indexWorker = nullptr;
+        worker->deleteLater();
+        if (revision != m_indexRevision) { startIndex(); return; }
+        m_enabledTrackCount = worker->result.enabledTrackCount;
+        m_scan = std::move(worker->result.scan);
+        m_albumIndex = std::move(worker->result.albumIndex);
+        m_rowByRef = std::move(worker->result.rowByRef);
+        m_artists = std::move(worker->result.artists);
+        m_albums = std::move(worker->result.albums);
+        if (m_finishingScan) m_progress.clear();
+        m_finishingScan = false;
+        emit libraryChanged();
+        emit scanChanged();
+        emit sourcesChanged();
+    });
+    worker->start();
 }
 
 QStringList Library::allowedRoots() const
@@ -267,7 +388,7 @@ void Library::removeFolder(const QString &path)
     m_localScan.tracks = kept;
     emit sourcesChanged();
     rescan();
-    if (!scanning()) { mergeScan(); emit scanChanged(); }
+    if (!scanning()) updateIndex();
 }
 
 void Library::setFolderEnabled(const QString &path, bool enabled)
@@ -278,8 +399,7 @@ void Library::setFolderEnabled(const QString &path, bool enabled)
     else m_disabledFolders.append(path);
     bool known = false;
     for (const LocalTrack &t : m_localScan.tracks) known = known || (t.sourceId.isEmpty() && isInFolder(t.path, path));
-    mergeScan();
-    emit scanChanged();
+    updateIndex();
     emit sourcesChanged();
     if (enabled && !known) startScan(false); // nothing remembered since the app started: read this folder (local only)
 }
@@ -297,8 +417,7 @@ void Library::setSourceEnabled(const QString &id, bool enabled)
     SourceStore::setSourceEnabled(id, enabled);
     bool cached = false;
     for (const LocalTrack &t : m_remoteTracks) cached = cached || t.sourceId == id;
-    mergeScan();
-    emit scanChanged();
+    updateIndex();
     emit sourcesChanged();
     if (enabled && !cached) rescan(); // never indexed: there is nothing to show yet
 }
@@ -333,45 +452,34 @@ void Library::startScan(bool includeServers)
     }
     const int unavailable = enabledFolders.size() - available.size();
     m_progress.clear();
-    auto *worker = new ScanThread(available, servers, cacheFilePath());
+    auto *worker = new ScanThread(available, m_sources, servers, cacheFilePath(), m_localScan, m_disabledFolders);
     m_worker = worker;
     connect(worker, &ScanThread::sourceProgress, this, [this](const QString &id, const QString &text) {
         m_progress.insert(id, text);
-        emit sourcesChanged();
+        emit sourceProgressChanged();
     });
     connect(worker, &QThread::finished, this, [this, worker, unavailable, available] {
-        LocalScan fresh = std::move(worker->local);
-        // Folders that are off were not scanned: keep what an earlier scan found so that switching them on is instant.
-        for (const LocalTrack &t : m_localScan.tracks) {
-            bool scanned = false;
-            for (const QString &folder : available) scanned = scanned || isInFolder(t.path, folder);
-            if (t.sourceId.isEmpty() && !scanned) {
-                for (const QString &folder : m_disabledFolders) {
-                    if (isInFolder(t.path, folder)) { fresh.tracks.append(t); break; }
-                }
-            }
-        }
-        m_localScan = std::move(fresh);
+        m_localScan = std::move(worker->local);
         m_localScan.unavailableFolders += unavailable;
         if (!available.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
-        for (const SourceScanResult &result : worker->remote) {
+        for (const ScanThread::SourceStatus &statusResult : worker->remote) {
             AppSettings status;
-            status.beginGroup(QStringLiteral("sourceStatus/") + result.sourceId);
-            status.setValue(QStringLiteral("error"), result.error);
-            if (result.complete || result.mode != SourceScanResult::ModeNone || result.error.isEmpty()) {
-                status.setValue(QStringLiteral("mode"), int(result.mode));
-                status.setValue(QStringLiteral("tracks"), result.tracks.size());
+            status.beginGroup(QStringLiteral("sourceStatus/") + statusResult.id);
+            status.setValue(QStringLiteral("error"), statusResult.error);
+            if (statusResult.updateStats) {
+                status.setValue(QStringLiteral("mode"), int(statusResult.mode));
+                status.setValue(QStringLiteral("tracks"), statusResult.tracks);
                 status.setValue(QStringLiteral("time"), QDateTime::currentDateTime().toTime_t());
-                status.setValue(QStringLiteral("tagBytes"), result.tagBytesRead);
+                status.setValue(QStringLiteral("tagBytes"), statusResult.tagBytesRead);
             }
             status.endGroup();
         }
+        m_remoteTracks = std::move(worker->cachedRemote);
         m_worker = nullptr;
-        m_progress.clear();
-        worker->deleteLater();
-        loadCachedRemoteTracks();
-        mergeScan();
+        m_finishingScan = true;
         CoverProvider::retryMissingCovers();
+        worker->deleteLater();
+        updateIndex();
         emit scanChanged();
         emit sourcesChanged();
     });
@@ -396,11 +504,17 @@ QUrl Library::trackUrl(int row)
     return m_stream.urlFor(track.sourceId, track.path, 0, 0, bytesPerSecond);
 }
 
+namespace {
+QString trackCoverUrl(const LocalTrack &t)
+{
+    return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, albumCredit(t), t.album);
+}
+}
+
 QString Library::coverUrl(int row) const
 {
     if (row < 0 || row >= m_scan.tracks.size()) return QString();
-    const LocalTrack &t = m_scan.tracks.at(row);
-    return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, albumCredit(t), t.album);
+    return trackCoverUrl(m_scan.tracks.at(row));
 }
 
 QString Library::coverFileUrl(const QString &coverUrl) const
@@ -421,38 +535,51 @@ bool matches(const LocalTrack &t, const QString &needle)
     return needle.isEmpty() || t.title.contains(needle, Qt::CaseInsensitive) || t.artist.contains(needle, Qt::CaseInsensitive)
            || t.album.contains(needle, Qt::CaseInsensitive) || t.albumArtist.contains(needle, Qt::CaseInsensitive);
 }
-}
 
-QVariantList Library::artists(const QString &filter) const
+QVariantList artistSummaries(const LocalScan &scan, const AlbumIndex &index, const QString &needle,
+                             const QVariantList &unfiltered)
 {
     struct Summary { QSet<QString> albums; int tracks = 0; int row = -1; };
     QHash<QString, Summary> byArtist;
-    const QString needle = filter.trimmed();
-    for (int i = 0; i < m_scan.tracks.size(); ++i) {
-        const LocalTrack &t = m_scan.tracks.at(i);
+    for (int i = 0; i < scan.tracks.size(); ++i) {
+        const LocalTrack &t = scan.tracks.at(i);
         if (!matches(t, needle)) continue;
         Summary &s = byArtist[t.artist];
-        s.albums.insert(m_albumIndex.keyForRow(i));
+        s.albums.insert(index.keyForRow(i));
         ++s.tracks;
         if (s.row < 0) s.row = i;
     }
-    QStringList names = byArtist.keys();
-    std::sort(names.begin(), names.end(), nameLess);
     QVariantList result;
-    for (const QString &name : names) {
-        const Summary &s = byArtist[name];
-        result.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("label"), name.isEmpty() ? tr("Unknown artist") : name},
-                                  {QStringLiteral("albums"), s.albums.size()}, {QStringLiteral("tracks"), s.tracks},
-                                  {QStringLiteral("cover"), coverUrl(s.row)}});
+    if (byArtist.isEmpty()) return result;
+    result.reserve(byArtist.size());
+    const auto summary = [&](const QString &name, const Summary &s) {
+        return QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("label"), name.isEmpty() ? Library::tr("Unknown artist") : name},
+                           {QStringLiteral("albums"), s.albums.size()}, {QStringLiteral("tracks"), s.tracks},
+                           {QStringLiteral("cover"), trackCoverUrl(scan.tracks.at(s.row))}};
+    };
+    if (needle.isEmpty()) {
+        QStringList names = byArtist.keys();
+        std::sort(names.begin(), names.end(), nameLess);
+        for (const QString &name : names) result.append(summary(name, byArtist.value(name)));
+    } else {
+        // Filtered summaries follow the existing artist order. A full match can reuse its summary as-is.
+        for (const QVariant &entry : unfiltered) {
+            const QVariantMap map = entry.toMap();
+            const QString name = map.value(QStringLiteral("name")).toString();
+            const auto artist = byArtist.constFind(name);
+            if (artist == byArtist.cend()) continue;
+            if (artist->tracks == map.value(QStringLiteral("tracks")).toInt()) result.append(entry);
+            else result.append(summary(name, *artist));
+        }
     }
     return result;
 }
 
-int Library::albumYear(const QVector<int> &rows) const
+int commonAlbumYear(const LocalScan &scan, const QVector<int> &rows)
 {
     QHash<int, int> years;
     for (int row : rows) {
-        const int year = m_scan.tracks.at(row).year;
+        const int year = scan.tracks.at(row).year;
         if (year > 0) ++years[year];
     }
     int year = 0;
@@ -468,37 +595,46 @@ int Library::albumYear(const QVector<int> &rows) const
     return year;
 }
 
-int Library::albumYear(const QString &albumKey) const
+QVariantMap albumSummary(const LocalScan &scan, const QVector<int> &rows, const QString &albumKey)
 {
-    return albumYear(m_albumIndex.rows(albumKey));
+    const LocalTrack &track = scan.tracks.at(rows.first());
+    const QString artist = albumCredit(track);
+    return QVariantMap{{QStringLiteral("albumKey"), albumKey}, {QStringLiteral("year"), commonAlbumYear(scan, rows)},
+                       {QStringLiteral("artistLabel"), artist.isEmpty() ? Library::tr("Unknown artist") : artist},
+                       {QStringLiteral("label"), track.album.isEmpty() ? Library::tr("Unknown album") : track.album},
+                       {QStringLiteral("tracks"), rows.size()}, {QStringLiteral("cover"), trackCoverUrl(track)}};
 }
 
-QVariantMap Library::albumSummary(const QString &albumKey) const
+}
+
+QVariantList Library::artists(const QString &filter) const
 {
-    const QVector<int> rows = m_albumIndex.rows(albumKey);
-    const LocalTrack &track = m_scan.tracks.at(rows.first());
-    const QString artist = albumCredit(track);
-    return QVariantMap{{QStringLiteral("albumKey"), albumKey}, {QStringLiteral("year"), albumYear(rows)},
-                       {QStringLiteral("artistLabel"), artist.isEmpty() ? tr("Unknown artist") : artist},
-                       {QStringLiteral("label"), track.album.isEmpty() ? tr("Unknown album") : track.album},
-                       {QStringLiteral("tracks"), rows.size()}, {QStringLiteral("cover"), coverUrl(rows.first())}};
+    const QString needle = filter.trimmed();
+    return needle.isEmpty() ? m_artists : artistSummaries(m_scan, m_albumIndex, needle, m_artists);
+}
+
+int Library::albumYear(const QString &albumKey) const
+{
+    return commonAlbumYear(m_scan, m_albumIndex.rows(albumKey));
 }
 
 QVariantList Library::albums(const QString &artist) const
 {
     QVariantList result;
-    for (const QString &key : m_albumIndex.keysForArtist(artist)) result.append(albumSummary(key));
+    for (const QString &key : m_albumIndex.keysForArtist(artist)) result.append(albumSummary(m_scan, m_albumIndex.rows(key), key));
     return result;
 }
 
 QVariantList Library::allAlbums(const QString &filter) const
 {
     const QString needle = filter.trimmed();
+    if (needle.isEmpty()) return m_albums;
     QVariantList result;
-    for (const QString &key : m_albumIndex.keys()) {
-        const QVector<int> rows = m_albumIndex.rows(key);
+    const QStringList keys = m_albumIndex.keys();
+    for (int i = 0; i < keys.size(); ++i) {
+        const QVector<int> rows = m_albumIndex.rows(keys.at(i));
         if (std::any_of(rows.begin(), rows.end(), [&](int row) { return matches(m_scan.tracks.at(row), needle); }))
-            result.append(albumSummary(key));
+            result.append(m_albums.at(i));
     }
     return result;
 }
@@ -1039,8 +1175,7 @@ void Library::removeSftpSource(const QString &id)
         TrackCache cache(cacheFilePath());
         cache.removeSource(id);
         loadCachedRemoteTracks();
-        mergeScan();
-        emit scanChanged();
+        updateIndex();
         emit sourcesChanged();
         return;
     }
@@ -1117,8 +1252,7 @@ void Library::setHideDuplicates(bool hide)
 {
     if (hide == hideDuplicates()) return;
     m_settings.setValue(QStringLiteral("hideDuplicates"), hide);
-    mergeScan();
-    emit scanChanged();
+    updateIndex();
 }
 
 bool Library::nowPlayingLyrics() const

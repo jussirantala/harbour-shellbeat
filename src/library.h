@@ -17,16 +17,30 @@
 #include <atomic>
 #include <memory>
 
+class LibraryIndexThread;
+
 // Scans local folders and SFTP sources off the UI thread.
 class ScanThread : public QThread
 {
     Q_OBJECT
 public:
-    ScanThread(const QStringList &folders, const QVector<SftpSource> &sources, const QString &cachePath)
-        : m_folders(folders), m_sources(sources), m_cachePath(cachePath) {}
+    ScanThread(const QStringList &folders, const QVector<SftpSource> &sources,
+               const QVector<SftpSource> &servers, const QString &cachePath,
+               const LocalScan &previousLocal, const QStringList &disabledFolders)
+        : m_folders(folders), m_sources(sources), m_servers(servers), m_cachePath(cachePath),
+          m_previousLocal(previousLocal), m_disabledFolders(disabledFolders) {}
     void cancel() { m_cancel = true; }
     LocalScan local;
-    QVector<SourceScanResult> remote;
+    QVector<LocalTrack> cachedRemote;
+    struct SourceStatus {
+        QString id;
+        QString error;
+        SourceScanResult::Mode mode;
+        int tracks;
+        qint64 tagBytesRead;
+        bool updateStats;
+    };
+    QVector<SourceStatus> remote;
 
 signals:
     void sourceProgress(const QString &sourceId, const QString &text);
@@ -37,7 +51,10 @@ protected:
 private:
     const QStringList m_folders;
     const QVector<SftpSource> m_sources;
+    const QVector<SftpSource> m_servers;
     const QString m_cachePath;
+    const LocalScan m_previousLocal;
+    const QStringList m_disabledFolders;
     std::atomic_bool m_cancel{false};
 };
 
@@ -82,7 +99,8 @@ class Library : public QObject
     Q_PROPERTY(bool testing READ testing NOTIFY testChanged)
     Q_PROPERTY(bool hideDuplicates READ hideDuplicates WRITE setHideDuplicates NOTIFY scanChanged)
     Q_PROPERTY(int duplicatesHidden READ duplicatesHidden NOTIFY scanChanged)
-    Q_PROPERTY(int trackCount READ trackCount NOTIFY scanChanged)
+    Q_PROPERTY(int trackCount READ trackCount NOTIFY libraryChanged)
+    Q_PROPERTY(bool indexingScan READ indexingScan NOTIFY scanChanged)
     Q_PROPERTY(int sourceCount READ sourceCount NOTIFY sourcesChanged)
     Q_PROPERTY(int activeSourceCount READ activeSourceCount NOTIFY sourcesChanged) // sources that are switched on
     Q_PROPERTY(int unavailableFolders READ unavailableFolders NOTIFY scanChanged)
@@ -99,7 +117,8 @@ public:
     enum EncoderState { EncoderUnknown, EncoderChecking, EncoderAvailable, EncoderMissing, EncoderFailed };
     explicit Library(QObject *parent = nullptr);
     ~Library() override;
-    bool scanning() const { return m_worker != nullptr; }
+    bool scanning() const { return m_worker != nullptr || indexingScan(); }
+    bool indexingScan() const { return m_finishingScan; }
     bool testing() const { return m_test != nullptr; }
     int trackCount() const { return m_scan.tracks.size(); }
     int duplicatesHidden() const { return m_enabledTrackCount - trackCount(); }
@@ -215,6 +234,8 @@ public:
 signals:
     void scanChanged();
     void sourcesChanged();
+    void sourceProgressChanged();
+    void libraryChanged();
     void qualityChanged();
     void nowPlayingLyricsChanged();
     void encoderChanged(const QString &source);
@@ -228,8 +249,6 @@ signals:
 private:
     QStringList allowedRoots() const;
     QString allowedFolder(const QString &path) const;
-    int albumYear(const QVector<int> &rows) const;
-    QVariantMap albumSummary(const QString &albumKey) const;
     QString coverUrl(int row) const;
     QVariantMap itemFor(int row) const;
     int rowFor(const QString &source, const QString &path) const;
@@ -238,6 +257,8 @@ private:
     SftpSource sourceFromFields(const QVariantMap &fields, QString *error) const;
     QVariantMap sourceStatus(const SftpSource &source) const;
     void mergeScan();
+    void startIndex();
+    void updateIndex();
     void startScan(bool includeServers);
     bool folderEnabled(const QString &path) const { return !m_disabledFolders.contains(path); }
     void loadCachedRemoteTracks();
@@ -250,7 +271,12 @@ private:
     QVector<LocalTrack> m_remoteTracks;
     LocalScan m_scan; // local + remote tracks
     AlbumIndex m_albumIndex;
+    QVariantList m_artists;
+    QVariantList m_albums;
     ScanThread *m_worker = nullptr;
+    LibraryIndexThread *m_indexWorker = nullptr;
+    quint64 m_indexRevision = 0;
+    bool m_finishingScan = false;
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning
     StreamServer m_stream;

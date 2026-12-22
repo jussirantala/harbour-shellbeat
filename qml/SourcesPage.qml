@@ -9,6 +9,7 @@ Page {
 
     Connections {
         target: library
+        onSourceProgressChanged: page.servers = library.sftpSources()
         onSourcesChanged: {
             page.folders = library.localFolders()
             page.servers = library.sftpSources()
@@ -40,7 +41,10 @@ Page {
         Column {
             id: content
             width: parent.width
-            PageHeader { title: qsTr("Sources") }
+            PageHeader {
+                title: qsTr("Sources")
+                description: library.indexingScan ? qsTr("Updating library…") : ""
+            }
             SectionHeader { text: qsTr("SFTP servers") }
             Label {
                 visible: page.servers.length === 0
