@@ -82,14 +82,18 @@ Sailjail sandbox) but is not in the store yet.
 - Artists, Albums and Playlists tabs, search, and album and artist pages. Search keeps focus as results change.
   Album years appear when available. An artist with a single album opens that album directly.
   Compilations in the same release folder use the album-artist tag to appear together without changing individual track credits.
-  Same-titled releases in separate folders stay separate, while standard CD/Disc/Disk subfolders can share one album.
+  Albums with the same title and the same artist (album artist, otherwise the track artist) on the same source are one
+  album, whatever folder their files are in; standard CD/Disc/Disk subfolders share one album too. They stay separate
+  when both have a known year and the years differ, or both have a MusicBrainz release id and the ids differ. Albums
+  without a title or artist, and same-titled albums by different artists (two "Greatest Hits"), are never merged.
+  The cover comes from any of the album's folders or tracks: cover files first, then embedded pictures, then the online lookup (if enabled).
 - **Artist and album matching:** names merge regardless of case, accents, spacing and punctuation
   (AC/DC = ACDC), "&" and "and", a trailing " - Topic", and featured credits (feat./ft./featuring and a
   bare Feat/Ft, with Little Feat kept whole). MusicBrainz IDs merge or separate same-name artists, and
   multi-value artist tags list a track under each artist. Search matches the same way. Tags are never changed.
 - Now playing uses the available space for square artwork or lyrics, with seek and playback controls above a source card that shows the format and the bitrate being played. The mini player stays visible on Sources.
 - **Hide duplicates** (on by default): one copy is kept when artist and title match (ignoring case,
-  spaces, punctuation and featured-artist credits) and lengths are within three seconds. Same-titled albums with different credits, release folders or known years do not hide one another’s tracks. Ranking: local
+  spaces, punctuation and featured-artist credits) and lengths are within three seconds. Copies in different folders of one merged album are duplicates. Same-titled albums with different credits, known years or release ids do not hide one another’s tracks. When the length of both copies is unknown, file sizes within 5 % count as a match. Ranking: local
   first, then lossless, then higher bitrate, then higher sample rate. Queue and playlist entries that
   point at a hidden copy play the visible one. Control the filter in Settings; the library header
   does not show a hidden-copy count.

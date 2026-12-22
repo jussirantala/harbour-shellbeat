@@ -62,10 +62,25 @@ int main(int argc, char **argv)
     const LocalTrack first = track("/mix/CD 1/1.mp3", "Opening song", "Singer", "The Mix", "Various Artists", 1);
     const LocalTrack second = track("/mix/Disc 2/2.mp3", "Final song", "Guest", "THE MIX", "Various Artists", 1);
     const LocalTrack other = track("/other/1.mp3", "Different song", "Band", "The Mix", "", 1);
-    const LocalTrack release = track("/different-mix/1.mp3", "Opening song", "Singer", "The Mix", "Various Artists", 1);
+    LocalTrack release = track("/different-mix/1.mp3", "Opening song", "Singer", "The Mix", "Various Artists", 1);
+    release.year = 2010; // a known different year keeps the same-titled release in another folder apart
     const LocalTrack explicitCredit = track("/explicit/1.mp3", "Explicit credit song", "Lead", "The Mix", "Lead", 1);
     const LocalTrack noCredit = track("/no-credit/1.mp3", "No credit song", "Solo", "The Mix", "", 1);
     const LocalTrack laterAlbum = track("/later/1.mp3", "Another song", "Singer", "Z Album", "", 1);
+    // The same song on the same-titled album in two folders, as one server has it: no year, no length, only sizes known.
+    const auto unknownLength = [](LocalTrack t, qint64 size) { t.year = 0; t.durationSeconds = 0; t.size = size; return t; };
+    const LocalTrack stoneA = unknownLength(track("/upload/Classic Soul/Aaron Neville - Tell It Like It Is.mp3", "Tell It Like It Is",
+                                                  "Aaron Neville", "The Rolling Stone Magazines 50", "", 0), 4352000);
+    const LocalTrack stoneB = unknownLength(track("/upload/The Rolling Stone Magazines 500 Greatest Songs Of All Time/381 - Aaron Neville - Tell It Like It Is.mp3",
+                                                  "Tell It Like It Is", "Aaron Neville", "The Rolling Stone Magazines 50", "", 0), 4432246);
+    LocalTrack yearOne = track("/years/a/1.mp3", "Year one song", "Yearly", "Yearbook", "", 1);
+    LocalTrack yearTwo = track("/years/b/1.mp3", "Year two song", "Yearly", "Yearbook", "", 1);
+    yearOne.year = 1999;
+    yearTwo.year = 2005;
+    const LocalTrack hitsA = track("/hits/a/1.mp3", "Hit A", "Hitter A", "Greatest Hits", "", 1);
+    const LocalTrack hitsB = track("/hits/b/1.mp3", "Hit B", "Hitter B", "Greatest Hits", "", 1);
+    const LocalTrack discOne = track("/discs/Box/CD 1/1.mp3", "Disc one song", "Disc Artist", "Disc Album", "", 1);
+    const LocalTrack discTwo = track("/discs/Box/CD 2/1.mp3", "Disc two song", "Disc Artist", "Disc Album", "", 1);
     LocalTrack duplicate = first;
     duplicate.path = "/mix/CD 1/1.mp3";
     duplicate.bitrate = 24;
@@ -74,14 +89,15 @@ int main(int argc, char **argv)
     {
         TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
         CHECK(cache.isOpen());
-        CHECK(cache.store(main.id, {laterAlbum, second, other, best, release, explicitCredit, noCredit}));
+        CHECK(cache.store(main.id, {laterAlbum, second, other, best, release, explicitCredit, noCredit,
+                                 stoneA, stoneB, yearOne, yearTwo, hitsA, hitsB, discOne, discTwo}));
         CHECK(cache.store(copy.id, {duplicate}));
     }
 
     Library library;
     CHECK(!library.scanning());
-    CHECK(library.trackCount() == 7 && library.duplicatesHidden() == 1);
-    CHECK(library.allAlbums().size() == 6);
+    CHECK(library.trackCount() == 14 && library.duplicatesHidden() == 2);
+    CHECK(library.allAlbums().size() == 12);
     const QVariantList found = library.allAlbums("Final song");
     CHECK(found.size() == 1);
     const QVariantMap summary = found.first().toMap();
@@ -121,6 +137,22 @@ int main(int argc, char **argv)
     const double separatePlaylist = library.createPlaylist("Independent release");
     CHECK(separatePlaylist > 0 && library.addToPlaylist(separatePlaylist, library.albumItems(releaseKey)));
     CHECK(paths(library.playlistEntries(separatePlaylist)) == QStringList{release.path});
+
+    // Same artist and album title in two folders is one album with one visible track (the first copy ranks equally and sorts first).
+    {
+        const QVariantList stone = library.albums("Aaron Neville");
+        CHECK(stone.size() == 1 && stone.first().toMap().value("tracks").toInt() == 1);
+        CHECK(library.artists("Aaron Neville").value(0).toMap().value("albums").toInt() == 1);
+        const QString stoneKey = stone.first().toMap().value("albumKey").toString();
+        CHECK(paths(library.tracks(stoneKey)) == QStringList{stoneA.path});
+        CHECK(library.infoFor(main.id, stoneB.path).value("albumKey").toString() == stoneKey);
+        CHECK(library.coverFor(stoneKey).startsWith("image://cover/"));
+        // Known different years, different artists: separate albums. Disc subfolders: one album.
+        CHECK(library.albums("Yearly").size() == 2 && library.artists("Yearly").value(0).toMap().value("albums").toInt() == 2);
+        CHECK(library.albums("Hitter A").size() == 1 && library.albums("Hitter B").size() == 1);
+        CHECK(library.albums("Hitter A").first().toMap().value("albumKey") != library.albums("Hitter B").first().toMap().value("albumKey"));
+        CHECK(library.albums("Disc Artist").size() == 1 && library.albums("Disc Artist").first().toMap().value("tracks").toInt() == 2);
+    }
 
     // These are the same selections supplied by the album and artist row menus to the playlist picker.
     const QVariantList album = library.albumItems(key);

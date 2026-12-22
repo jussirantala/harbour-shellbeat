@@ -224,9 +224,9 @@ void testGrouping(const QDir &d)
     index.rebuild(scan);
     CHECK(index.keysForArtist("Abba").size() == 2);
     CHECK(index.keysForArtist("").size() == 1);
+    // The same artist and album title in two folders is one album.
     const QStringList zed = index.keysForArtist("zed");
-    CHECK(zed.size() == 2);
-    for (const QString &key : zed) CHECK(index.rows(key).size() == 1);
+    CHECK(zed.size() == 1 && index.rows(zed.first()).size() == 2);
     const QVector<int> unknown = index.rows(index.keysForArtist("").value(0));
     CHECK(unknown.size() == 1 && scan.tracks.at(unknown[0]).title == "untagged");
     // A second scan of the same folder twice does not duplicate tracks.
@@ -510,10 +510,38 @@ void testCaseInsensitiveGrouping()
     CHECK(index.rowsForArtist("Abba") == (QVector<int>{0, 1, 2}));
     CHECK(index.keysForArtist("Nobody").isEmpty());
     CHECK(index.matches(0, Grouping::key("GOLD")) && index.matches(1, Grouping::key("abba")) && !index.matches(3, Grouping::key("abba")));
-    // A different folder is a different album even with the same artist and title.
+    // A different folder with the same artist and title is the same album.
     track("/m/live/1.mp3", "Abba", "Gold", "Five", 1);
     index.rebuild(scan);
+    CHECK(index.keysForArtist("abba").size() == 1 && index.rowsForArtist("abba").size() == 4);
+    // Known conflicting years keep the folders apart; a folder without a year joins the first one.
+    scan.tracks[0].year = 1976;
+    scan.tracks[1].year = 1976;
+    scan.tracks[2].year = 1976;
+    scan.tracks[4].year = 1992; // /m/live/1.mp3
+    index.rebuild(scan);
     CHECK(index.keysForArtist("abba").size() == 2);
+    scan.tracks[4].year = 0;
+    index.rebuild(scan);
+    CHECK(index.keysForArtist("abba").size() == 1);
+    // Different release ids stay apart.
+    scan.tracks[0].releaseMbid = scan.tracks[1].releaseMbid = scan.tracks[2].releaseMbid = "11111111-1111-1111-1111-111111111111";
+    scan.tracks[4].releaseMbid = "22222222-2222-2222-2222-222222222222";
+    index.rebuild(scan);
+    CHECK(index.keysForArtist("abba").size() == 2);
+    // A different artist with the same album title is another album; empty album titles never merge across folders.
+    CHECK(index.keyForRow(3) != index.keyForRow(0));
+    track("/m/n1/1.mp3", "Nobody", "", "Six", 1);
+    track("/m/n2/1.mp3", "Nobody", "", "Seven", 1);
+    index.rebuild(scan);
+    CHECK(index.keyForRow(5) != index.keyForRow(6));
+    // Disc subfolders of one release share an album, also next to a same-titled release in a sibling folder.
+    track("/m/box/CD 1/1.mp3", "Boxer", "Boxed", "A", 1);
+    track("/m/box/CD 2/1.mp3", "Boxer", "Boxed", "B", 1);
+    track("/m/box2/1.mp3", "Boxer", "Boxed", "C", 1);
+    index.rebuild(scan);
+    CHECK(index.keyForRow(7) == index.keyForRow(8) && index.keyForRow(7) == index.keyForRow(9));
+    CHECK(index.keysForArtist("Boxer").size() == 1);
 }
 
 // Accents do not make names different, for grouping and for search; the label keeps the accented spelling.
@@ -1092,6 +1120,32 @@ void testDuplicateWinners()
     b.sampleRate = a.sampleRate;
     CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
     b.artist = "Different artist";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+
+    // The same album title in two release folders: the copies are duplicates unless the releases differ.
+    b.artist = a.artist; b.title = a.title; b.album = a.album = "Same Album"; b.bitrate = 64000;
+    a.path = "/one/a.mp3"; b.path = "/two/b.mp3";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+    a.year = 1999; b.year = 0;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+    b.year = 2005;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.year = 1999; b.albumArtist = "Someone Else";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.albumArtist.clear();
+    a.releaseMbid = "11111111-1111-1111-1111-111111111111"; b.releaseMbid = "22222222-2222-2222-2222-222222222222";
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.releaseMbid.clear();
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+
+    // Unknown lengths on both: file sizes within 5 % match; further apart, or an unknown size, do not.
+    a.releaseMbid.clear(); a.durationSeconds = b.durationSeconds = 0; a.size = 4352000; b.size = 4432246;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 0}));
+    b.size = 4352000 * 11 / 10;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.size = 0;
+    CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
+    b.size = 4432246; b.durationSeconds = 120;
     CHECK(duplicateWinners({a, b}) == (QVector<int>{0, 1}));
 }
 

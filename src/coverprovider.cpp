@@ -29,8 +29,16 @@ QSet<QString> failedKeys;
 std::atomic<unsigned> coverRevision{0};
 unsigned failedKeysRevision = 0; // accessed only under remoteMutex
 
+struct Member {
+    QString sourceId, path;
+};
+
+// An album asks for its cover with all the tracks it may come from. A request made for one track has itself as the
+// only member and no cacheKey.
 struct Request {
     QString sourceId, path, artist, album;
+    QString cacheKey;
+    QVector<Member> members;
 };
 
 // Image ids are opaque hashes so that paths and tags never show up in URLs or log messages.
@@ -106,7 +114,7 @@ QImage scaled(const QByteArray &data)
     return image;
 }
 
-void localCover(const QString &path, QImage *image)
+QImage localFolderCover(const QString &path)
 {
     const QFileInfo info(path);
     const QStringList names = folderCoverNames();
@@ -115,11 +123,19 @@ void localCover(const QString &path, QImage *image)
         for (const QFileInfo &file : files) {
             if (file.fileName().compare(wanted, Qt::CaseInsensitive) != 0 || file.size() > maxCoverBytes) continue;
             QFile f(file.absoluteFilePath());
-            if (f.open(QIODevice::ReadOnly)) { *image = scaled(f.readAll()); if (!image->isNull()) return; }
+            if (f.open(QIODevice::ReadOnly)) {
+                const QImage image = scaled(f.readAll());
+                if (!image.isNull()) return image;
+            }
         }
     }
+    return {};
+}
+
+QImage localEmbeddedCover(const QString &path)
+{
     QFile track(path);
-    if (track.open(QIODevice::ReadOnly)) *image = scaled(embeddedPicture(track, path));
+    return track.open(QIODevice::ReadOnly) ? scaled(embeddedPicture(track, path)) : QImage();
 }
 
 // A server that could not be reached is not tried again for a minute. Every try can block the single image reader
@@ -157,7 +173,7 @@ bool remoteSession(const QString &sourceId, SshClient **client)
     return true;
 }
 
-QImage remoteCover(const QString &sourceId, const QString &path)
+QImage remoteFolderCover(const QString &sourceId, const QString &path)
 {
     SshClient *client = nullptr;
     if (!remoteSession(sourceId, &client)) return {};
@@ -194,10 +210,36 @@ QImage remoteCover(const QString &sourceId, const QString &path)
             }
         }
     }
+    return {};
+}
+
+QImage remoteEmbeddedCover(const QString &sourceId, const QString &path)
+{
+    SshClient *client = nullptr;
+    if (!remoteSession(sourceId, &client)) return {};
+    QString error;
     SshClient::File file;
     if (!client->openFile(path, &file, &error)) return {};
     RemoteFileDevice device(&file);
     return scaled(embeddedPicture(device, path));
+}
+
+// Folder artwork of any member's folder first, then a picture embedded in any member track.
+QImage memberCover(const QVector<Member> &members)
+{
+    QSet<QString> folders;
+    for (const Member &member : members) {
+        const QString folder = member.sourceId + QLatin1Char('\n') + member.path.section(QLatin1Char('/'), 0, -2);
+        if (folders.contains(folder)) continue;
+        folders.insert(folder);
+        const QImage image = member.sourceId.isEmpty() ? localFolderCover(member.path) : remoteFolderCover(member.sourceId, member.path);
+        if (!image.isNull()) return image;
+    }
+    for (const Member &member : members) {
+        const QImage image = member.sourceId.isEmpty() ? localEmbeddedCover(member.path) : remoteEmbeddedCover(member.sourceId, member.path);
+        if (!image.isNull()) return image;
+    }
+    return {};
 }
 }
 
@@ -205,10 +247,24 @@ CoverProvider::CoverProvider() : QQuickImageProvider(QQuickImageProvider::Image,
 
 QString CoverProvider::makeId(const QString &sourceId, const QString &path, const QString &artist, const QString &album)
 {
-    const QString text = sourceId + QLatin1Char('\n') + path + QLatin1Char('\n') + artist + QLatin1Char('\n') + album;
+    return makeAlbumId(QString(), {{sourceId, path}}, artist, album);
+}
+
+QString CoverProvider::makeAlbumId(const QString &cacheKey, const QVector<QPair<QString, QString>> &members, const QString &artist, const QString &album)
+{
+    Request request{QString(), QString(), artist, album, cacheKey, {}};
+    QString text = cacheKey + QLatin1Char('\n') + artist + QLatin1Char('\n') + album;
+    for (const auto &member : members) {
+        request.members.append({member.first, member.second});
+        text += QLatin1Char('\n') + member.first + QLatin1Char('\n') + member.second;
+    }
+    if (!request.members.isEmpty()) {
+        request.sourceId = request.members.first().sourceId;
+        request.path = request.members.first().path;
+    }
     const QString id = QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha1).toHex());
     QMutexLocker lock(&requestsMutex);
-    requestsById.insert(id, {sourceId, path, artist, album});
+    requestsById.insert(id, request);
     // A rescan must bypass Qt Quick's cached transparent placeholder as well as our miss cache.
     return id + QLatin1Char('/') + QString::number(coverRevision.load());
 }
@@ -219,9 +275,11 @@ void CoverProvider::retryMissingCovers()
 }
 
 namespace {
-// One cover per album: the key is the folder (or source + folder) plus the album name.
+// One cover per album: the key given by the library for the album (the same for every folder of a merged album), or for
+// a single track the folder (or source + folder) plus the album name.
 QString albumKey(const Request &request)
 {
+    if (!request.cacheKey.isEmpty()) return request.cacheKey;
     return request.sourceId + QLatin1Char('\n') + request.path.section(QLatin1Char('/'), 0, -2) + QLatin1Char('\n') + request.artist + QLatin1Char('\n') + request.album;
 }
 }
@@ -253,8 +311,7 @@ QImage CoverProvider::requestImage(const QString &id, QSize *size, const QSize &
                 failedKeysRevision = revision;
             }
             if (!failedKeys.contains(key)) {
-                if (request.sourceId.isEmpty()) localCover(request.path, &image);
-                else image = remoteCover(request.sourceId, request.path);
+                image = memberCover(request.members);
                 if (image.isNull()) failedKeys.insert(key);
             }
         }

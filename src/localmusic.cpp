@@ -612,13 +612,93 @@ QString albumFolder(const LocalTrack &track)
     return folder;
 }
 
-QString albumKey(const LocalTrack &track, const QString &creditId)
+QString mbidAlbumKey(const LocalTrack &track)
 {
-    // A MusicBrainz release id says which release the track is on, whatever its folder, spelling or credit.
-    if (!track.releaseMbid.isEmpty())
-        return QString::fromUtf8(QJsonDocument(QJsonArray{QStringLiteral("mb"), track.releaseMbid, track.sourceId}).toJson(QJsonDocument::Compact));
-    const QJsonArray fields{normalizedAlbumTag(track.album), creditId, track.sourceId, albumFolder(track)};
+    return QString::fromUtf8(QJsonDocument(QJsonArray{QStringLiteral("mb"), track.releaseMbid, track.sourceId}).toJson(QJsonDocument::Compact));
+}
+
+QString folderAlbumKey(const LocalTrack &track, const QString &creditId, const QString &folder)
+{
+    const QJsonArray fields{normalizedAlbumTag(track.album), creditId, track.sourceId, folder};
     return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
+}
+
+// The one year all known years of the rows agree on; 0 when no row has a year or the years differ.
+int agreedYear(const LocalScan &scan, const QVector<int> &rows)
+{
+    int year = 0;
+    for (int row : rows) {
+        const int rowYear = scan.tracks.at(row).year;
+        if (rowYear <= 0) continue;
+        if (year && year != rowYear) return 0;
+        year = rowYear;
+    }
+    return year;
+}
+
+bool yearsCompatible(int a, int b) { return !a || !b || a == b; }
+
+// One key per row. Rows with the same album title, album credit and source form one album whatever their folder,
+// except that releases with conflicting known years or conflicting release MBIDs stay apart. A release MBID names
+// the release on its own. Rows without an album title or credit are never merged across folders.
+QVector<QString> albumKeys(const LocalScan &scan, const ArtistGroups &groups)
+{
+    QVector<QString> keys(scan.tracks.size());
+    struct Folder { QString name; QVector<int> rows; int year = 0; };
+    struct Base { QHash<QString, QVector<int>> mbidRows; QHash<QString, Folder> folders; };
+    QHash<QString, Base> bases;
+    for (int i = 0; i < scan.tracks.size(); ++i) {
+        const LocalTrack &track = scan.tracks.at(i);
+        const QString creditId = groups.credit(i);
+        if (!track.releaseMbid.isEmpty()) keys[i] = mbidAlbumKey(track);
+        const bool mergeable = !normalizedAlbumTag(track.album).isEmpty() && !normalizedAlbumTag(albumCredit(track)).isEmpty();
+        if (!mergeable) {
+            if (keys.at(i).isEmpty()) keys[i] = folderAlbumKey(track, creditId, albumFolder(track));
+            continue;
+        }
+        const QString baseId = QString::fromUtf8(QJsonDocument(QJsonArray{normalizedAlbumTag(track.album), creditId, track.sourceId})
+                                                     .toJson(QJsonDocument::Compact));
+        Base &base = bases[baseId];
+        if (!track.releaseMbid.isEmpty()) {
+            base.mbidRows[track.releaseMbid].append(i);
+        } else {
+            Folder &folder = base.folders[albumFolder(track)];
+            folder.name = albumFolder(track);
+            folder.rows.append(i);
+        }
+    }
+    for (Base &base : bases) {
+        struct Release { QString key; int year; };
+        QVector<Release> releases;
+        QStringList mbids = base.mbidRows.keys();
+        std::sort(mbids.begin(), mbids.end());
+        for (const QString &mbid : mbids) {
+            const QVector<int> &rows = base.mbidRows.value(mbid);
+            releases.append({keys.at(rows.first()), agreedYear(scan, rows)});
+        }
+        QVector<Folder> folders = base.folders.values().toVector();
+        for (Folder &folder : folders) folder.year = agreedYear(scan, folder.rows);
+        // Folders with a known year first, so that a folder without one joins the first release it can.
+        std::sort(folders.begin(), folders.end(), [](const Folder &a, const Folder &b) {
+            if ((a.year == 0) != (b.year == 0)) return b.year == 0;
+            return a.name < b.name;
+        });
+        for (const Folder &folder : folders) {
+            int target = -1;
+            for (int r = 0; r < releases.size() && target < 0; ++r) {
+                if (yearsCompatible(releases.at(r).year, folder.year)) target = r;
+            }
+            if (target < 0) {
+                const LocalTrack &first = scan.tracks.at(folder.rows.first());
+                releases.append({folderAlbumKey(first, groups.credit(folder.rows.first()), folder.name), folder.year});
+                target = releases.size() - 1;
+            } else if (!releases.at(target).year) {
+                releases[target].year = folder.year;
+            }
+            for (int row : folder.rows) keys[row] = releases.at(target).key;
+        }
+    }
+    return keys;
 }
 }
 
@@ -631,9 +711,10 @@ void AlbumIndex::rebuild(const LocalScan &scan)
     m_searchText.clear();
     m_groups.build(scan);
     m_searchText.reserve(scan.tracks.size());
+    const QVector<QString> keys = albumKeys(scan, m_groups);
     for (int i = 0; i < scan.tracks.size(); ++i) {
         const LocalTrack &track = scan.tracks.at(i);
-        const QString key = albumKey(track, m_groups.credit(i));
+        const QString &key = keys.at(i);
         m_keysByRow.append(key);
         m_rowsByKey[key].append(i);
         m_searchText.append(Grouping::searchText(track.title) + QLatin1Char('\n') + Grouping::searchText(track.artist) + QLatin1Char('\n')
@@ -769,12 +850,23 @@ QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
     });
     // Only compare against visible representatives: duration tolerance is not transitive.
     QHash<QPair<QString, QString>, QHash<int, QVector<int>>> visible;
-    QVector<QString> albumTitles, albumCredits, albumFolders;
+    QVector<QString> albumTitles, albumCredits;
     for (const LocalTrack &track : tracks) {
         albumTitles.append(normalizedAlbumTag(track.album));
         albumCredits.append(normalizedAlbumTag(albumCredit(track)));
-        albumFolders.append(albumFolder(track));
     }
+    // Releases of the same title that are kept apart as albums (different credit, known years or release ids that
+    // differ) may each hold the song. Copies in different folders of one album are duplicates.
+    const auto separateReleases = [&](int row, int candidate) {
+        if (albumTitles.at(row).isEmpty() || albumTitles.at(row) != albumTitles.at(candidate)) return false;
+        const LocalTrack &track = tracks.at(row);
+        const LocalTrack &other = tracks.at(candidate);
+        return albumCredits.at(row) != albumCredits.at(candidate)
+            || (track.year && other.year && track.year != other.year)
+            || (!track.releaseMbid.isEmpty() && !other.releaseMbid.isEmpty() && track.releaseMbid != other.releaseMbid);
+    };
+    // Copies without a known duration are matched by file size instead.
+    QHash<QPair<QString, QString>, QVector<int>> visibleBySize;
     QVector<int> priority(order.size());
     for (int i = 0; i < order.size(); ++i) {
         const int row = order.at(i);
@@ -782,19 +874,26 @@ QVector<int> duplicateWinners(const QVector<LocalTrack> &tracks)
         const LocalTrack &track = tracks.at(row);
         const QString title = duplicateText(track.title);
         const int duration = track.durationSeconds;
-        if (title.isEmpty() || duration <= 0 || duration > INT_MAX - 3) continue;
+        if (title.isEmpty() || duration > INT_MAX - 3) continue;
+        if (duration <= 0) {
+            if (track.size <= 0) continue;
+            auto &sameSong = visibleBySize[qMakePair(duplicateText(track.artist), title)];
+            for (int candidate : sameSong) {
+                const qint64 otherSize = tracks.at(candidate).size;
+                if (qAbs(track.size - otherSize) * 20 > qMax(track.size, otherSize) || separateReleases(row, candidate)) continue;
+                winners[row] = candidate;
+                break;
+            }
+            if (winners.at(row) == row) sameSong.append(row);
+            continue;
+        }
         auto &byDuration = visible[qMakePair(duplicateText(track.artist), title)];
         for (int delta = -3; delta <= 3; ++delta) {
             const auto matches = byDuration.constFind(duration + delta);
             if (matches == byDuration.constEnd()) continue;
             for (int candidate : matches.value()) {
                 if (priority.at(candidate) >= priority.at(winners.at(row))) break;
-                const LocalTrack &other = tracks.at(candidate);
-                // A song can recur on independently filed releases with the same album title.
-                if (!albumTitles.at(row).isEmpty() && albumTitles.at(row) == albumTitles.at(candidate)
-                        && (albumCredits.at(row) != albumCredits.at(candidate)
-                            || albumFolders.at(row) != albumFolders.at(candidate)
-                            || (track.year && other.year && track.year != other.year))) continue;
+                if (separateReleases(row, candidate)) continue;
                 winners[row] = candidate;
                 break;
             }

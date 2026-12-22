@@ -54,7 +54,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
 - **Smart artist matching:** "AC/DC" and "ACDC", "&" and "and", " - Topic" and featured credits are one artist;
   tags are never changed.
 - **Now playing** shows the format and bitrate being played.
-- **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive.
+- **Covers** from folder images, embedded pictures or (optionally) MusicBrainz / Cover Art Archive. An album uses any cover found in any of its folders or tracks.
 - **Lyrics**, in this order: tags embedded in the file, then a `.lrc` / `.txt` file next to the track, then
   (only if you enable it) LRCLIB. Timed lyrics are highlighted while playing; Now playing can show the cover or
   the lyrics and says where the lyrics came from.
@@ -66,7 +66,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
   hidden (a playlist whose entries all come from switched-off sources is hidden too), and they return when it is
   turned on. If the current track belongs to a source that is off, the player moves to the next available track.
 - **Hide duplicates:** on by default; the copy that stays visible is the local one, then lossless, then the
-  higher bitrate, then the higher sample rate. Only sources that are switched on count. The toggle is in Settings.
+  higher bitrate, then the higher sample rate. Copies in different folders of one album count too (same-titled albums by one artist are merged across folders unless their known years or release ids differ). Only sources that are switched on count. The toggle is in Settings.
 - **Read-ahead:** SFTP tracks are downloaded in the background into a temporary file in the app's private cache
   while they play (deleted afterwards), so weak connections cause fewer gaps. If the music still runs out,
   Shellbeat pauses with "Buffering… N %" and continues after about 10 seconds are buffered.

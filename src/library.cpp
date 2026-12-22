@@ -622,16 +622,37 @@ QUrl Library::trackUrl(int row)
 }
 
 namespace {
-QString trackCoverUrl(const LocalTrack &t)
+// The cover of an album may come from any of its tracks: the first track of every folder is asked first (folder artwork
+// is per folder), then more tracks in album order for embedded pictures.
+QString albumCoverUrl(const LocalScan &scan, const QVector<int> &rows, const QString &albumKey)
 {
-    return QStringLiteral("image://cover/") + CoverProvider::makeId(t.sourceId, t.path, albumCredit(t), t.album);
+    constexpr int maxFolders = 8, maxMembers = 12;
+    QVector<QPair<QString, QString>> members;
+    QSet<int> chosen;
+    QSet<QString> folders;
+    for (int row : rows) {
+        const LocalTrack &t = scan.tracks.at(row);
+        if (folders.size() >= maxFolders) break;
+        if (folders.contains(t.sourceId + QLatin1Char('\n') + QFileInfo(t.path).path())) continue;
+        folders.insert(t.sourceId + QLatin1Char('\n') + QFileInfo(t.path).path());
+        members.append({t.sourceId, t.path});
+        chosen.insert(row);
+    }
+    for (int row : rows) {
+        if (members.size() >= maxMembers) break;
+        if (chosen.contains(row)) continue;
+        members.append({scan.tracks.at(row).sourceId, scan.tracks.at(row).path});
+    }
+    const LocalTrack &first = scan.tracks.at(rows.first());
+    return QStringLiteral("image://cover/") + CoverProvider::makeAlbumId(albumKey, members, albumCredit(first), first.album);
 }
 }
 
 QString Library::coverUrl(int row) const
 {
     if (row < 0 || row >= m_scan.tracks.size()) return QString();
-    return trackCoverUrl(m_scan.tracks.at(row));
+    const QString &key = m_albumIndex.keyForRow(row);
+    return albumCoverUrl(m_scan, m_albumIndex.rows(key), key);
 }
 
 QString Library::coverFileUrl(const QString &coverUrl) const
@@ -643,7 +664,7 @@ QString Library::coverFileUrl(const QString &coverUrl) const
 QString Library::coverFor(const QString &albumKey) const
 {
     const QVector<int> rows = m_albumIndex.rows(albumKey);
-    return rows.isEmpty() ? QString() : coverUrl(rows.first());
+    return rows.isEmpty() ? QString() : albumCoverUrl(m_scan, rows, albumKey);
 }
 
 namespace {
@@ -669,7 +690,7 @@ QVariantList artistSummaries(const LocalScan &scan, const AlbumIndex &index, con
         const QString name = index.artists().label(id);
         return QVariantMap{{QStringLiteral("name"), id}, {QStringLiteral("label"), name.isEmpty() ? Library::tr("Unknown artist") : name},
                            {QStringLiteral("albums"), s.albums.size()}, {QStringLiteral("tracks"), s.tracks},
-                           {QStringLiteral("cover"), trackCoverUrl(scan.tracks.at(s.row))}};
+                           {QStringLiteral("cover"), albumCoverUrl(scan, index.rows(index.keyForRow(s.row)), index.keyForRow(s.row))}};
     };
     if (needle.isEmpty()) {
         for (const QString &id : index.artists().listed()) {
@@ -711,13 +732,12 @@ int commonAlbumYear(const LocalScan &scan, const QVector<int> &rows)
 
 QVariantMap albumSummary(const LocalScan &scan, const AlbumIndex &index, const QVector<int> &rows, const QString &albumKey)
 {
-    const LocalTrack &track = scan.tracks.at(rows.first());
     const QString artist = index.artists().label(index.artists().credit(rows.first()));
     const QString title = index.albumLabel(albumKey);
     return QVariantMap{{QStringLiteral("albumKey"), albumKey}, {QStringLiteral("year"), commonAlbumYear(scan, rows)},
                        {QStringLiteral("artistLabel"), artist.isEmpty() ? Library::tr("Unknown artist") : artist},
                        {QStringLiteral("label"), title.isEmpty() ? Library::tr("Unknown album") : title},
-                       {QStringLiteral("tracks"), rows.size()}, {QStringLiteral("cover"), trackCoverUrl(track)}};
+                       {QStringLiteral("tracks"), rows.size()}, {QStringLiteral("cover"), albumCoverUrl(scan, rows, albumKey)}};
 }
 
 }

@@ -1,9 +1,11 @@
 #pragma once
 
+#include <QPair>
 #include <QQuickImageProvider>
+#include <QVector>
 
 // Album artwork on demand for QML ("image://cover/<id>"). Order: folder artwork (cover.jpg, folder.jpg, ...),
-// then the picture embedded in the album's representative track. Results are scaled and cached on disk per album.
+// then a picture embedded in one of the album's tracks, then (if enabled) an online lookup. Results are scaled and cached on disk per album.
 // Remote artwork is fetched over a reused SFTP session; nothing is downloaded until an album is shown.
 class CoverProvider : public QQuickImageProvider
 {
@@ -15,4 +17,7 @@ public:
     // Path of the cached JPEG for a cover URL ("image://cover/..."), empty until the cover has been loaded once.
     static QString cachedFile(const QString &imageUrl);
     static QString makeId(const QString &sourceId, const QString &path, const QString &artist, const QString &album);
+    // id for an album that may take its cover from any of the members (sourceId, path), in the given order: folder artwork
+    // next to any member first, then a picture embedded in any member. cacheKey identifies the album for the disk cache.
+    static QString makeAlbumId(const QString &cacheKey, const QVector<QPair<QString, QString>> &members, const QString &artist, const QString &album);
 };

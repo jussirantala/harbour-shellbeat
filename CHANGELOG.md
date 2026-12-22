@@ -2,6 +2,12 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## Unreleased
+
+- Albums with the same title and artist are now one album even when their files are in different folders (for example a song both in `Classic Soul/` and in a `Greatest Songs` folder). They stay separate when both have a known year and the years differ, or both have a different MusicBrainz release id; same-titled albums by different artists, and albums without a title or artist, are not merged. This replaces the earlier rule that kept same-titled releases in separate folders apart.
+- Hide duplicates now also hides the second copy of a song in another folder of the same album. Copies of unknown length are matched by file size (within 5 %).
+- An album's cover comes from any of its folders or tracks (cover file, then embedded picture, then online) instead of only the first track, so an album no longer shows the empty placeholder while another of its tracks has art. Covers are cached once per album, so they are read once more after the update.
+
 ## 0.5.3 - 2026-12-22
 
 - Tracks of a switched-off source are hidden in the queue and in playlists (they stay stored and return in their places when the source is switched on). Queue and playlist counts, Next and Previous, and reordering and removing only deal with the entries shown. A playlist whose entries all come from switched-off sources is hidden, also from Add to playlist; empty playlists stay, and a new playlist with the same name is a separate one. Exporting a playlist as M3U8 still writes every entry.
