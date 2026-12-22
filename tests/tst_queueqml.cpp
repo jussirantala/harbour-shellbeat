@@ -32,7 +32,9 @@ class PageStackStub : public QObject
     Q_OBJECT
 public:
     QVariantMap lastProperties;
-    Q_INVOKABLE void push(const QVariant &, const QVariant &properties) { lastProperties = properties.toMap(); }
+    QString lastPage;
+    Q_INVOKABLE void push(const QVariant &page) { lastPage = page.toString(); lastProperties.clear(); }
+    Q_INVOKABLE void push(const QVariant &page, const QVariant &properties) { lastPage = page.toString(); lastProperties = properties.toMap(); }
 };
 
 class QueueLibraryStub : public QObject
@@ -84,7 +86,16 @@ public:
     int unavailableFolders = 0;
     int trackCount() const { return 1; }
     QString searchArtist = QStringLiteral("Sample");
+    int manyArtists = 0; // when set, the unfiltered list has this many artists
     Q_INVOKABLE QVariantList artists(const QString &filter) const {
+        if (manyArtists > 0 && filter.isEmpty()) {
+            QVariantList result;
+            for (int i = 0; i < manyArtists; ++i) {
+                const QString name = QStringLiteral("Artist %1").arg(i);
+                result.append(QVariantMap{{"name", name}, {"label", name}, {"tracks", 1}, {"albums", 1}, {"cover", ""}});
+            }
+            return result;
+        }
         return searchArtist.contains(filter, Qt::CaseInsensitive)
             ? QVariantList{QVariantMap{{"name", searchArtist}, {"label", searchArtist}, {"tracks", 1}, {"albums", 1}, {"cover", ""}}}
             : QVariantList{};
@@ -803,6 +814,83 @@ int libraryPageSearchKeepsEditorFocus()
     return 0;
 }
 
+int libraryPageMenuIsAboveTheTabs()
+{
+    QueueLibraryStub library;
+    library.manyArtists = 2000;
+    PageStackStub pageStack;
+    QQmlEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
+    engine.rootContext()->setContextProperty(QStringLiteral("pageStack"), &pageStack);
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/LibraryPage.qml")));
+    QScopedPointer<QObject> page(component.create());
+    if (!page) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
+    CHECK(page);
+    QQuickWindow window;
+    window.resize(540, 960);
+    auto *pageItem = qobject_cast<QQuickItem *>(page.data());
+    pageItem->setParentItem(window.contentItem());
+    pageItem->setSize(QSizeF(540, 960));
+    QCoreApplication::processEvents();
+    auto *header = page->findChild<QQuickItem *>(QStringLiteral("libraryBrowseHeader"));
+    auto *menu = page->findChild<QQuickItem *>(QStringLiteral("libraryMenu"));
+    auto *list = page->findChild<QQuickItem *>(QStringLiteral("libraryList"));
+    auto *outer = page->findChild<QQuickItem *>(QStringLiteral("libraryOuter"));
+    CHECK(header && menu && list && outer);
+    // The menu's flickable is the page-level one and contains both the tabs/search header and the list; the list is not it.
+    auto *menuFlickable = menu->property("flickable").value<QQuickItem *>();
+    CHECK(menuFlickable == outer && menuFlickable != list);
+    const auto isAncestor = [](QQuickItem *ancestor, QQuickItem *item) {
+        for (QQuickItem *i = item; i; i = i->parentItem()) { if (i == ancestor) return true; }
+        return false;
+    };
+    CHECK(isAncestor(menuFlickable, header) && isAncestor(menuFlickable, list));
+    CHECK(isAncestor(menuFlickable, menu));
+    CHECK(!isAncestor(list, header) && !isAncestor(list, menu));
+    CHECK(outer->property("contentHeight").toReal() == outer->height());
+    // The menu sits above the header, not inside the list area.
+    CHECK(menu->mapToItem(pageItem, QPointF(0, menu->height())).y() <= header->mapToItem(pageItem, QPointF()).y());
+
+    // Scroll the list far down; the menu items are still there and work.
+    CHECK(list->property("count").toInt() == 2000);
+    CHECK(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, 1900), Q_ARG(int, 0)));
+    QCoreApplication::processEvents();
+    CHECK(list->property("contentY").toReal() > 10000);
+    CHECK(outer->property("contentY").toReal() < 1);
+    QObject *sources = nullptr, *settings = nullptr;
+    for (QObject *item : menu->findChildren<QObject *>()) {
+        if (!QByteArray(item->metaObject()->className()).startsWith("MenuItem")) continue;
+        if (item->property("text").toString() == "Sources") sources = item;
+        if (item->property("text").toString() == "Settings") settings = item;
+    }
+    CHECK(sources && settings); // (their visibility follows the pulled state of the menu, so it is not checked here)
+    CHECK(QMetaObject::invokeMethod(sources, "clicked"));
+    CHECK(pageStack.lastPage.endsWith("SourcesPage.qml"));
+    CHECK(QMetaObject::invokeMethod(settings, "clicked"));
+    CHECK(pageStack.lastPage.endsWith("PlaybackPreferences.qml"));
+
+    // Tapping the active tab scrolls the list to the top; the search editor stays the same item while typing.
+    CHECK(QMetaObject::invokeMethod(page.data(), "selectTab", Q_ARG(QVariant, 0))); // already the open tab
+    QCoreApplication::processEvents();
+    CHECK(list->property("contentY").toReal() < 1 && page->property("tab").toInt() == 0);
+    QPointer<QQuickItem> field = page->findChild<QQuickItem *>(QStringLiteral("librarySearch"));
+    CHECK(field && isAncestor(menuFlickable, field));
+    QPointer<QQuickItem> editor = field->findChild<QQuickItem *>(QStringLiteral("textEditor"));
+    CHECK(editor);
+    editor->forceActiveFocus();
+    for (const auto &step : QList<QPair<int, QString>>{{Qt::Key_A, "a"}, {Qt::Key_R, "r"}, {Qt::Key_T, "t"}}) {
+        QKeyEvent press(QEvent::KeyPress, step.first, Qt::NoModifier, step.second);
+        QCoreApplication::sendEvent(&window, &press);
+        QCoreApplication::processEvents();
+        CHECK(field && editor && window.activeFocusItem() == editor);
+    }
+    CHECK(field->property("text").toString() == "art");
+    CHECK(QMetaObject::invokeMethod(page.data(), "selectTab", Q_ARG(QVariant, 1)));
+    CHECK(page->property("tab").toInt() == 1 && field && editor);
+    std::puts("LibraryPage pull-down menu is page-level, above the tabs, and works while the list is scrolled far down");
+    return 0;
+}
+
 int libraryPageOpensAlbumWithItsLabel()
 {
     QueueLibraryStub library;
@@ -912,7 +1000,7 @@ int main(int argc, char **argv)
         || sourceSwitchedOffSkipsItsQueueEntries() || coverActionsFollowPlayback() || albumCoverShowsNoteUntilArtIsReady()
         || dropIndicatorReadsTheListView() || bufferingKeepsPlayingState() || indexedDurationKeepsMilliseconds()
         || playlistSelectionUsesVisibleOrderAndExactTrackRefs() || libraryPageSearchKeepsEditorFocus()
-        || libraryPageOpensAlbumWithItsLabel()
+        || libraryPageOpensAlbumWithItsLabel() || libraryPageMenuIsAboveTheTabs()
         || failureStreakStopsSkipping()
         || queueRestoresBeforeTheIndexIsReady()
         || largeQueueStaysCheap();

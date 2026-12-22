@@ -14,6 +14,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Repeat track restarts the track from the beginning instead of pausing when it finishes.
 - The library index is rebuilt off the GUI thread while sources are rescanned, so the app no longer hangs.
 - The search field keeps keyboard focus while results change.
+- Library: the pull-down menu is back at the top of the page, above the tabs and search field, and opens wherever the list is scrolled. Tapping the open tab scrolls its list to the top.
 - Minimum Sailfish OS 5.2.0.*. aarch64 is tested on a device; armv7hl is built and validator-checked but not device-tested.
 
 ## 0.5.0 - 2026-12-17
