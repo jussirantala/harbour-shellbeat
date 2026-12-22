@@ -1216,8 +1216,15 @@ void Library::removeSftpSource(const QString &id)
     if (scanning()) return;
     for (int i = 0; i < m_sources.size(); ++i) {
         if (m_sources.at(i).id != id) continue;
+        const SftpSource removed = m_sources.at(i);
         m_sources.remove(i);
         SourceStore::saveSources(m_sources);
+        // The pinned host key goes with the last server that uses that host and port, so a re-installed server can be
+        // added again.
+        const bool hostStillUsed = std::any_of(m_sources.cbegin(), m_sources.cend(), [&](const SftpSource &other) {
+            return other.port == removed.port && other.host.compare(removed.host, Qt::CaseInsensitive) == 0;
+        });
+        if (!hostStillUsed) SourceStore::forgetFingerprint(removed.host, removed.port);
         m_encoders.remove(id);
         m_originalAllowed.remove(id);
         SourceStore::removeSourceData(id);
@@ -1266,6 +1273,16 @@ void Library::trustHost(const QString &host, int port, const QString &fingerprin
 {
     if (fingerprint.startsWith(QLatin1String("SHA256:")) && !host.isEmpty() && port > 0 && port < 65536)
         SourceStore::trustFingerprint(host.trimmed(), port, fingerprint);
+}
+
+QString Library::trustedHostKey(const QString &host, int port) const
+{
+    return SourceStore::trustedFingerprint(host.trimmed(), port);
+}
+
+void Library::replaceTrustedHost(const QString &host, int port, const QString &fingerprint)
+{
+    trustHost(host, port, fingerprint);
 }
 
 int Library::qualityMode() const

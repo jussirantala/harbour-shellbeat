@@ -17,7 +17,7 @@ layout: default
 ## Host keys
 
 The first connection to a server shows its host key fingerprint and connects only after you accept it.
-Later connections must present the same key; a changed key is refused.
+Later connections must present the same key; a changed key is refused. The server's edit page then shows the trusted and the new fingerprint and offers **Replace trusted key** after an explicit confirmation. Removing the last server that uses a host and port forgets its pinned key.
 
 ## Network access
 

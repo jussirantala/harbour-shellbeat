@@ -87,6 +87,17 @@ int main(int argc, char **argv)
     SourceStore::saveSources(SourceStore::loadSources());
     CHECK((SourceStore::disabledFolders() == QStringList{"/music/a"}));
 
+    // Pinned host keys: trust, replace, forget.
+    CHECK(SourceStore::trustedFingerprint("Host.example", 22).isEmpty());
+    SourceStore::trustFingerprint("Host.example", 22, "SHA256:old");
+    CHECK(SourceStore::trustedFingerprint("Host.example", 22) == "SHA256:old");
+    SourceStore::trustFingerprint("Host.example", 22, "SHA256:new");
+    CHECK(SourceStore::trustedFingerprint("Host.example", 22) == "SHA256:new");
+    SourceStore::trustFingerprint("Host.example", 2222, "SHA256:other");
+    SourceStore::forgetFingerprint("Host.example", 22);
+    CHECK(SourceStore::trustedFingerprint("Host.example", 22).isEmpty());
+    CHECK(SourceStore::trustedFingerprint("Host.example", 2222) == "SHA256:other");
+
     const QString kept = SourceStore::keyFilePath(source.id);
     const QString orphan = SourceStore::keyFilePath(SourceStore::newId());
     const QString foreign = QFileInfo(kept).dir().filePath("not-a-uuid");

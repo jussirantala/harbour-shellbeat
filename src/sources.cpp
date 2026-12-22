@@ -233,4 +233,11 @@ void trustFingerprint(const QString &host, int port, const QString &fingerprint)
     settings.setValue(QStringLiteral("knownHosts/") + hostKey(host, port), fingerprint);
     settings.sync();
 }
+
+void forgetFingerprint(const QString &host, int port)
+{
+    AppSettings settings;
+    settings.remove(QStringLiteral("knownHosts/") + hostKey(host, port));
+    settings.sync();
+}
 }

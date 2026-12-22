@@ -89,4 +89,9 @@ remembered, and later connections must present the same host key; a changed
 fingerprint is treated as a problem to look at, not something to connect
 through silently.
 
+If the server was reinstalled, or its host key changed for another good reason, open the
+server, tap **Test connection**, compare the trusted and the new fingerprint, and use
+**Replace trusted key** (you confirm it with a short undo timer). Removing the last server
+that uses a host and port also forgets its pinned key.
+
 [Security and privacy](../security-privacy/) covers where the credentials are kept.

@@ -57,4 +57,5 @@ SshTarget targetFor(const SftpSource &source);
 
 QString trustedFingerprint(const QString &host, int port);
 void trustFingerprint(const QString &host, int port, const QString &fingerprint);
+void forgetFingerprint(const QString &host, int port); // drops the pinned key of host:port
 }

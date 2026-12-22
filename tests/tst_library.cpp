@@ -202,6 +202,33 @@ int main(int argc, char **argv)
         CHECK(!again.isAvailable(QString(), fixture.fileName()));
         CHECK(again.trackCount() == 1);
     }
+    // Removing a server forgets its pinned host key, unless another server still uses that host and port.
+    {
+        SftpSource a, b, c;
+        a.id = SourceStore::newId(); a.host = "pin.example"; a.port = 22; a.name = "a";
+        b.id = SourceStore::newId(); b.host = "PIN.example"; b.port = 22; b.name = "b";
+        c.id = SourceStore::newId(); c.host = "pin.example"; c.port = 2200; c.name = "c";
+        SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{a, b, c});
+        Library withPins;
+        for (int i = 0; i < 100 && withPins.scanning(); ++i) { // removal is refused during a scan
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        CHECK(!withPins.scanning());
+        SourceStore::trustFingerprint("pin.example", 22, "SHA256:aaa");
+        SourceStore::trustFingerprint("pin.example", 2200, "SHA256:ccc");
+        CHECK(withPins.trustedHostKey("pin.example", 22) == "SHA256:aaa");
+        withPins.removeSftpSource(a.id);
+        CHECK(withPins.trustedHostKey("pin.example", 22) == "SHA256:aaa"); // b still uses it
+        withPins.removeSftpSource(b.id);
+        CHECK(withPins.trustedHostKey("pin.example", 22).isEmpty());
+        CHECK(withPins.trustedHostKey("pin.example", 2200) == "SHA256:ccc");
+        withPins.replaceTrustedHost("pin.example", 2200, "SHA256:new");
+        CHECK(withPins.trustedHostKey("pin.example", 2200) == "SHA256:new");
+        withPins.replaceTrustedHost("pin.example", 2200, "bogus"); // not a fingerprint: ignored
+        CHECK(withPins.trustedHostKey("pin.example", 2200) == "SHA256:new");
+    }
     std::puts("tst_library: all checks passed");
     return 0;
 }

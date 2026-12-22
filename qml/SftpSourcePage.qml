@@ -9,6 +9,8 @@ Page {
     property string testMessage
     property bool testOk: false
     property string pendingFingerprint
+    property string changedFingerprint // the key the server presents now, when it differs from the trusted one
+    property string trustedFingerprint
     property bool changedKey: false
     property string keyMessage
     property string saveError
@@ -35,6 +37,8 @@ Page {
             page.testMessage = message
             page.changedKey = changedKey
             page.pendingFingerprint = needsTrust ? fingerprint : ""
+            page.changedFingerprint = changedKey ? fingerprint : ""
+            page.trustedFingerprint = changedKey ? library.trustedHostKey(hostField.text, parseInt(portField.text)) : ""
         }
     }
 
@@ -59,6 +63,7 @@ Page {
             }
         }
         RemorsePopup { id: remorse }
+        RemorsePopup { id: replaceRemorse }
         Column {
             id: column
             width: parent.width
@@ -179,6 +184,7 @@ Page {
                 onClicked: {
                     page.testMessage = ""
                     page.pendingFingerprint = ""
+                    page.changedFingerprint = ""
                     page.changedKey = false
                     library.testConnection(page.fields())
                 }
@@ -212,6 +218,41 @@ Page {
                         page.pendingFingerprint = ""
                         page.testMessage = ""
                         library.testConnection(page.fields())
+                    }
+                }
+            }
+            Column {
+                visible: page.changedFingerprint !== ""
+                width: parent.width
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.WrapAnywhere
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    textFormat: Text.PlainText
+                    text: qsTr("Trusted key:") + "\n" + page.trustedFingerprint + "\n\n" + qsTr("Key the server presents now:") + "\n" + page.changedFingerprint
+                }
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.Wrap
+                    color: Theme.secondaryHighlightColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    text: qsTr("Replace the trusted key only if you know why it changed, for example the server was reinstalled. Check the new fingerprint with the server's owner first.")
+                }
+                Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Replace trusted key")
+                    onClicked: {
+                        var fingerprint = page.changedFingerprint
+                        replaceRemorse.execute(qsTr("Replacing trusted key"), function() {
+                            library.replaceTrustedHost(hostField.text, parseInt(portField.text), fingerprint)
+                            page.changedFingerprint = ""
+                            page.trustedFingerprint = ""
+                            page.changedKey = false
+                            page.testMessage = ""
+                            library.testConnection(page.fields())
+                        })
                     }
                 }
             }

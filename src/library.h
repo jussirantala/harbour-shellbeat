@@ -241,6 +241,10 @@ public:
     Q_INVOKABLE void removeSftpSource(const QString &id);
     Q_INVOKABLE void testConnection(const QVariantMap &fields);
     Q_INVOKABLE void trustHost(const QString &host, int port, const QString &fingerprint);
+    // The pinned host key of host:port (empty when none). Shown next to the new one when a key has changed.
+    Q_INVOKABLE QString trustedHostKey(const QString &host, int port) const;
+    // Pins a new key for a host whose key changed. Same checks as trustHost; separate so the UI makes the user confirm.
+    Q_INVOKABLE void replaceTrustedHost(const QString &host, int port, const QString &fingerprint);
 
 signals:
     void scanChanged();
