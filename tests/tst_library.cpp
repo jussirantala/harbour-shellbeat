@@ -366,10 +366,10 @@ int main(int argc, char **argv)
         CHECK(withAlt.trustedHostKey("vpn.invalid", 2200).isEmpty()); // nobody uses it any more
         settle();
         // Changing the address changes neither the source id nor what the library holds for it.
-        fields["alternative"] = "10.8.0.2"; // no port: the main port
+        fields["alternative"] = "198.51.100.2"; // no port: the main port
         CHECK(withAlt.saveSftpSource(fields).isEmpty());
         settle();
-        CHECK(withAlt.sourceDraft(a.id).value("alternative").toString() == "10.8.0.2");
+        CHECK(withAlt.sourceDraft(a.id).value("alternative").toString() == "198.51.100.2");
         CHECK(withAlt.isAvailable(a.id, song.path) && withAlt.trackCount() >= 1);
         CHECK(withAlt.infoFor(a.id, song.path).value("albumKey").toString() == albumKey);
         SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{other});

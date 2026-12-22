@@ -309,7 +309,7 @@ void addressParsing()
     QString host;
     int port = -1;
     CHECK(SourceStore::parseAddress("nas.example", &host, &port) && host == "nas.example" && port == 0);
-    CHECK(SourceStore::parseAddress(" 10.8.0.2:2222 ", &host, &port) && host == "10.8.0.2" && port == 2222);
+    CHECK(SourceStore::parseAddress(" 198.51.100.2:2222 ", &host, &port) && host == "198.51.100.2" && port == 2222);
     CHECK(SourceStore::parseAddress("[fd00::2]:2200", &host, &port) && host == "fd00::2" && port == 2200);
     CHECK(SourceStore::parseAddress("[fd00::2]", &host, &port) && host == "fd00::2" && port == 0);
     CHECK(SourceStore::parseAddress("fd00::2", &host, &port) && host == "fd00::2" && port == 0);
@@ -318,7 +318,7 @@ void addressParsing()
     CHECK(!SourceStore::parseAddress("host:0", &host, &port) && !SourceStore::parseAddress("host:70000", &host, &port));
     CHECK(!SourceStore::parseAddress("host:abc", &host, &port) && !SourceStore::parseAddress("a b", &host, &port));
     CHECK(!SourceStore::parseAddress("a/b", &host, &port) && !SourceStore::parseAddress("[]", &host, &port));
-    CHECK(SourceStore::formatAddress("10.8.0.2", 2222) == "10.8.0.2:2222" && SourceStore::formatAddress("fd00::2", 0) == "fd00::2");
+    CHECK(SourceStore::formatAddress("198.51.100.2", 2222) == "198.51.100.2:2222" && SourceStore::formatAddress("fd00::2", 0) == "fd00::2");
     CHECK(SourceStore::formatAddress("fd00::2", 22) == "[fd00::2]:22");
 }
 
