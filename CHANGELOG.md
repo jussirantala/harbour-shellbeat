@@ -2,6 +2,10 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## Unreleased
+
+- Playback recovers when the audio output disappears (for example a Bluetooth headset that disconnects and reconnects): if the track plays but the position stands still for five seconds, or the audio backend reports a resource error, the player is rebuilt at the same position, up to three times, instead of staying silent or skipping the track.
+
 ## 0.5.5 - 2026-12-22
 
 - Track menus can download the original local or SFTP audio file to a folder you choose. Downloads preserve the original filename, bypass Data saver and the playback cache, and never overwrite an existing file.

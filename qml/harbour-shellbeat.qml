@@ -439,6 +439,7 @@ ApplicationWindow {
         player.stop()
         if (!item.source) library.stopStreaming() // a local track: nothing may keep downloading for the previous remote one
         playbackFailed = false
+        audioReconnects = 0
         nowPlaying = infoOf(item)
         currentKey = keyOf(item)
         playingTitle = nowPlaying.title
@@ -501,6 +502,32 @@ ApplicationWindow {
             if (hasTrack && queueData.get(queueIndex).source === item.source && queueData.get(queueIndex).path === item.path)
                 startCurrent(autoPlay, seekMs)
         })
+    }
+    // The audio sink can disappear (a Bluetooth headset reconnects). The GStreamer pipeline then keeps "playing" without
+    // output and never reconnects to PulseAudio, so the pipeline is rebuilt at the same position, a few times at most.
+    readonly property int maxAudioReconnects: 3
+    property int audioReconnects: 0
+    property int stuckSeconds: 0
+    property int stuckPosition: -1
+    function reconnectAudio() {
+        if (!hasTrack || !sourceLoaded || audioReconnects >= maxAudioReconnects) return false
+        audioReconnects++
+        stuckSeconds = 0
+        var resumeAt = Math.max(0, Math.floor(position))
+        if (transcodeKbps > 0) {
+            restartTranscodeAt(resumeAt)
+            return true
+        }
+        var item = queueData.get(queueIndex)
+        var url = library.urlFor(item.source, item.path)
+        if (!url.toString()) return false
+        buffering = false
+        pendingSeek = resumeAt > 0 ? resumeAt : -1
+        player.stop()
+        player.source = ""
+        player.source = url
+        player.play()
+        return true
     }
     function failPlayback() {
         if (!hasTrack || playbackFailed) return
@@ -668,6 +695,25 @@ ApplicationWindow {
         onTriggered: if (app.sourceLoaded && player.status === MediaPlayer.EndOfMedia) app.trackEnded()
     }
     // Change the source outside the backend error callback.
+    Timer { id: reconnectAudioLater; interval: 0; onTriggered: if (!app.reconnectAudio()) app.failPlayback() }
+    // Playing, not waiting for the network, yet the position stands still: the audio output is gone.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: app.sourceLoaded && player.playbackState === MediaPlayer.PlayingState && !app.buffering
+        onTriggered: {
+            var now = player.position
+            var waiting = player.status === MediaPlayer.Stalled || player.status === MediaPlayer.Buffering || player.status === MediaPlayer.Loading
+                          || player.status === MediaPlayer.EndOfMedia || advanceAtEnd.running
+            if (now !== app.stuckPosition || waiting) {
+                if (now !== app.stuckPosition) app.audioReconnects = 0
+                app.stuckPosition = now
+                app.stuckSeconds = 0
+            } else if (++app.stuckSeconds >= 5) {
+                app.reconnectAudio()
+            }
+        }
+    }
     Timer { id: skipFailedTrack; interval: 0; onTriggered: app.advanceAfterFailure() }
     Timer { id: playbackErrorNotice; interval: 3000 }
     Timer { id: saveTimer; interval: 1000; onTriggered: app.saveNow() }
@@ -797,7 +843,11 @@ ApplicationWindow {
     MediaPlayer {
         id: player
         objectName: "player"
-        onError: if (app.sourceLoaded) app.failPlayback()
+        onError: {
+            if (!app.sourceLoaded) return
+            if (error === MediaPlayer.ResourceError && app.audioReconnects < app.maxAudioReconnects) reconnectAudioLater.restart()
+            else app.failPlayback()
+        }
         onStatusChanged: {
             if (!app.sourceLoaded) return
             if (status === MediaPlayer.Loaded || status === MediaPlayer.Buffered) app.failureStreak = 0
