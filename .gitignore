@@ -25,3 +25,7 @@ notes/
 3rdparty/work/
 3rdparty/download/
 3rdparty/license/
+
+# Test build output when built in the source tree
+.obj/
+.moc/
