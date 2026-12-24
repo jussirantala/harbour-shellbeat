@@ -191,7 +191,7 @@
     </message>
     <message>
         <source>ffmpeg has no MP3 encoder</source>
-        <translation type="unfinished"></translation>
+        <translation>ffmpegissä ei ole MP3-kooderia</translation>
     </message>
     <message>
         <location line="+1" />
@@ -318,27 +318,27 @@
     </message>
     <message>
         <source>The server could not convert the track to MP3.</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelin ei voinut muuntaa kappaletta MP3-muotoon.</translation>
     </message>
     <message>
         <source>This server cannot convert this track to MP3.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tämä palvelin ei voi muuntaa tätä kappaletta MP3-muotoon.</translation>
     </message>
     <message>
         <source>Original</source>
-        <translation type="unfinished"></translation>
+        <translation>Alkuperäinen</translation>
     </message>
     <message>
         <source>Original (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Alkuperäinen (%1)</translation>
     </message>
     <message>
         <source>Original (%1, %2 kbps)</source>
-        <translation type="unfinished"></translation>
+        <translation>Alkuperäinen (%1, %2 kbps)</translation>
     </message>
     <message>
         <source>MP3 (%1 kbps)</source>
-        <translation type="unfinished"></translation>
+        <translation>MP3 (%1 kbps)</translation>
     </message>
 </context>
 <context>
@@ -1471,15 +1471,15 @@
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>Muoto</translation>
     </message>
     <message>
         <source>The server converts the track to MP3. The original stays unchanged.</source>
-        <translation type="unfinished"></translation>
+        <translation>Palvelin muuntaa kappaleen MP3-muotoon. Alkuperäinen tiedosto pysyy ennallaan.</translation>
     </message>
     <message>
         <source>Checking whether the server can convert to MP3…</source>
-        <translation type="unfinished"></translation>
+        <translation>Tarkistetaan, voiko palvelin muuntaa MP3-muotoon…</translation>
     </message>
     <message>
         <source>Canceling…</source>
@@ -1491,7 +1491,7 @@
     </message>
     <message>
         <source>Downloading MP3…</source>
-        <translation type="unfinished"></translation>
+        <translation>Ladataan MP3-tiedostoa…</translation>
     </message>
     <message>
         <source>Original track saved.</source>
@@ -1499,7 +1499,7 @@
     </message>
     <message>
         <source>MP3 saved.</source>
-        <translation type="unfinished"></translation>
+        <translation>MP3-tiedosto tallennettu.</translation>
     </message>
     <message>
         <source>%1%</source>
