@@ -529,6 +529,7 @@ ApplicationWindow {
         player.source = ""
         player.source = url
         if (wasPlaying) player.play()
+        else player.pause()
         return true
     }
     function failPlayback() {
