@@ -46,12 +46,18 @@ class QueueLibraryStub : public QObject
     Q_PROPERTY(QString downloadFileName MEMBER downloadFileName NOTIFY downloadChanged)
     Q_PROPERTY(QString downloadError MEMBER downloadError NOTIFY downloadChanged)
     Q_PROPERTY(double downloadProgress MEMBER downloadProgress NOTIFY downloadChanged)
+    Q_PROPERTY(bool downloadAsMp3 MEMBER downloadAsMp3 NOTIFY downloadChanged)
     Q_PROPERTY(bool nowPlayingLyrics MEMBER nowPlayingLyrics NOTIFY nowPlayingLyricsChanged)
 public:
     bool downloading = false;
     QString downloadFileName;
     QString downloadError;
     double downloadProgress = -1;
+    bool downloadAsMp3 = false;
+    QVariantMap downloadChoices; // what downloadOptions reports
+    int mp3Checks = 0;
+    Q_INVOKABLE QVariantMap downloadOptions(const QString &, const QString &) const { return downloadChoices; }
+    Q_INVOKABLE void checkMp3Encoder(const QString &) { ++mp3Checks; }
     Q_INVOKABLE QVariantList downloadFolders(const QString &) const { return {}; }
     Q_INVOKABLE bool canDownloadTrack(const QString &source, const QString &path) const { return isAvailable(source, path); }
     bool scanning() const { return busy; }
@@ -120,6 +126,7 @@ public:
     Q_INVOKABLE QString coverFileUrl(const QString &) const { return QString(); }
 signals:
     void downloadChanged();
+    void downloadOptionsChanged(const QString &source);
     void nowPlayingLyricsChanged();
     void scanChanged();
     void sourcesChanged();
@@ -1481,10 +1488,31 @@ int downloadTrackMenuCapturesAvailableReference()
     CHECK(pageStack.lastPage.endsWith("DownloadTrackPage.qml"));
     CHECK(pageStack.lastProperties.value("trackSource").toString() == "fixture");
     CHECK(pageStack.lastProperties.value("trackPath").toString() == "/test/original.flac");
+    library.downloadChoices = QVariantMap{{"originalLabel", "Original (FLAC, 1,411 kbps)"}, {"originalFileName", "original.flac"},
+                                          {"mp3", false}, {"mp3Label", ""}, {"mp3FileName", ""}, {"checking", true}};
     QQmlComponent pickerComponent(&engine, QUrl(pageStack.lastPage));
-    QScopedPointer<QObject> picker(pickerComponent.create());
+    QQmlContext pickerContext(engine.rootContext());
+    QScopedPointer<QObject> picker(pickerComponent.beginCreate(&pickerContext));
     if (!picker) std::fprintf(stderr, "%s\n", qPrintable(pickerComponent.errorString()));
-    CHECK(picker && !picker->property("started").toBool());
+    CHECK(picker && picker->setProperty("trackSource", "fixture") && picker->setProperty("trackPath", "/test/original.flac"));
+    pickerComponent.completeCreate();
+    CHECK(!picker->property("started").toBool());
+    // The server check starts when the picker opens; only a server that can convert shows the format choice.
+    CHECK(library.mp3Checks == 1);
+    qobject_cast<QQuickItem *>(picker.data())->setVisible(true); // a Silica Page is only visible while it is on the page stack
+    QObject *format = nullptr;
+    format = picker->findChild<QObject *>("formatChoice");
+    CHECK(format && !format->property("visible").toBool() && !picker->property("asMp3").toBool());
+    library.downloadChoices = QVariantMap{{"originalLabel", "Original (FLAC, 1,411 kbps)"}, {"originalFileName", "original.flac"},
+                                          {"mp3", true}, {"mp3Label", "MP3 (320 kbps)"}, {"mp3FileName", "original.mp3"}, {"checking", false}};
+    emit library.downloadOptionsChanged("fixture");
+    CHECK(format->property("visible").toBool() && !picker->property("asMp3").toBool());
+    CHECK(picker->property("fileName").toString() == "original.flac");
+    CHECK(format->setProperty("currentIndex", 1) && picker->property("asMp3").toBool());
+    CHECK(picker->property("fileName").toString() == "original.mp3");
+    library.downloadChoices.insert("mp3", false); // the server went away: back to the original only
+    emit library.downloadOptionsChanged("fixture");
+    CHECK(!picker->property("asMp3").toBool() && picker->property("fileName").toString() == "original.flac");
     std::puts("Download menu: enabled reference only, copied into destination picker, no write on open");
     return 0;
 }

@@ -95,14 +95,16 @@ private:
     std::atomic_bool m_cancel{false};
 };
 
-// Asks one SFTP server over SSH whether ffmpeg with the libopus encoder is available (Data saver).
+// Asks one SFTP server over SSH whether ffmpeg with the libopus encoder (Data saver) or, with mp3 set, the libmp3lame
+// encoder (Download as MP3) is available.
 class EncoderCheckThread : public QThread
 {
     Q_OBJECT
 public:
-    explicit EncoderCheckThread(const SftpSource &source) : source(source) {}
+    explicit EncoderCheckThread(const SftpSource &source, bool mp3 = false) : source(source), mp3(mp3) {}
     void cancel() { m_cancel = true; }
     const SftpSource source;
+    const bool mp3;
     int state = 0; // Library::EncoderState
     QString detail; // why the encoder is not available
 
@@ -121,6 +123,7 @@ class Library : public QObject
     Q_PROPERTY(double downloadProgress READ downloadProgress NOTIFY downloadChanged)
     Q_PROPERTY(QString downloadFileName READ downloadFileName NOTIFY downloadChanged)
     Q_PROPERTY(QString downloadError READ downloadError NOTIFY downloadChanged)
+    Q_PROPERTY(bool downloadAsMp3 READ downloadAsMp3 NOTIFY downloadChanged)
     Q_PROPERTY(bool testing READ testing NOTIFY testChanged)
     Q_PROPERTY(bool hideDuplicates READ hideDuplicates WRITE setHideDuplicates NOTIFY scanChanged)
     Q_PROPERTY(int duplicatesHidden READ duplicatesHidden NOTIFY scanChanged)
@@ -188,13 +191,21 @@ public:
     Q_INVOKABLE QVariantList allItems() const;
     Q_INVOKABLE QVariantList downloadFolders(const QString &path) const;
     Q_INVOKABLE bool canDownloadTrack(const QString &source, const QString &path) const;
-    // Empty means started; otherwise an error to display without leaving the picker.
-    Q_INVOKABLE QString downloadTrack(const QString &source, const QString &path, const QString &folder);
+    // The ways to download a track: {originalLabel, originalFileName, mp3, mp3Label, mp3FileName, checking}. mp3 is true
+    // only for a track of a switched-on SFTP server whose ffmpeg has the MP3 encoder (checkMp3Encoder) and whose original
+    // is not an MP3 already; checking is true while that is still unknown. Labels e.g. "Original (FLAC, 1,411 kbps)"
+    // and "MP3 (320 kbps)"; mp3FileName is the original's name with .mp3. Emits downloadOptionsChanged(source).
+    Q_INVOKABLE QVariantMap downloadOptions(const QString &source, const QString &path) const;
+    Q_INVOKABLE void checkMp3Encoder(const QString &source);
+    // Empty means started; otherwise an error to display without leaving the picker. asMp3 saves a server-side MP3
+    // conversion instead of the original (only when downloadOptions says so).
+    Q_INVOKABLE QString downloadTrack(const QString &source, const QString &path, const QString &folder, bool asMp3 = false);
     Q_INVOKABLE void cancelDownload();
     bool downloading() const { return m_download != nullptr; }
     double downloadProgress() const { return m_downloadProgress; }
     QString downloadFileName() const { return m_downloadFileName; }
     QString downloadError() const { return m_downloadError; }
+    bool downloadAsMp3() const { return m_downloadAsMp3; }
     Q_INVOKABLE bool isAvailable(const QString &source, const QString &path) const;
     // True when the track belongs to a server or local folder that is switched off (Sources). Such tracks are hidden from
     // the queue and playlists but stay stored there. A removed source, or a track outside every folder, is not "off".
@@ -284,6 +295,7 @@ public:
 signals:
     void scanChanged();
     void downloadChanged();
+    void downloadOptionsChanged(const QString &source);
     void sourcesChanged();
     void sourceProgressChanged();
     void sourceAddressChanged(const QString &sourceId);
@@ -347,6 +359,7 @@ private:
     double m_downloadProgress = -1;
     QString m_downloadFileName;
     QString m_downloadError;
+    bool m_downloadAsMp3 = false;
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning
     StreamServer m_stream;
@@ -362,6 +375,8 @@ public:
     static constexpr qint64 encoderRetryMs = 30000;
 private:
     QHash<QString, EncoderInfo> m_encoders; // source id -> check result, this session only
+    QHash<QString, EncoderInfo> m_mp3Encoders; // source id -> libmp3lame check result, this session only
+    void startEncoderCheck(const QString &source, bool mp3);
     QSet<QString> m_originalAllowed; // source ids for which the user accepted the original quality
     QList<EncoderCheckThread *> m_encoderThreads;
 };

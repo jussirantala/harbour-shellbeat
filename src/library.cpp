@@ -22,6 +22,7 @@
 #include <random>
 #include <QDir>
 #include <QFileInfo>
+#include <QLocale>
 #include <QStandardPaths>
 #include <QStorageInfo>
 
@@ -524,24 +525,70 @@ bool Library::canDownloadTrack(const QString &source, const QString &path) const
     return false;
 }
 
-QString Library::downloadTrack(const QString &source, const QString &path, const QString &folder)
+namespace {
+bool isMp3Name(const QString &path) { return QFileInfo(path).suffix().compare(QStringLiteral("mp3"), Qt::CaseInsensitive) == 0; }
+
+QString mp3NameFor(const QString &path)
+{
+    const QFileInfo info(path);
+    const QString base = info.completeBaseName();
+    return (base.isEmpty() ? info.fileName() : base) + QStringLiteral(".mp3");
+}
+}
+
+QVariantMap Library::downloadOptions(const QString &source, const QString &path) const
+{
+    const int row = rowFor(source, path);
+    const int bitrate = row >= 0 ? m_scan.tracks.at(row).bitrate : 0;
+    const QString format = QFileInfo(path).suffix().toUpper();
+    QString original = format.isEmpty() ? tr("Original") : tr("Original (%1)").arg(format);
+    if (!format.isEmpty() && bitrate > 0)
+        original = tr("Original (%1, %2 kbps)").arg(format, QLocale().toString(qMax(1, int((bitrate + 500) / 1000))));
+    QVariantMap options{{QStringLiteral("originalLabel"), original},
+                        {QStringLiteral("originalFileName"), QFileInfo(path).fileName()},
+                        {QStringLiteral("mp3"), false}, {QStringLiteral("mp3Label"), QString()},
+                        {QStringLiteral("mp3FileName"), QString()}, {QStringLiteral("checking"), false}};
+    if (source.isEmpty() || row < 0 || isMp3Name(path)) return options;
+    const bool onServer = std::any_of(m_sources.cbegin(), m_sources.cend(), [&](const SftpSource &s) { return s.id == source && s.enabled; });
+    if (!onServer) return options;
+    const int state = m_mp3Encoders.value(source).state;
+    options.insert(QStringLiteral("checking"), state == EncoderUnknown || state == EncoderChecking);
+    if (state != EncoderAvailable) return options;
+    options.insert(QStringLiteral("mp3"), true);
+    options.insert(QStringLiteral("mp3Label"), tr("MP3 (%1 kbps)").arg(mp3KbpsForOriginal(bitrate)));
+    options.insert(QStringLiteral("mp3FileName"), mp3NameFor(path));
+    return options;
+}
+
+QString Library::downloadTrack(const QString &source, const QString &path, const QString &folder, bool asMp3)
 {
     if (downloading()) return tr("Another track is already downloading.");
     if (!canDownloadTrack(source, path)) return tr("This track is no longer available.");
     const QString destinationFolder = allowedDownloadFolder(folder, downloadRoots());
     if (destinationFolder.isEmpty() || !QFileInfo(destinationFolder).isWritable())
         return tr("Choose a writable download folder.");
-    const QString name = QFileInfo(path).fileName();
+    QString name = QFileInfo(path).fileName();
+    int mp3Kbps = 0;
+    int durationSeconds = 0;
+    if (asMp3) {
+        if (!downloadOptions(source, path).value(QStringLiteral("mp3")).toBool())
+            return tr("This server cannot convert this track to MP3.");
+        const int row = rowFor(source, path);
+        mp3Kbps = mp3KbpsForOriginal(m_scan.tracks.at(row).bitrate);
+        durationSeconds = m_scan.tracks.at(row).durationSeconds;
+        name = mp3NameFor(path);
+    }
     if (name.isEmpty() || name == QStringLiteral(".") || name == QStringLiteral("..") || name.contains(QChar::Null))
         return tr("This track has an invalid filename.");
     SftpSource remote;
     for (const SftpSource &server : m_sources) {
         if (server.id == source) { remote = server; break; }
     }
-    auto *worker = new TrackDownloadThread(remote, path, QDir(destinationFolder).filePath(name));
+    auto *worker = new TrackDownloadThread(remote, path, QDir(destinationFolder).filePath(name), mp3Kbps, durationSeconds);
     m_download = worker;
     m_downloadProgress = -1;
     m_downloadFileName = name;
+    m_downloadAsMp3 = asMp3;
     m_downloadError.clear();
     connect(this, &Library::sourcesChanged, worker, [this, worker] {
         if (m_download == worker && !canDownloadTrack(worker->source.id, worker->path)) worker->cancel();
@@ -556,6 +603,7 @@ QString Library::downloadTrack(const QString &source, const QString &path, const
         case TrackDownload::Cancelled: m_downloadError = tr("Download canceled."); break;
         case TrackDownload::Collision: m_downloadError = tr("A file with this name already exists. Choose another folder."); break;
         case TrackDownload::ReadFailed: m_downloadError = tr("Could not read the original track."); break;
+        case TrackDownload::ConvertFailed: m_downloadError = tr("The server could not convert the track to MP3."); break;
         case TrackDownload::WriteFailed: m_downloadError = tr("Could not save the track in this folder."); break;
         }
         m_download = nullptr;
@@ -982,7 +1030,7 @@ void EncoderCheckThread::run()
         return;
     }
     int status = -1;
-    if (!client.exec(ffmpegCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &error, &m_cancel)) {
+    if (!client.exec(mp3 ? ffmpegMp3CheckCommand() : ffmpegCheckCommand(), QByteArray(), [](const QByteArray &) {}, &status, &error, &m_cancel)) {
         state = Library::EncoderFailed;
         detail = Library::tr("the server does not allow running commands: %1").arg(error);
         return;
@@ -992,7 +1040,8 @@ void EncoderCheckThread::run()
     } else {
         state = Library::EncoderMissing;
         detail = status == ffmpegMissingStatus ? Library::tr("ffmpeg not found")
-               : status == opusMissingStatus ? Library::tr("ffmpeg has no Opus encoder")
+               : status == opusMissingStatus && !mp3 ? Library::tr("ffmpeg has no Opus encoder")
+               : status == mp3EncoderMissingStatus && mp3 ? Library::tr("ffmpeg has no MP3 encoder")
                : Library::tr("ffmpeg failed, status %1").arg(status);
     }
 }
@@ -1055,24 +1104,44 @@ QUrl Library::transcodedUrl(const QString &source, const QString &path, int kbps
 
 void Library::checkEncoder(const QString &source)
 {
-    if (m_encoders.value(source).state == EncoderChecking) return;
+    startEncoderCheck(source, false);
+}
+
+void Library::checkMp3Encoder(const QString &source)
+{
+    const EncoderInfo info = m_mp3Encoders.value(source);
+    if (info.state == EncoderAvailable || info.state == EncoderMissing) return;
+    // One failed network check must not decide the whole session, but it is not repeated at once either.
+    if (info.state == EncoderFailed && QDateTime::currentMSecsSinceEpoch() - info.checkedAtMs < encoderRetryMs) return;
+    startEncoderCheck(source, true);
+}
+
+void Library::startEncoderCheck(const QString &source, bool mp3)
+{
+    QHash<QString, EncoderInfo> &infos = mp3 ? m_mp3Encoders : m_encoders;
+    if (infos.value(source).state == EncoderChecking) return;
     for (const SftpSource &s : m_sources) {
         if (s.id != source || !s.enabled) continue;
-        m_encoders[source].state = EncoderChecking;
-        auto *thread = new EncoderCheckThread(s);
+        infos[source].state = EncoderChecking;
+        auto *thread = new EncoderCheckThread(s, mp3);
         m_encoderThreads.append(thread);
-        connect(thread, &QThread::finished, this, [this, thread, source] {
+        connect(thread, &QThread::finished, this, [this, thread, source, mp3] {
             m_encoderThreads.removeOne(thread);
-            EncoderInfo &info = m_encoders[source];
+            EncoderInfo &info = mp3 ? m_mp3Encoders[source] : m_encoders[source];
             info.state = thread->state;
             info.detail = thread->detail;
             info.checkedAtMs = QDateTime::currentMSecsSinceEpoch();
             thread->deleteLater();
-            emit encoderChanged(source);
-            emit sourcesChanged();
+            if (mp3) {
+                emit downloadOptionsChanged(source);
+            } else {
+                emit encoderChanged(source);
+                emit sourcesChanged();
+            }
         });
         thread->start();
-        emit sourcesChanged();
+        if (mp3) emit downloadOptionsChanged(source);
+        else emit sourcesChanged();
         return;
     }
 }
@@ -1501,6 +1570,7 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     }
     SourceStore::saveSources(m_sources);
     m_encoders.remove(source.id);
+    m_mp3Encoders.remove(source.id);
     m_originalAllowed.remove(source.id);
     // The address that worked last may not exist any more; the pin of an alternative address nobody uses goes away.
     SourceConnect::AddressPreference::shared().forget(source.id);
@@ -1539,6 +1609,7 @@ void Library::removeSftpSource(const QString &id)
         if (removed.hasAlternative()) forgetUnusedPin(removed.altHost, removed.alternativePort());
         SourceConnect::AddressPreference::shared().forget(id);
         m_encoders.remove(id);
+        m_mp3Encoders.remove(id);
         m_originalAllowed.remove(id);
         SourceStore::removeSourceData(id);
         TrackCache cache(cacheFilePath());

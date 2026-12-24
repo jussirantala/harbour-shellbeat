@@ -7,11 +7,26 @@ Page {
     property string trackPath
     property var folders: []
     readonly property var folder: folders.length > 0 ? folders[folders.length - 1] : null
-    readonly property string fileName: statusOnly ? library.downloadFileName : trackPath.substring(trackPath.lastIndexOf("/") + 1)
+    property var options: library.downloadOptions(trackSource, trackPath)
+    // Download as MP3 is chosen in the format selector, which only exists when the server can convert the track.
+    property int formatIndex: 0 // the format selector lives in the list header, whose ids the page cannot see
+    readonly property bool asMp3: !statusOnly && !!options.mp3 && formatIndex === 1
+    readonly property string fileName: statusOnly ? library.downloadFileName
+                                                  : (asMp3 ? options.mp3FileName : trackPath.substring(trackPath.lastIndexOf("/") + 1))
     property string startError
     property bool started: false
     property bool cancelling: false
     property bool statusOnly: false
+
+    Component.onCompleted: {
+        if (!statusOnly && trackSource !== "") library.checkMp3Encoder(trackSource)
+    }
+
+    Connections {
+        target: library
+        onDownloadOptionsChanged: if (!page.statusOnly) page.options = library.downloadOptions(page.trackSource, page.trackPath)
+        onSourcesChanged: if (!page.statusOnly) page.options = library.downloadOptions(page.trackSource, page.trackPath)
+    }
 
     SilicaListView {
         id: folderList
@@ -28,12 +43,35 @@ Page {
                 textFormat: Text.PlainText
                 text: page.folder ? page.fileName + "\n" + page.folder.name : page.fileName
             }
+            ComboBox {
+                id: formatChoice
+                objectName: "formatChoice"
+                width: parent.width
+                visible: !page.started && !page.statusOnly && !!page.options.mp3
+                label: qsTr("Format")
+                description: qsTr("The server converts the track to MP3. The original stays unchanged.")
+                onCurrentIndexChanged: page.formatIndex = currentIndex
+                menu: ContextMenu {
+                    MenuItem { text: page.options.originalLabel }
+                    MenuItem { text: page.options.mp3Label }
+                }
+            }
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
-                text: page.started ? (library.downloading ? (page.cancelling ? qsTr("Canceling…") : qsTr("Downloading original…"))
-                                                          : library.downloadError || qsTr("Original track saved."))
+                color: Theme.secondaryHighlightColor
+                font.pixelSize: Theme.fontSizeSmall
+                visible: !page.started && !page.statusOnly && !!page.options.checking
+                text: qsTr("Checking whether the server can convert to MP3…")
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                text: page.started ? (library.downloading ? (page.cancelling ? qsTr("Canceling…")
+                                                                           : library.downloadAsMp3 ? qsTr("Downloading MP3…") : qsTr("Downloading original…"))
+                                                          : library.downloadError || (library.downloadAsMp3 ? qsTr("MP3 saved.") : qsTr("Original track saved.")))
                                   : page.startError
                 visible: text !== ""
             }
@@ -51,7 +89,7 @@ Page {
                 enabled: !!page.folder && page.folder.writable
                 text: qsTr("Save here")
                 onClicked: {
-                    page.startError = library.downloadTrack(page.trackSource, page.trackPath, page.folder.path)
+                    page.startError = library.downloadTrack(page.trackSource, page.trackPath, page.folder.path, page.asMp3)
                     page.started = page.startError === ""
                 }
             }

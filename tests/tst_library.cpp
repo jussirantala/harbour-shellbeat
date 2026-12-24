@@ -177,6 +177,17 @@ int main(int argc, char **argv)
     CHECK(!library.canDownloadTrack(main.id, "/missing.mp3"));
     CHECK(!library.downloadTrack(main.id, first.path, directory.path()).isEmpty()); // outside permitted roots
     CHECK(!library.downloading());
+    // Download as MP3 is offered only for a non-MP3 track of a server whose ffmpeg has the MP3 encoder: never here.
+    {
+        const QVariantMap options = library.downloadOptions(main.id, first.path);
+        CHECK(!options.value("mp3").toBool() && !options.value("checking").toBool() && options.value("mp3Label").toString().isEmpty());
+        CHECK(options.value("originalFileName").toString() == "1.mp3" && options.value("originalLabel").toString().startsWith("Original (MP3"));
+        CHECK(library.downloadOptions(QString(), "/local/song.flac").value("originalFileName").toString() == "song.flac");
+        CHECK(!library.downloadOptions(QString(), "/local/song.flac").value("mp3").toBool());
+        CHECK(!library.downloadOptions("removed-source", first.path).value("mp3").toBool());
+        CHECK(!library.downloadTrack(main.id, first.path, directory.path(), true).isEmpty() && !library.downloading());
+        CHECK(!library.downloadTrack(QString(), "/local/song.flac", directory.path(), true).isEmpty() && !library.downloading());
+    }
     library.setSourceEnabled(main.id, false);
     CHECK(!library.canDownloadTrack(main.id, first.path));
     CHECK(!library.downloadTrack(main.id, first.path, directory.path()).isEmpty() && !library.downloading());
