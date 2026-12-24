@@ -628,6 +628,14 @@ int main(int argc, char **argv)
         QVariantMap fields{{"id", a.id}, {"name", "alt"}, {"host", "main.invalid"}, {"port", 22}, {"user", "u"}, {"root", "/m"},
                            {"useKey", false}, {"scanMode", 1}, {"password", ""}, {"passphrase", ""}, {"alternative", "vpn.invalid:2200"}};
         // Bad input is refused; the same address as the main one is no alternative.
+        {
+            const QVariantMap good = fields;
+            for (const char *bad : {"user@server", "host name", "host#x", "host?x", "[::1]"}) {
+                fields["host"] = bad;
+                CHECK(!withAlt.saveSftpSource(fields).isEmpty());
+            }
+            fields = good;
+        }
         fields["alternative"] = "bad address";
         CHECK(!withAlt.saveSftpSource(fields).isEmpty());
         fields["alternative"] = "vpn.invalid:99999";

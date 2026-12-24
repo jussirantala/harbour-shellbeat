@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QElapsedTimer>
 #include <QSaveFile>
+#include <QRegularExpression>
 #include <QSet>
 #include <algorithm>
 #include <random>
@@ -1459,7 +1460,8 @@ SftpSource Library::sourceFromFields(const QVariantMap &f, QString *error) const
         if (alternativeValid && s.altPort == s.port) s.altPort = 0; // "same as the main port" is stored as such
     }
     if (!SourceStore::isValidId(s.id)) *error = tr("Invalid source");
-    else if (s.host.isEmpty() || s.host.contains(QLatin1Char('/')) || s.host.contains(QChar(0))) *error = tr("Enter a host name");
+    else if (s.host.isEmpty() || s.host.contains(QLatin1Char('/')) || s.host.contains(QChar(0))
+             || s.host.contains(QRegularExpression(QStringLiteral("[\\s@#?\\[\\]]")))) *error = tr("Enter a host name");
     else if (s.port < 1 || s.port > 65535) *error = tr("The port must be between 1 and 65535");
     else if (s.user.isEmpty()) *error = tr("Enter a user name");
     else if (s.root.isEmpty()) *error = tr("Enter the remote music folder");
