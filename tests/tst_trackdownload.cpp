@@ -90,6 +90,34 @@ int main(int argc, char **argv)
     CHECK(QFile::link(output.filePath("absent.flac"), destination));
     CHECK(save(destination, bytes.size(), shortRead, progress, cancel) == Collision);
     CHECK(QFileInfo(destination).isSymLink());
-    std::puts("Track download: exact bytes, short reads, cancellation, clean failures, no-clobber publication");
+    // Streams of unknown length (Download as MP3): published only after a complete run, never over an existing file.
+    CHECK(QFile::remove(destination));
+    const QString converted = output.filePath(QString::fromUtf8("Sävel – original.mp3"));
+    const auto streaming = [&](qint64 failAfter, Result failure) {
+        return [&, failAfter, failure](const Write &write) -> Result {
+            for (qint64 offset = 0; offset < bytes.size(); offset += 4096) {
+                if (offset >= failAfter) return failure;
+                if (!write(bytes.constData() + offset, qMin<qint64>(4096, bytes.size() - offset))) return WriteFailed;
+            }
+            return Saved;
+        };
+    };
+    CHECK(saveStream(converted, streaming(bytes.size() + 1, ConvertFailed), cancel) == Saved && readFile(converted) == bytes);
+    CHECK(saveStream(converted, streaming(bytes.size() + 1, ConvertFailed), cancel) == Collision && readFile(converted) == bytes);
+    CHECK(QFile::remove(converted));
+    for (const Result failure : {ConvertFailed, Cancelled, ReadFailed}) { // partial output is discarded
+        CHECK(saveStream(converted, streaming(100000, failure), cancel) == failure);
+        CHECK(output.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+    }
+    CHECK(saveStream(output.filePath("missing/track.mp3"), streaming(bytes.size() + 1, ConvertFailed), cancel) == WriteFailed);
+    bool produced = false;
+    cancel = true;
+    CHECK(saveStream(converted, [&](const Write &) -> Result { produced = true; return Saved; }, cancel) == Cancelled && !produced);
+    cancel = false;
+    CHECK(saveStream(converted, [&](const Write &write) -> Result {
+        return write(bytes.constData(), 10) && writeFile(converted, "other writer") ? Saved : WriteFailed; // claimed mid-transfer
+    }, cancel) == Collision && readFile(converted) == "other writer");
+    CHECK(output.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot) == QStringList{QString::fromUtf8("Sävel – original.mp3")});
+    std::puts("Track download: exact bytes, short reads, streamed (MP3) output, cancellation, clean failures, no-clobber publication");
     return 0;
 }
