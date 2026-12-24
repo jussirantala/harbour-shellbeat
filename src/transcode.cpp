@@ -46,6 +46,37 @@ QByteArray ffmpegTranscodeCommand(const QString &path, double startSeconds, int 
     return command;
 }
 
+QByteArray ffmpegMp3CheckCommand()
+{
+    return QByteArray(remotePathSetup) + "command -v ffmpeg >/dev/null 2>&1 || exit 10; "
+           "ffmpeg -hide_banner -v error -encoders 2>/dev/null | grep -q ' libmp3lame ' || exit 12";
+}
+
+static const int standardMp3Kbps[] = {32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320};
+
+int mp3KbpsForOriginal(int bitrateBps)
+{
+    if (bitrateBps <= 0) return 320;
+    for (const int kbps : standardMp3Kbps) {
+        if (qint64(kbps) * 1000 >= bitrateBps) return kbps;
+    }
+    return 320;
+}
+
+QByteArray ffmpegMp3Command(const QString &path, int kbps, bool withCover)
+{
+    bool standard = false;
+    for (const int rate : standardMp3Kbps) standard = standard || rate == kbps;
+    if (path.isEmpty() || path.contains(QChar(0)) || !standard) return QByteArray();
+    const QString sent = path.startsWith(QLatin1Char('/')) ? path : QStringLiteral("./") + path;
+    QByteArray command = QByteArray(remotePathSetup) + "exec ffmpeg -nostdin -v error -i " + shellQuote(sent.toUtf8());
+    command += " -map 0:a:0";
+    if (withCover) command += " -map '0:v:0?' -c:v copy -disposition:v:0 attached_pic";
+    else command += " -vn";
+    command += " -map_metadata 0 -c:a libmp3lame -b:a " + QByteArray::number(kbps) + "k -id3v2_version 3 -write_xing 0 -f mp3 -";
+    return command;
+}
+
 double parseStartSeconds(const QByteArray &query)
 {
     if (query.isEmpty()) return 0;

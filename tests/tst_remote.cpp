@@ -371,6 +371,45 @@ void testTranscodeCommand()
     CHECK(originalSmallEnough(320000, 320) && !originalSmallEnough(320000, 256)); // a 320 kbps MP3 stays original at 320, not at 256
     CHECK(!originalSmallEnough(320000, 128) && !originalSmallEnough(1000, 0));
 
+    // Download as MP3: the smallest standard CBR rate that is at least the original's bitrate, 320 at most.
+    CHECK(mp3KbpsForOriginal(0) == 320 && mp3KbpsForOriginal(-1) == 320);           // unknown
+    CHECK(mp3KbpsForOriginal(1411000) == 320 && mp3KbpsForOriginal(320001) == 320); // lossless and above the MP3 limit
+    CHECK(mp3KbpsForOriginal(320000) == 320 && mp3KbpsForOriginal(319999) == 320);
+    CHECK(mp3KbpsForOriginal(256000) == 256 && mp3KbpsForOriginal(256001) == 320);
+    CHECK(mp3KbpsForOriginal(192000) == 192 && mp3KbpsForOriginal(190500) == 192 && mp3KbpsForOriginal(160001) == 192);
+    CHECK(mp3KbpsForOriginal(128000) == 128 && mp3KbpsForOriginal(128001) == 160 && mp3KbpsForOriginal(96000) == 96);
+    CHECK(mp3KbpsForOriginal(1) == 32 && mp3KbpsForOriginal(32000) == 32 && mp3KbpsForOriginal(32001) == 40);
+    CHECK(mp3KbpsForOriginal(2147483647) == 320);
+    for (const int bps : {1, 31999, 64000, 99999, 100000, 128000, 177000, 225000, 319000, 320000, 900000}) {
+        const int kbps = mp3KbpsForOriginal(bps);
+        CHECK(kbps <= 320 && (bps > 320000 || kbps * 1000 >= bps));
+        CHECK(!ffmpegMp3Command("/a.flac", kbps, true).isEmpty());
+    }
+    CHECK(ffmpegMp3CheckCommand().contains("libmp3lame") && ffmpegMp3CheckCommand().contains("exit 12") && mp3EncoderMissingStatus == 12);
+    CHECK(ffmpegMp3CheckCommand().contains("exit 10"));
+
+    const QByteArray mp3 = ffmpegMp3Command("/music/it's $(x) `y`.flac", 320, true);
+    CHECK(mp3.contains("exec ffmpeg -nostdin -v error -i '/music/it'\\''s $(x) `y`.flac' -map 0:a:0 "
+                       "-map '0:v:0?' -c:v copy -disposition:v:0 attached_pic -map_metadata 0 "
+                       "-c:a libmp3lame -b:a 320k -id3v2_version 3 -write_xing 0 -f mp3 -"));
+    CHECK(mp3.endsWith(" -f mp3 -") && !mp3.contains("-ss") && !mp3.contains("libopus"));
+    const QByteArray plain = ffmpegMp3Command("/a.flac", 128, false);
+    CHECK(plain.contains("-map 0:a:0 -vn -map_metadata 0 -c:a libmp3lame -b:a 128k") && !plain.contains("-c:v") && !plain.contains("0:v:0"));
+    CHECK(ffmpegMp3Command("-x.flac", 192, true).contains("-i './-x.flac'"));
+    CHECK(ffmpegMp3Command("", 192, true).isEmpty());
+    CHECK(ffmpegMp3Command(QString("/a") + QChar(0) + "b", 192, true).isEmpty());
+    for (const int invalid : {0, -128, 100, 321, 384, 512}) CHECK(ffmpegMp3Command("/a.flac", invalid, true).isEmpty());
+    // The name is one shell word for every nasty name: with printf instead of ffmpeg the shell prints one word per line.
+    for (const QByteArray &name : names) {
+        QByteArray command = ffmpegMp3Command(QString::fromUtf8("/m/" + name), 256, true);
+        CHECK(!command.isEmpty());
+        command.replace("exec ffmpeg", "printf '[%s]\\n'");
+        QProcess shell;
+        shell.start("/bin/sh", QStringList() << "-c" << QString::fromUtf8(command));
+        CHECK(shell.waitForFinished(5000));
+        CHECK(shell.readAllStandardOutput().contains("[-i]\n[/m/" + name + "]\n[-map]\n[0:a:0]\n[-map]\n[0:v:0?]\n[-c:v]\n"));
+    }
+
     CHECK(parseStartSeconds("") == 0);
     CHECK(parseStartSeconds("ss=12.5") == 12.5);
     CHECK(parseStartSeconds("ss=0") == 0);

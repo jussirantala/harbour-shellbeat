@@ -29,5 +29,22 @@ bool originalSmallEnough(int bitrateBps, int opusKbps);
 // or bitrate. Paths that do not start with '/' get a "./" prefix so that a leading '-' cannot be read as an option.
 QByteArray ffmpegTranscodeCommand(const QString &path, double startSeconds, int kbps);
 
+// Download as MP3: the server transcodes the original to MP3 with ffmpeg and libmp3lame, and the app saves stdout.
+
+// Exit status 0: ffmpeg with the libmp3lame encoder exists. 10: no ffmpeg. 12: ffmpeg without libmp3lame.
+QByteArray ffmpegMp3CheckCommand();
+const int mp3EncoderMissingStatus = 12;
+
+// CBR bitrate in kbit/s of a Download as MP3 of an original at bitrateBps (bits per second, 0 = unknown): the smallest
+// standard MPEG-1 Layer III rate (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320) that is at least the
+// original's bitrate, at most 320. An unknown bitrate gives 320.
+int mp3KbpsForOriginal(int bitrateBps);
+
+// Decodes the first audio stream of path and writes a complete CBR MP3 (ID3v2.3 tags from the original, no Xing header
+// because stdout cannot be rewound) to stdout. With withCover the first video stream (an embedded cover) is copied
+// as an attached picture when there is one (the optional-stream "?" is quoted so that no shell can glob it). Returns an empty command for an unusable path or a kbps that is not a
+// standard rate. Paths are quoted and prefixed like in ffmpegTranscodeCommand.
+QByteArray ffmpegMp3Command(const QString &path, int kbps, bool withCover);
+
 // Parses the query of a stream URL ("ss=12.5"). Returns the start in seconds, 0 for an empty query, -1 if invalid.
 double parseStartSeconds(const QByteArray &query);
