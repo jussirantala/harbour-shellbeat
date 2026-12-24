@@ -73,7 +73,7 @@ QByteArray ffmpegMp3Command(const QString &path, int kbps, bool withCover)
     command += " -map 0:a:0";
     if (withCover) command += " -map '0:v:0?' -c:v copy -disposition:v:0 attached_pic";
     else command += " -vn";
-    command += " -map_metadata 0 -c:a libmp3lame -b:a " + QByteArray::number(kbps) + "k -id3v2_version 3 -write_xing 0 -f mp3 -";
+    command += " -map_metadata 0 -map_metadata 0:s:a:0 -c:a libmp3lame -b:a " + QByteArray::number(kbps) + "k -id3v2_version 3 -write_xing 0 -f mp3 -";
     return command;
 }
 

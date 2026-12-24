@@ -40,10 +40,12 @@ const int mp3EncoderMissingStatus = 12;
 // original's bitrate, at most 320. An unknown bitrate gives 320.
 int mp3KbpsForOriginal(int bitrateBps);
 
-// Decodes the first audio stream of path and writes a complete CBR MP3 (ID3v2.3 tags from the original, no Xing header
-// because stdout cannot be rewound) to stdout. With withCover the first video stream (an embedded cover) is copied
-// as an attached picture when there is one (the optional-stream "?" is quoted so that no shell can glob it). Returns an empty command for an unusable path or a kbps that is not a
-// standard rate. Paths are quoted and prefixed like in ffmpegTranscodeCommand.
+// Decodes the first audio stream of path and writes a complete CBR MP3 (ID3v2.3 tags, no Xing header because stdout
+// cannot be rewound) to stdout. Tags are taken from the container and from the audio stream, because Ogg Opus and
+// Vorbis keep them per stream. With withCover the first video stream (an embedded cover) is copied as an attached
+// picture when there is one (the optional-stream "?" is quoted so that no shell can glob it). Because stdout cannot be
+// rewound, the ID3 header's size field stays 0 (see TrackDownload::fixUnsizedId3Tag). Returns an empty command for an
+// unusable path or a kbps that is not a standard rate. Paths are quoted and prefixed like in ffmpegTranscodeCommand.
 QByteArray ffmpegMp3Command(const QString &path, int kbps, bool withCover);
 
 // Parses the query of a stream URL ("ss=12.5"). Returns the start in seconds, 0 for an empty query, -1 if invalid.

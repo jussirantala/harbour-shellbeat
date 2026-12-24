@@ -390,11 +390,11 @@ void testTranscodeCommand()
 
     const QByteArray mp3 = ffmpegMp3Command("/music/it's $(x) `y`.flac", 320, true);
     CHECK(mp3.contains("exec ffmpeg -nostdin -v error -i '/music/it'\\''s $(x) `y`.flac' -map 0:a:0 "
-                       "-map '0:v:0?' -c:v copy -disposition:v:0 attached_pic -map_metadata 0 "
+                       "-map '0:v:0?' -c:v copy -disposition:v:0 attached_pic -map_metadata 0 -map_metadata 0:s:a:0 "
                        "-c:a libmp3lame -b:a 320k -id3v2_version 3 -write_xing 0 -f mp3 -"));
     CHECK(mp3.endsWith(" -f mp3 -") && !mp3.contains("-ss") && !mp3.contains("libopus"));
     const QByteArray plain = ffmpegMp3Command("/a.flac", 128, false);
-    CHECK(plain.contains("-map 0:a:0 -vn -map_metadata 0 -c:a libmp3lame -b:a 128k") && !plain.contains("-c:v") && !plain.contains("0:v:0"));
+    CHECK(plain.contains("-map 0:a:0 -vn -map_metadata 0 -map_metadata 0:s:a:0 -c:a libmp3lame -b:a 128k") && !plain.contains("-c:v") && !plain.contains("0:v:0"));
     CHECK(ffmpegMp3Command("-x.flac", 192, true).contains("-i './-x.flac'"));
     CHECK(ffmpegMp3Command("", 192, true).isEmpty());
     CHECK(ffmpegMp3Command(QString("/a") + QChar(0) + "b", 192, true).isEmpty());

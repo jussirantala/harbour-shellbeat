@@ -178,7 +178,7 @@ unsafe copy. An abrupt app or device shutdown can leave a hidden temporary file,
 **Download as MP3** is offered for SFTP tracks that are not MP3 already. When the download page opens, Shellbeat
 asks the server once per session (over an SSH exec channel, like Data saver) whether `ffmpeg` exists and lists the
 `libmp3lame` encoder; the Format selector appears only if it does. The worker then runs
-`ffmpeg -nostdin -v error -i <quoted path> -map 0:a:0 -map 0:v:0? -c:v copy -disposition:v:0 attached_pic -map_metadata 0
+`ffmpeg -nostdin -v error -i <quoted path> -map 0:a:0 -map 0:v:0? -c:v copy -disposition:v:0 attached_pic -map_metadata 0 -map_metadata 0:s:a:0
 -c:a libmp3lame -b:a <kbps>k -id3v2_version 3 -write_xing 0 -f mp3 -` on the server (the path is single-quoted for the
 remote shell, a path that starts with `-` gets a `./` prefix) and writes stdout into the same kind of hidden temporary
 file. The bitrate is the smallest standard MP3 CBR rate (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256,
