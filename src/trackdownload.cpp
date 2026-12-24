@@ -12,7 +12,67 @@
 #include <unistd.h>
 
 namespace TrackDownload {
-Result saveStream(const QString &destination, const Produce &produce, const std::atomic_bool &cancel)
+bool fixUnsizedId3Tag(QIODevice &file)
+{
+    if (!file.seek(0)) return false;
+    const QByteArray header = file.read(10);
+    if (header.size() < 10 || !header.startsWith("ID3") || header.mid(6, 4) != QByteArray(4, '\0')) return false;
+    const int version = uchar(header.at(3));
+    if (version != 3 && version != 4) return false;
+    const auto unchanged = [] {
+        qWarning("MP3 download: could not find the end of the ID3 tag, left it as written");
+        return false;
+    };
+    if (header.at(5) != 0) return unchanged(); // unsynchronisation or an extended header: not what ffmpeg writes
+    const qint64 total = file.size();
+    const auto isSync = [](const QByteArray &bytes, int at) {
+        return bytes.size() > at + 1 && uchar(bytes.at(at)) == 0xFF && (uchar(bytes.at(at + 1)) & 0xE0) == 0xE0;
+    };
+    qint64 position = 10;
+    for (;;) {
+        if (!file.seek(position)) return unchanged();
+        const QByteArray frame = file.read(10);
+        if (frame.size() < 2) return unchanged();
+        if (isSync(frame, 0)) break; // the audio follows the last frame directly
+        if (frame.at(0) == 0) {
+            // Padding: zero bytes up to the first audio frame.
+            for (;;) {
+                if (position >= total) return unchanged();
+                if (!file.seek(position)) return unchanged();
+                const QByteArray chunk = file.read(4096);
+                if (chunk.isEmpty()) return unchanged();
+                int skipped = 0;
+                while (skipped < chunk.size() && chunk.at(skipped) == 0) ++skipped;
+                position += skipped;
+                if (skipped < chunk.size()) break;
+            }
+            if (!file.seek(position)) return unchanged();
+            if (!isSync(file.read(2), 0)) return unchanged();
+            break;
+        }
+        if (frame.size() < 10) return unchanged();
+        for (int i = 0; i < 4; ++i) {
+            const char c = frame.at(i);
+            if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return unchanged();
+        }
+        qint64 size = 0;
+        for (int i = 4; i < 8; ++i) {
+            const uchar b = uchar(frame.at(i));
+            if (version == 4 && b > 0x7F) return unchanged();
+            size = (size << (version == 4 ? 7 : 8)) | b;
+        }
+        position += 10 + size;
+        if (position >= total) return unchanged();
+    }
+    const qint64 tagSize = position - 10;
+    if (tagSize >= (qint64(1) << 28)) return unchanged();
+    QByteArray synchsafe(4, '\0');
+    for (int i = 0; i < 4; ++i) synchsafe[i] = char((tagSize >> (21 - 7 * i)) & 0x7F);
+    return file.seek(6) && file.write(synchsafe) == 4;
+}
+
+Result saveStream(const QString &destination, const Produce &produce, const std::atomic_bool &cancel,
+                  const Finish &finish)
 {
     if (cancel) return Cancelled;
     const QFileInfo target(destination);
@@ -21,6 +81,7 @@ Result saveStream(const QString &destination, const Produce &produce, const std:
     if (!temp.open()) return WriteFailed;
     const Result produced = produce([&](const char *data, qint64 length) { return temp.write(data, length) == length; });
     if (produced != Saved) return produced;
+    if (finish) finish(temp);
     if (!temp.flush() || ::fsync(temp.handle()) != 0) return WriteFailed;
     const QByteArray from = QFile::encodeName(temp.fileName());
     const QByteArray to = QFile::encodeName(destination);
@@ -144,7 +205,7 @@ void TrackDownloadThread::runMp3(const std::function<void(qint64 bytes, qint64 t
             if (failedWrite) return TrackDownload::WriteFailed;
             retryWithoutCover = withCover && ran && status != 0 && written == 0;
             return ran && status == 0 && written > 0 ? TrackDownload::Saved : TrackDownload::ConvertFailed;
-        }, m_cancel);
+        }, m_cancel, [](QIODevice &file) { TrackDownload::fixUnsizedId3Tag(file); });
     };
     result = convert(true);
     if (result == TrackDownload::ConvertFailed && retryWithoutCover) result = convert(false);

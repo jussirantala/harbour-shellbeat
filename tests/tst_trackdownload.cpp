@@ -1,5 +1,6 @@
 #include "trackdownload.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -17,6 +18,38 @@ bool writeFile(const QString &path, const QByteArray &bytes)
 {
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.flush();
+}
+
+// A synthetic ID3v2 tag as ffmpeg writes it to a pipe: the header size is 0 and the frames follow.
+QByteArray id3Frame(const QByteArray &id, int size, int version)
+{
+    QByteArray frame = id;
+    if (version == 4) {
+        for (int shift : {21, 14, 7, 0}) frame.append(char((size >> shift) & 0x7F));
+    } else {
+        for (int shift : {24, 16, 8, 0}) frame.append(char((size >> shift) & 0xFF));
+    }
+    frame.append(QByteArray(2, '\0'));
+    return frame + QByteArray(size, 'x');
+}
+
+const QByteArray mpegAudio = QByteArray("\xFF\xFB\x90\x00", 4) + QByteArray(200, '\x55');
+
+QByteArray id3File(int version, const QByteArray &frames, int padding, const QByteArray &audio = mpegAudio)
+{
+    return QByteArray("ID3") + char(version) + QByteArray(6, '\0') + frames + QByteArray(padding, '\0') + audio;
+}
+
+// Runs the patch on a copy; returns the result of fixUnsizedId3Tag and the resulting bytes.
+bool patched(QByteArray *bytes)
+{
+    QBuffer buffer(bytes);
+    return buffer.open(QIODevice::ReadWrite) && TrackDownload::fixUnsizedId3Tag(buffer);
+}
+
+int syncsafeSize(const QByteArray &file)
+{
+    return (uchar(file[6]) << 21) | (uchar(file[7]) << 14) | (uchar(file[8]) << 7) | uchar(file[9]);
 }
 
 QByteArray readFile(const QString &path)
@@ -118,6 +151,63 @@ int main(int argc, char **argv)
         return write(bytes.constData(), 10) && writeFile(converted, "other writer") ? Saved : WriteFailed; // claimed mid-transfer
     }, cancel) == Collision && readFile(converted) == "other writer");
     CHECK(output.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot) == QStringList{QString::fromUtf8("Sävel – original.mp3")});
+    // The ID3 header size ffmpeg cannot fill in on a pipe: v2.3 (plain frame sizes) and v2.4 (synchsafe), with and without padding.
+    for (const int version : {3, 4}) {
+        for (const int padding : {0, 1, 4090, 5000}) {
+            const QByteArray frames = id3Frame("TIT2", 11, version) + id3Frame("TPE1", 140, version) + id3Frame("APIC", 20000, version);
+            const int tagSize = frames.size() + padding;
+            QByteArray file = id3File(version, frames, padding);
+            const QByteArray expected = file.left(6) + QByteArray(1, char((tagSize >> 21) & 127)) + char((tagSize >> 14) & 127)
+                                        + char((tagSize >> 7) & 127) + char(tagSize & 127) + file.mid(10);
+            CHECK(patched(&file) && file == expected && syncsafeSize(file) == tagSize);
+            CHECK(file.mid(10 + tagSize, 2) == QByteArray("\xFF\xFB", 2));
+            CHECK(!patched(&file) && file == expected); // already sized: untouched
+        }
+    }
+    {
+        QByteArray file = id3File(3, id3Frame("TIT2", 130, 3), 3); // 130 needs the high bit of a plain size byte
+        CHECK(patched(&file) && syncsafeSize(file) == 10 + 130 + 3);
+    }
+    // Untouched: no ID3, other versions, a size already set, a flag set, garbage frames, no audio sync, a cut tag.
+    const QByteArray frames = id3Frame("TIT2", 11, 3);
+    const QList<QByteArray> unchanged = {
+        QByteArray("RIFF....WAVEfmt "),
+        QByteArray(),
+        QByteArray("ID3"),
+        id3File(2, frames, 0), id3File(5, frames, 0),
+        id3File(3, frames, 0, QByteArray(100, 'a')),                       // no MPEG sync after the frames
+        id3File(3, frames, 3, QByteArray("\xFF\x00\x90\x00", 4)),           // 0xFF without the sync bits
+        id3File(3, frames, 0, QByteArray()),
+        id3File(3, QByteArray("tit2\0\0\0\x05\0\0hello", 15), 0),               // lowercase frame id
+        id3File(3, QByteArray(40, '\x80'), 0),                              // binary garbage
+        id3File(3, QByteArray("TIT2\0\0\x4E\x20\0\0abc", 13), 0),               // frame larger than the file
+        id3File(4, QByteArray("TIT2\0\0\0\x81\0\0abc", 13), 0),                // v2.4 size with a high bit
+    };
+    for (const QByteArray &original : unchanged) {
+        QByteArray file = original;
+        CHECK(!patched(&file) && file == original);
+    }
+    {
+        QByteArray file = id3File(3, frames, 0);
+        file[9] = 5; // a size already set
+        const QByteArray before = file;
+        CHECK(!patched(&file) && file == before);
+        file = id3File(3, frames, 0);
+        file[5] = char(0x40); // extended header flag
+        const QByteArray flagged = file;
+        CHECK(!patched(&file) && file == flagged);
+    }
+    // The finish hook runs on the complete file before it is published.
+    {
+        const QByteArray file = id3File(3, id3Frame("TIT2", 50, 3), 10);
+        const QString mp3 = output.filePath("tagged.mp3");
+        CHECK(saveStream(mp3, [&](const Write &write) -> Result {
+            return write(file.constData(), file.size()) ? Saved : WriteFailed;
+        }, cancel, [](QIODevice &temp) { TrackDownload::fixUnsizedId3Tag(temp); }) == Saved);
+        const QByteArray saved = readFile(mp3);
+        CHECK(saved.size() == file.size() && syncsafeSize(saved) == 10 + 50 + 10 && saved.mid(10) == file.mid(10));
+        CHECK(QFile::remove(mp3));
+    }
     std::puts("Track download: exact bytes, short reads, streamed (MP3) output, cancellation, clean failures, no-clobber publication");
     return 0;
 }

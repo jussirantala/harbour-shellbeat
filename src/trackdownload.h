@@ -2,6 +2,7 @@
 
 #include "sources.h"
 
+#include <QIODevice>
 #include <QThread>
 #include <atomic>
 #include <functional>
@@ -18,7 +19,17 @@ Result save(const QString &destination, qint64 size, const Read &read, const Pro
 // anything, only after produce returned Saved; every other outcome leaves nothing behind.
 using Write = std::function<bool(const char *data, qint64 length)>;
 using Produce = std::function<Result(const Write &write)>;
-Result saveStream(const QString &destination, const Produce &produce, const std::atomic_bool &cancel);
+// finish (optional) may still change the complete temporary file before it is published.
+using Finish = std::function<void(QIODevice &file)>;
+Result saveStream(const QString &destination, const Produce &produce, const std::atomic_bool &cancel,
+                  const Finish &finish = Finish());
+
+// ffmpeg writes the ID3v2 tag of an MP3 before the audio and cannot seek back on a pipe, so the tag size in the header
+// (bytes 6..9) stays 0 and readers see an empty tag. If file starts with an ID3v2.3/2.4 header with size 0, this walks
+// the frames (10-byte header: id, size, flags; plain big-endian size in v2.3, synchsafe in v2.4) to the zero padding
+// or audio after them, requires an MPEG frame sync there and writes the real size into the header. Only the tag is
+// read, and only those 4 bytes are changed. Returns true when it patched; any other file is left unchanged.
+bool fixUnsizedId3Tag(QIODevice &file);
 }
 
 class TrackDownloadThread : public QThread
