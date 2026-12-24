@@ -2,11 +2,12 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
-## Unreleased
+## 0.5.7 - 2026-12-25
 
-- Audio output recovery keeps a paused track paused and resumes from the position at the time of the error.
+- Audio output recovery keeps a paused track paused and resumes from the position at the time of the error (the resume seek is no longer lost when the stuck player is stopped).
 - M3U8 export writes valid `sftp://[address]` URIs for IPv6 servers.
 - Changing a server's main address or port forgets the host key pinned for the old address when no other server uses it.
+- A server host name containing spaces, `@`, `#`, `?` or brackets is refused when saving.
 
 ## 0.5.6 - 2026-12-24
 
