@@ -249,6 +249,7 @@ void testM3u()
     CHECK(sftpUri("host.example", 22, "/music/a b/ü#.mp3") == "sftp://host.example/music/a%20b/%C3%BC%23.mp3");
     CHECK(sftpUri("host.example", 2222, "rel/x.mp3") == "sftp://host.example:2222/rel/x.mp3");
     CHECK(sftpUri("2001:db8::1", 2222, "/x.mp3") == "sftp://[2001:db8::1]:2222/x.mp3");
+    CHECK(sftpUri("fe80::1%wlan0", 22, "/x.mp3") == "sftp://[fe80::1%25wlan0]/x.mp3");
     CHECK(sftpUri("2001:db8::1", 22, "/x.mp3") == "sftp://[2001:db8::1]/x.mp3");
     CHECK(!sftpUri("h", 22, "/a@b/c").contains("@h") && sftpUri("h", 22, "/a@b/c") == "sftp://h/a%40b/c"); // no user name part
 
