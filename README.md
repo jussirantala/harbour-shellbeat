@@ -56,6 +56,9 @@ Sailjail sandbox) but is not in the store yet.
   If the player runs out of data, Shellbeat pauses and shows “Buffering… N %” (Now playing, mini player
   and app cover) until about 10 seconds of audio are buffered, then resumes; media controls keep
   reporting Playing. Files larger than 500 MB or when the phone is short of space are streamed directly as before.
+- **Audio output recovery**: if the audio output disappears (for example a Bluetooth headset that disconnects and
+  reconnects) and the position stands still for five seconds, or the audio backend reports a resource error, the
+  player is rebuilt at the same position, up to three times in a row. A paused track stays paused.
 - **M4A must be a complete file** with a `moov` box. Standalone fragmented-MP4 media segments (for
   example HLS audio segments without initialization data) cannot play. Shellbeat shows
   “Can’t play this file” and skips forward without repeating or wrapping the queue.

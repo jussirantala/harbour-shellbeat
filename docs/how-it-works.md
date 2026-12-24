@@ -118,6 +118,10 @@ If a file cannot play, Shellbeat shows “Can’t play this file” and skips fo
   and the gap is filled afterwards. The `moov` check for M4A runs on the first
   connection. Files over the cap, or without enough free space, are read
   directly from the server as before. No mutex is held while the network is used.
+- **Audio output recovery:** when the audio output disappears (for example a Bluetooth headset reconnects), the
+  pipeline keeps "playing" without sound. If the position stands still for five seconds, or the audio backend
+  reports a resource error, the player is rebuilt at the same position, up to three times in a row; a paused
+  track stays paused.
 - **Buffering:** when the player has been waiting for data, the app pauses it, shows
   "Buffering… N %" (Now playing, mini player, cover) and resumes once about ten
   seconds of audio (estimated from the bitrate) are buffered. MPRIS keeps reporting Playing.
