@@ -190,6 +190,10 @@
         <translation>ffmpegissä ei ole Opus-kooderia</translation>
     </message>
     <message>
+        <source>ffmpeg has no MP3 encoder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>ffmpeg failed, status %1</source>
         <translation>ffmpeg epäonnistui, tila %1</translation>
@@ -311,6 +315,30 @@
     <message>
         <source>Could not save the track in this folder.</source>
         <translation>Kappaletta ei voitu tallentaa tähän kansioon.</translation>
+    </message>
+    <message>
+        <source>The server could not convert the track to MP3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This server cannot convert this track to MP3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original (%1, %2 kbps)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MP3 (%1 kbps)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1442,6 +1470,18 @@
         <translation>Valitse tallennuskansio</translation>
     </message>
     <message>
+        <source>Format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server converts the track to MP3. The original stays unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking whether the server can convert to MP3…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Canceling…</source>
         <translation>Perutaan…</translation>
     </message>
@@ -1450,8 +1490,16 @@
         <translation>Ladataan alkuperäistä tiedostoa…</translation>
     </message>
     <message>
+        <source>Downloading MP3…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Original track saved.</source>
         <translation>Alkuperäinen tiedosto tallennettu.</translation>
+    </message>
+    <message>
+        <source>MP3 saved.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1%</source>
