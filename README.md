@@ -5,7 +5,7 @@ from local folders and the SD card.
 
 Shellbeat scans the tags of your files and builds one library of artists and albums that you can
 browse, filter and search. No server software is needed: just music files on a machine you can reach
-over SSH. The current release is **0.5.7**. It is built for the Jolla Store (Harbour rules,
+over SSH. The current release is **0.5.8**. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
 <p align="center"><img src="docs/screenshots/now-playing.png" width="270" alt="Now playing"></p>
@@ -199,7 +199,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.5.7/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.7.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.5.8/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.8.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```

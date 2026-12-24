@@ -5,7 +5,7 @@ layout: default
 
 # How it works
 
-This page describes the design as of version 0.5.7.
+This page describes the design as of version 0.5.8.
 
 Shellbeat is a C++/QML (Qt 5.6, Silica) application. It has four moving parts:
 Sources, Scanner, Library and Playback, behind a thin UI.
