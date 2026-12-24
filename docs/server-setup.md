@@ -92,7 +92,8 @@ through silently.
 If the server was reinstalled, or its host key changed for another good reason, open the
 server, tap **Test connection**, compare the trusted and the new fingerprint, and use
 **Replace trusted key** (you confirm it with a short undo timer). Removing the last server
-that uses a host and port also forgets its pinned key.
+that uses a host and port also forgets its pinned key. Changing a server's main address or port
+also forgets the old address's pinned key when no other server uses it.
 
 ## Alternative address
 

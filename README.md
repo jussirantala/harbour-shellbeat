@@ -19,7 +19,8 @@ Sailjail sandbox) but is not in the store yet.
   from Documents or Downloads and copied into the app's private storage.
 - **Host key pinning:** the first connection shows the server's host key fingerprint and only
   connects after you accept it. Later connections must present the same key; a changed key stops the
-  connection.
+  connection. Changing a server's main address or port forgets the old address's pinned key when no other
+  server uses it.
 - **Alternative address:** an optional second address for a server (for example its VPN address) that is
   used when the main one can't be reached, only with the same host key as the main address. Shellbeat
   does not save a separate pin for the alternative and warns if the main address presented a changed key.

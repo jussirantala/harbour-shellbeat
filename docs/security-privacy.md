@@ -17,7 +17,7 @@ layout: default
 ## Host keys
 
 The first connection to a server shows its host key fingerprint and connects only after you accept it.
-Later connections must present the same key; a changed key is refused. The server's edit page then shows the trusted and the new fingerprint and offers **Replace trusted key** after an explicit confirmation. Removing the last server that uses a host and port (as its main or alternative address) forgets its pinned key.
+Later connections must present the same key; a changed key is refused. The server's edit page then shows the trusted and the new fingerprint and offers **Replace trusted key** after an explicit confirmation. Removing the last server that uses a host and port (as its main or alternative address) forgets its pinned key. Changing a server's main address or port also forgets the old address's pinned key when no other server uses it.
 
 A server's optional alternative address is accepted only when it presents the key pinned for the main address; the alternative address never saves or changes a pin of its own. A different key is refused and is never trusted automatically. The addresses are not written to logs.
 
