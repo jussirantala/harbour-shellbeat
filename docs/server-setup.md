@@ -30,6 +30,14 @@ ends the process. Settings → Playback preferences shows per server whether the
 Shellbeat asks before playing the original file and never falls back silently. Local tracks are never affected. Shellbeat writes nothing on the server: it only reads your files and
 streams ffmpeg's output over the SSH channel (no temporary files, cache, logs or pid files).
 
+## Optional: Download as MP3
+
+The download page offers **Download as MP3** for non-MP3 tracks when `ffmpeg` on the server has the `libmp3lame` encoder
+(`ffmpeg -encoders | grep libmp3lame`) and the login user may run commands over SSH (same lookup of `ffmpeg` as for Data
+saver). Shellbeat checks this once per session, when you open the download page. The server converts the track
+to a constant-bitrate MP3 (the smallest standard rate that is at least the original's bitrate, at most 320 kbps; 320 kbps
+if unknown) and streams it back; nothing is written on the server. Without the encoder only the original can be downloaded.
+
 ## Recommended: a dedicated, read-only user
 
 Create a user that can only read the music, so a mistake in the app or a lost

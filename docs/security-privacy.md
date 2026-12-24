@@ -25,8 +25,8 @@ A server's optional alternative address is accepted only when it presents the ke
 
 Shellbeat connects to the SFTP servers you add. A server that is switched off on the Sources page is never contacted. Playback of SFTP tracks goes through a small HTTP
 server inside the app that listens on 127.0.0.1 only; the playing track is copied into a temporary file in the app's private cache
-directory (deleted when the track changes or the app exits) so that it can be read ahead. With Data saver, a command runs over SSH on
-your server (`ffmpeg ... -f ogg -`); nothing is written there.
+directory (deleted when the track changes or the app exits) so that it can be read ahead. With Data saver (or Download as MP3), a command runs over SSH on
+your server (`ffmpeg ... -f ogg -`, `ffmpeg ... -f mp3 -`); nothing is written there.
 
 The online features are **off by default**, each with its own switch in Settings:
 
@@ -42,6 +42,7 @@ accounts or ads.
 ## Permissions
 
 Audio (play music), Music and RemovableMedia (read local music and save tracks), Internet (SFTP and the optional online
-features), Documents and Downloads (import a key, save original tracks, export M3U8 playlists to `~/Documents/Shellbeat/`).
-Track downloads use the existing permissions and authenticated, read-only SFTP access. The destination is chosen in the app
-and is not logged.
+features), Documents and Downloads (import a key, save original or MP3-converted tracks, export M3U8 playlists to `~/Documents/Shellbeat/`).
+Track downloads use the existing permissions and authenticated, read-only SFTP access. Download as MP3 instead runs
+`ffmpeg ... -f mp3 -` over an SSH command channel on your server, like Data saver, and saves its output; it writes nothing on
+the server. The destination is chosen in the app and is not logged.

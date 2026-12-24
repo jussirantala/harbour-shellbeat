@@ -24,7 +24,7 @@ described in [Development](development/).
 <div class="gallery" role="region" aria-label="Screenshots" tabindex="0">
     <figure><div class="phone"><img src="{{ '/screenshots/library-albums.png' | relative_url }}" alt="Library, Albums tab" loading="lazy"></div><figcaption>Library: albums with artist and year</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/album.png' | relative_url }}" alt="Album page" loading="lazy"></div><figcaption>Album page</figcaption></figure>
-    <figure><div class="phone"><img src="{{ '/screenshots/download-menu.png' | relative_url }}" alt="Track menu with Download" loading="lazy"></div><figcaption>Download the original file</figcaption></figure>
+    <figure><div class="phone"><img src="{{ '/screenshots/download-menu.png' | relative_url }}" alt="Track menu with Download" loading="lazy"></div><figcaption>Download the original file, or as MP3</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/now-playing.png' | relative_url }}" alt="Now playing with cover art" loading="lazy"></div><figcaption>Now playing</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" alt="Now playing with synced lyrics" loading="lazy"></div><figcaption>Now playing with synced lyrics</figcaption></figure>
     <figure><div class="phone"><img src="{{ '/screenshots/queue.png' | relative_url }}" alt="Queue" loading="lazy"></div><figcaption>Queue</figcaption></figure>
@@ -72,6 +72,8 @@ Screenshots show music stored on the phone and in the cache; server details are 
   while they play (deleted afterwards), so weak connections cause fewer gaps. If the music still runs out,
   Shellbeat pauses with "Buffering… N %" and continues after about 10 seconds are buffered.
 - **Download** an individual track’s original file to a folder you choose, without replacing existing files.
+  With `ffmpeg` and `libmp3lame` on the SFTP server you can also choose **Download as MP3** (constant bitrate, at most
+  320 kbps, tags and cover kept where possible); the conversion runs on the server and writes nothing there.
 - **Data saver:** your server sends a smaller Ogg Opus stream (64, 96, 128, 256 or 320 kbps) made with
   `ffmpeg` (tracks already at or near that bitrate play unchanged). It needs `ffmpeg` with libopus on the server, and **nothing is written on the server**. See
   [Server setup](server-setup/).

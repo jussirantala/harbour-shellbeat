@@ -112,6 +112,14 @@ Sailjail sandbox) but is not in the store yet.
   file with its original name and extension, even in Data saver mode. The progress screen reports success or failure;
   if the name already exists, choose another folder. Nothing is overwritten. You can leave the progress screen and
   reopen it from **Track download status** in the Library pull-down.
+  **Download as MP3:** for a non-MP3 track on an SFTP server whose `ffmpeg` has the `libmp3lame` encoder (and where the
+  login user may run commands), the download page also has a **Format** selector, for example
+  “Original (FLAC, 1,411 kbps)” or “MP3 (320 kbps)”. The server converts the track to a constant-bitrate MP3 at the
+  smallest standard rate (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256 or 320 kbps) that is at least the
+  original’s bitrate, at most 320 kbps, and 320 kbps when the bitrate is unknown. Tags and an embedded cover are kept
+  where `ffmpeg` can (ID3v2.3). The file is named like the original with `.mp3`; nothing is written on the server,
+  and an existing file is never replaced. An MP3 original has no MP3 option (it would only be re-encoded): the
+  original is downloaded unchanged. Local tracks and servers without the encoder only offer the original.
 - **Tab search**: opens a Songsterr guitar/bass tab search in the browser (optional).
 
 ### Covers and lyrics
@@ -220,7 +228,9 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
   downloaded and the track fails (automatic reconnect with retry is planned). The cache size is fixed at
   500 MB and the next track is not fetched in advance yet.
 - Data saver needs server-side `ffmpeg` with libopus and command access; plain SFTP-only servers play
-  original quality only.
+  original quality only. Download as MP3 needs `ffmpeg` with libmp3lame and command access; otherwise only the
+  original can be downloaded. MP3 conversion happens on the server (not for local tracks), the download progress is
+  an estimate from the track length, and the MP3 has no Xing header (the stream cannot be rewound); players take the length from the file size, which is exact for constant bitrate.
 
 ## Contributing
 

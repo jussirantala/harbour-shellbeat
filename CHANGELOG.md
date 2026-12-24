@@ -2,6 +2,10 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## Unreleased
+
+- **Download as MP3** for SFTP tracks: when the server has `ffmpeg` with the `libmp3lame` encoder (checked once per session when you open the download page), the download page has a **Format** selector with the original (for example "Original (FLAC, 1,411 kbps)") and "MP3 (320 kbps)". The server converts the track to constant-bitrate MP3 at the smallest standard rate that is at least the original's bitrate, at most 320 kbps (320 kbps when the bitrate is unknown), keeps tags (ID3v2.3) and an embedded cover where ffmpeg can, and streams it over the SSH channel; nothing is written on the server. The file is named like the original with `.mp3`, never replaces an existing file, and a cancelled or failed conversion leaves no partial file. MP3 originals and local tracks only offer the original; so do servers without the encoder.
+
 ## 0.5.7 - 2026-12-25
 
 - Audio output recovery keeps a paused track paused and resumes from the position at the time of the error (the resume seek is no longer lost when the stuck player is stopped).
