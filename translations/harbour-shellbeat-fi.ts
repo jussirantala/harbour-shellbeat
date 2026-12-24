@@ -1471,7 +1471,7 @@
     </message>
     <message>
         <source>Format</source>
-        <translation>Muoto</translation>
+        <translation>Formaatti</translation>
     </message>
     <message>
         <source>The server converts the track to MP3. The original stays unchanged.</source>
