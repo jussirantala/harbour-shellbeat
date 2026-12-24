@@ -628,6 +628,14 @@ int main(int argc, char **argv)
         QVariantMap fields{{"id", a.id}, {"name", "alt"}, {"host", "main.invalid"}, {"port", 22}, {"user", "u"}, {"root", "/m"},
                            {"useKey", false}, {"scanMode", 1}, {"password", ""}, {"passphrase", ""}, {"alternative", "vpn.invalid:2200"}};
         // Bad input is refused; the same address as the main one is no alternative.
+        {
+            const QVariantMap good = fields;
+            for (const char *bad : {"user@server", "host name", "host#x", "host?x", "[::1]"}) {
+                fields["host"] = bad;
+                CHECK(!withAlt.saveSftpSource(fields).isEmpty());
+            }
+            fields = good;
+        }
         fields["alternative"] = "bad address";
         CHECK(!withAlt.saveSftpSource(fields).isEmpty());
         fields["alternative"] = "vpn.invalid:99999";
@@ -644,6 +652,27 @@ int main(int argc, char **argv)
         CHECK(withAlt.sourceDraft(a.id).value("alternative").toString() == "198.51.100.2");
         CHECK(withAlt.isAvailable(a.id, song.path) && withAlt.trackCount() >= 1);
         CHECK(withAlt.infoFor(a.id, song.path).value("albumKey").toString() == albumKey);
+        // Changing only the case of the main host keeps its pin; a different main host forgets the old pin.
+        for (int i = 0; i < 1200 && withAlt.scanning(); ++i) { // the scan of the unreachable address has to give up first
+            QEventLoop wait;
+            QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        fields["alternative"] = "";
+        fields["host"] = "MAIN.invalid";
+        CHECK(withAlt.saveSftpSource(fields).isEmpty());
+        settle();
+        CHECK(withAlt.trustedHostKey("main.invalid", 22) == "SHA256:key");
+        fields["host"] = "new.invalid";
+        CHECK(withAlt.saveSftpSource(fields).isEmpty());
+        settle();
+        CHECK(withAlt.trustedHostKey("main.invalid", 22).isEmpty());
+        fields["host"] = "main.invalid";
+        CHECK(withAlt.saveSftpSource(fields).isEmpty());
+        settle();
+        fields["alternative"] = "198.51.100.2";
+        CHECK(withAlt.saveSftpSource(fields).isEmpty());
+        settle();
         SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{other});
         Library second;
         for (int i = 0; i < 100 && second.scanning(); ++i) {

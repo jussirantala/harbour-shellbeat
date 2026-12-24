@@ -509,24 +509,27 @@ ApplicationWindow {
     property int audioReconnects: 0
     property int stuckSeconds: 0
     property int stuckPosition: -1
-    function reconnectAudio() {
+    property int reconnectResumeAt: 0
+    property bool reconnectResumePlaying: false
+    function reconnectAudio(resumeAt, wasPlaying) {
         if (!hasTrack || !sourceLoaded || audioReconnects >= maxAudioReconnects) return false
         audioReconnects++
         stuckSeconds = 0
-        var resumeAt = Math.max(0, Math.floor(position))
+        resumeAt = Math.max(0, Math.floor(resumeAt))
         if (transcodeKbps > 0) {
-            restartTranscodeAt(resumeAt)
+            restartTranscodeAt(resumeAt, wasPlaying)
             return true
         }
         var item = queueData.get(queueIndex)
         var url = library.urlFor(item.source, item.path)
         if (!url.toString()) return false
         buffering = false
-        pendingSeek = resumeAt > 0 ? resumeAt : -1
-        player.stop()
+        player.stop() // may report a status change, which must not consume the seek of the new source
         player.source = ""
+        pendingSeek = resumeAt > 0 ? resumeAt : -1
         player.source = url
-        player.play()
+        if (wasPlaying) player.play()
+        else player.pause()
         return true
     }
     function failPlayback() {
@@ -630,16 +633,15 @@ ApplicationWindow {
         if (!sourceLoaded) {
             restoredPosition = milliseconds
         } else if (transcodeKbps > 0) {
-            restartTranscodeAt(Math.max(0, Math.floor(milliseconds)))
+            restartTranscodeAt(Math.max(0, Math.floor(milliseconds)), playing)
         } else {
             player.seek(milliseconds)
         }
     }
-    function restartTranscodeAt(milliseconds) {
+    function restartTranscodeAt(milliseconds, resume) {
         var item = queueData.get(queueIndex)
         var url = library.transcodedUrl(item.source, item.path, transcodeKbps, milliseconds / 1000)
         if (!url.toString()) { failPlayback(); return }
-        var resume = playing
         buffering = false
         player.stop()
         streamOffset = milliseconds
@@ -695,7 +697,7 @@ ApplicationWindow {
         onTriggered: if (app.sourceLoaded && player.status === MediaPlayer.EndOfMedia) app.trackEnded()
     }
     // Change the source outside the backend error callback.
-    Timer { id: reconnectAudioLater; interval: 0; onTriggered: if (!app.reconnectAudio()) app.failPlayback() }
+    Timer { id: reconnectAudioLater; interval: 0; onTriggered: if (!app.reconnectAudio(app.reconnectResumeAt, app.reconnectResumePlaying)) app.failPlayback() }
     // Playing, not waiting for the network, yet the position stands still: the audio output is gone.
     Timer {
         interval: 1000
@@ -710,7 +712,7 @@ ApplicationWindow {
                 app.stuckPosition = now
                 app.stuckSeconds = 0
             } else if (++app.stuckSeconds >= 5) {
-                app.reconnectAudio()
+                app.reconnectAudio(app.position, true)
             }
         }
     }
@@ -845,8 +847,12 @@ ApplicationWindow {
         objectName: "player"
         onError: {
             if (!app.sourceLoaded) return
-            if (error === MediaPlayer.ResourceError && app.audioReconnects < app.maxAudioReconnects) reconnectAudioLater.restart()
-            else app.failPlayback()
+            if (error === MediaPlayer.ResourceError && app.audioReconnects < app.maxAudioReconnects) {
+                // The backend may already have left the playing state or reset its position when the deferred rebuild runs.
+                app.reconnectResumeAt = app.position
+                app.reconnectResumePlaying = app.playing
+                reconnectAudioLater.restart()
+            } else app.failPlayback()
         }
         onStatusChanged: {
             if (!app.sourceLoaded) return

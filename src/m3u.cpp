@@ -17,7 +17,7 @@ bool hasLineBreak(const QString &text)
 
 QString sftpUri(const QString &host, int port, const QString &path)
 {
-    QString uri = QStringLiteral("sftp://") + host;
+    QString uri = QStringLiteral("sftp://") + (host.contains(QLatin1Char(':')) ? QLatin1Char('[') + QString(host).replace(QLatin1Char('%'), QStringLiteral("%25")) + QLatin1Char(']') : host);
     if (port != 22 && port > 0) uri += QLatin1Char(':') + QString::number(port);
     const QString absolute = path.startsWith(QLatin1Char('/')) ? path : QLatin1Char('/') + path;
     uri += QString::fromLatin1(QUrl::toPercentEncoding(absolute, "/"));

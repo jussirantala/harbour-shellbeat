@@ -5,7 +5,7 @@ from local folders and the SD card.
 
 Shellbeat scans the tags of your files and builds one library of artists and albums that you can
 browse, filter and search. No server software is needed: just music files on a machine you can reach
-over SSH. The current release is **0.5.6**. It is built for the Jolla Store (Harbour rules,
+over SSH. The current release is **0.5.7**. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
 <p align="center"><img src="docs/screenshots/now-playing.png" width="270" alt="Now playing"></p>
@@ -19,7 +19,8 @@ Sailjail sandbox) but is not in the store yet.
   from Documents or Downloads and copied into the app's private storage.
 - **Host key pinning:** the first connection shows the server's host key fingerprint and only
   connects after you accept it. Later connections must present the same key; a changed key stops the
-  connection.
+  connection. Changing a server's main address or port forgets the old address's pinned key when no other
+  server uses it.
 - **Alternative address:** an optional second address for a server (for example its VPN address) that is
   used when the main one can't be reached, only with the same host key as the main address. Shellbeat
   does not save a separate pin for the alternative and warns if the main address presented a changed key.
@@ -56,6 +57,9 @@ Sailjail sandbox) but is not in the store yet.
   If the player runs out of data, Shellbeat pauses and shows “Buffering… N %” (Now playing, mini player
   and app cover) until about 10 seconds of audio are buffered, then resumes; media controls keep
   reporting Playing. Files larger than 500 MB or when the phone is short of space are streamed directly as before.
+- **Audio output recovery**: if the audio output disappears (for example a Bluetooth headset that disconnects and
+  reconnects) and the position stands still for five seconds, or the audio backend reports a resource error, the
+  player is rebuilt at the same position, up to three times in a row. A paused track stays paused.
 - **M4A must be a complete file** with a `moov` box. Standalone fragmented-MP4 media segments (for
   example HLS audio segments without initialization data) cannot play. Shellbeat shows
   “Can’t play this file” and skips forward without repeating or wrapping the queue.
@@ -187,7 +191,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.5.6/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.6.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.5.7/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.7.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```
