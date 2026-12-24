@@ -1,5 +1,6 @@
 TEMPLATE = app
 TARGET = sftp_cli
+include(common.pri)
 CONFIG += console c++11
 CONFIG -= app_bundle
 QT = core network sql

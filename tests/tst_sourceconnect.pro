@@ -1,5 +1,6 @@
 TEMPLATE = app
 TARGET = tst_sourceconnect
+include(common.pri)
 CONFIG += console c++11
 CONFIG -= app_bundle
 QT = core network
