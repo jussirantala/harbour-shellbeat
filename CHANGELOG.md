@@ -2,6 +2,12 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## Unreleased
+
+- Audio output recovery keeps a paused track paused and resumes from the position at the time of the error.
+- M3U8 export writes valid `sftp://[address]` URIs for IPv6 servers.
+- Changing a server's main address or port forgets the host key pinned for the old address when no other server uses it.
+
 ## 0.5.6 - 2026-12-24
 
 - Playback recovers when the audio output disappears (for example a Bluetooth headset that disconnects and reconnects): if the track plays but the position stands still for five seconds, or the audio backend reports a resource error, the player is rebuilt at the same position, up to three times, instead of staying silent or skipping the track.

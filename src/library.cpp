@@ -1502,6 +1502,7 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     m_originalAllowed.remove(source.id);
     // The address that worked last may not exist any more; the pin of an alternative address nobody uses goes away.
     SourceConnect::AddressPreference::shared().forget(source.id);
+    if (replaced && (previous.host != source.host || previous.port != source.port)) forgetUnusedPin(previous.host, previous.port);
     if (replaced && previous.hasAlternative()) forgetUnusedPin(previous.altHost, previous.alternativePort());
     emit sourcesChanged();
     rescan();
