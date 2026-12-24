@@ -183,7 +183,10 @@ asks the server once per session (over an SSH exec channel, like Data saver) whe
 remote shell, a path that starts with `-` gets a `./` prefix) and writes stdout into the same kind of hidden temporary
 file. The bitrate is the smallest standard MP3 CBR rate (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256,
 320 kbps) that is at least the original's known bitrate, at most 320; an unknown bitrate gives 320. The Xing header
-is skipped because standard output cannot be rewound. The file is published as the original base name plus `.mp3`
+is skipped because standard output cannot be rewound. For the same reason ffmpeg leaves the size in the ID3 header at 0;
+before publishing, Shellbeat walks the tag's frames in the temporary file and writes the real size into the 4 header
+bytes (only when the tag ends at padding or an MPEG frame, otherwise the file is kept as ffmpeg wrote it). Tags of Ogg
+Opus and Vorbis files, which are stored per stream, are read from the audio stream as well. The file is published as the original base name plus `.mp3`
 only when ffmpeg exits with status 0 and wrote output; if ffmpeg fails before writing anything (for example a cover
 format MP3 cannot hold), it is run once more without the cover. Cancel, a lost connection, a failed conversion or a
 full disk discard the temporary file, and closing the SSH channel ends the remote ffmpeg. An MP3 original has no MP3 option.
