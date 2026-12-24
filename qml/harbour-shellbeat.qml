@@ -524,9 +524,9 @@ ApplicationWindow {
         var url = library.urlFor(item.source, item.path)
         if (!url.toString()) return false
         buffering = false
-        pendingSeek = resumeAt > 0 ? resumeAt : -1
-        player.stop()
+        player.stop() // may report a status change, which must not consume the seek of the new source
         player.source = ""
+        pendingSeek = resumeAt > 0 ? resumeAt : -1
         player.source = url
         if (wasPlaying) player.play()
         else player.pause()
