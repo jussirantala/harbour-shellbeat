@@ -8,6 +8,7 @@ All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harb
 - Switching on a server that was never indexed also scans only that server. After a login change the cover session and its "could not connect" memory are dropped, so covers are fetched with the new login at once.
 - **Test connection** says whether it uses the password (or passphrase) typed in the field or the saved one.
 - Only the servers that are being scanned show "Waiting to scan…" on the Sources page; the others no longer do during a local or single-server scan.
+- Wider Sailfish OS compatibility: the RPMs are built against the Sailfish SDK 4.6.0.13 instead of 5.2.0.15, so they link to OpenSSL 1.1 (`libcrypto.so.1.1`) and glibc 2.30 symbols that Sailfish OS 4.6 and later provide; every requirement resolves in the 4.6.0.13 and 5.2 repositories. The minimum Sailfish OS is no longer stated as 5.2.0.*: Shellbeat is device-tested on 5.2 (aarch64) only, older releases are untested. An **i486** (32-bit x86) package is now built too; like armv7hl it passes the Harbour validator but is not device-tested.
 
 ## 0.5.8 - 2026-12-25
 

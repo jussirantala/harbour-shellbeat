@@ -179,8 +179,10 @@ Download the latest release RPM for your architecture from the
 `devel-su pkcon install-local <file>.rpm` or open it in a file manager. Verify the download with
 `harbour-shellbeat-<version>.SHA256SUMS` (`sha256sum -c`). The first launch asks you to approve the permissions.
 
-Supported architectures: **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built with the
-Sailfish SDK and passes the Harbour validator, but has not been tested on a 32-bit device yet.
+Supported architectures: **aarch64**, **armv7hl** (32-bit ARM) and **i486** (32-bit x86). The packages are built
+against the Sailfish SDK 4.6.0.13, so they depend only on libraries that Sailfish OS 4.6 and later provide, and all
+three pass the Harbour validator. Shellbeat has been tested on a device with Sailfish OS 5.2 (aarch64) only; it is
+not tested on older releases, and the armv7hl and i486 packages are not tested on a device.
 
 How to set up a server: see [docs/server-setup.md](docs/server-setup.md).
 
@@ -194,7 +196,7 @@ The app's data (settings, library cache, imported keys) stays in
 ## Build
 
 Build on a Sailfish OS device or in the Sailfish SDK with qmake (Qt 5.6, Silica; requires `lrelease`,
-OpenSSL 3 and zlib development files):
+OpenSSL 1.1 or 3 and zlib development files):
 
 ```sh
 tools/install-hooks.sh          # once after cloning
@@ -227,7 +229,8 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
 ## Known limitations
 
 - Servers scanned with `ffprobe` keep multi-artist credits whole (`ffprobe` joins repeated values with ";").
-- aarch64 and armv7hl are built (armv7hl untested on a device); i486 is not.
+- aarch64, armv7hl and i486 are built against the Sailfish SDK 4.6.0.13. Only aarch64 on Sailfish OS 5.2 is tested on a
+  device; other releases and architectures are untested.
 - Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
   UI, and the Data saver “play original?” fallback dialog.
 - M4A files need a `moov` box (see above). WAV is scanned, but formats beyond those listed are untested.

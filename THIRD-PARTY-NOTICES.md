@@ -10,7 +10,7 @@ The following third-party software is part of the app.
 - Linked statically into the executable (no separate library file). The source tarball is fetched by
   `3rdparty/build-libssh2.sh` and checked against SHA-256
   `d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7`; it is built unmodified.
-- libssh2 uses the system OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`) and zlib (`libz.so.1`), which are
+- libssh2 uses the system OpenSSL (`libcrypto.so.1.1` when built with the Sailfish SDK 4.6.0.13, `libcrypto.so.3` with 5.x) and zlib (`libz.so.1`), which are
   provided by Sailfish OS and not bundled.
 
 ```
