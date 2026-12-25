@@ -126,9 +126,8 @@ constexpr int localCacheVersion = 1;
 const QString localCacheVersionKey = QStringLiteral("localCacheVersion");
 }
 
-void ScanThread::run()
+void ScanThread::readLocalFolders(TrackCache &cache)
 {
-    TrackCache cache(m_cachePath);
     QHash<QString, LocalTrack> cachedLocal; // also read when not reusable, to forget rows of files that are gone
     if (cache.isOpen()) cachedLocal = cache.load(QString());
     local = scanLocalMusic(m_folders, &m_cancel, m_useLocalCache ? &cachedLocal : nullptr);
@@ -161,6 +160,13 @@ void ScanThread::run()
                 local.tracks.append(t);
         }
     }
+}
+
+void ScanThread::run()
+{
+    TrackCache cache(m_cachePath);
+    if (m_readLocal) readLocalFolders(cache);
+    else local = m_previousLocal;
     if (m_sources.isEmpty() || m_cancel) return;
     for (const SftpSource &source : m_servers) {
         if (m_cancel) return;
@@ -301,7 +307,7 @@ Library::Library(QObject *parent)
     // The cached index is shown right away and only the local folders are read in the background; that scan also
     // refreshes old local rows (NULL MusicBrainz ids) and publishes the local library without waiting for any server.
     // Servers are never contacted at launch. Their old rows are re-read by the next scan the user starts.
-    if (!m_folders.isEmpty()) startScan(false);
+    if (!m_folders.isEmpty()) startScan(true, false);
 }
 
 Library::~Library()
@@ -391,7 +397,10 @@ void Library::startIndex()
         m_rowByRef = std::move(worker->result.rowByRef);
         m_artists = std::move(worker->result.artists);
         m_albums = std::move(worker->result.albums);
-        if (m_finishingScan) m_progress.clear();
+        if (m_finishingScan) {
+            m_progress.clear();
+            m_scanningSources.clear();
+        }
         m_finishingScan = false;
         emit libraryChanged();
         emit scanChanged();
@@ -681,7 +690,7 @@ void Library::setFolderEnabled(const QString &path, bool enabled)
     for (const LocalTrack &t : m_localScan.tracks) known = known || (t.sourceId.isEmpty() && isInFolder(t.path, path));
     updateIndex();
     emit sourcesChanged();
-    if (enabled && !known) startScan(false); // nothing remembered since the app started: read this folder (local only)
+    if (enabled && !known) startScan(true, false); // nothing remembered since the app started: read this folder (local only)
 }
 
 void Library::setSourceEnabled(const QString &id, bool enabled)
@@ -699,7 +708,7 @@ void Library::setSourceEnabled(const QString &id, bool enabled)
     for (const LocalTrack &t : m_remoteTracks) cached = cached || t.sourceId == id;
     updateIndex();
     emit sourcesChanged();
-    if (enabled && !cached) rescan(); // never indexed: there is nothing to show yet
+    if (enabled && !cached) startScan(false, true, id); // never indexed: there is nothing to show yet
 }
 
 int Library::activeSourceCount() const
@@ -710,20 +719,30 @@ int Library::activeSourceCount() const
     return count;
 }
 
-void Library::rescan() { startScan(true); }
+void Library::rescan() { startScan(true, true); }
 
-// Scans the sources that are switched on. Sources that are off are never touched.
-void Library::startScan(bool includeServers)
+// True when the library holds rows of the source from an earlier scan.
+bool Library::sourceIndexed(const QString &id) const
+{
+    return std::any_of(m_remoteTracks.cbegin(), m_remoteTracks.cend(), [&](const LocalTrack &t) { return t.sourceId == id; });
+}
+
+// Scans the local folders (readLocal) and the servers that are switched on (readServers), or with onlyServer just that
+// server. Sources that are off are never touched. What is not read keeps its rows: the finished scan publishes the
+// cached rows of every source again, and the local tracks stay as they were.
+void Library::startScan(bool readLocal, bool readServers, const QString &onlyServer)
 {
     QVector<SftpSource> servers;
-    if (includeServers) {
+    if (readServers) {
         for (const SftpSource &s : m_sources) {
-            if (s.enabled) servers.append(s);
+            if (s.enabled && (onlyServer.isEmpty() || s.id == onlyServer)) servers.append(s);
         }
     }
     QStringList enabledFolders;
-    for (const auto &folder : m_folders) {
-        if (folderEnabled(folder)) enabledFolders.append(folder);
+    if (readLocal) {
+        for (const auto &folder : m_folders) {
+            if (folderEnabled(folder)) enabledFolders.append(folder);
+        }
     }
     if (scanning() || (enabledFolders.isEmpty() && servers.isEmpty())) return;
     QStringList available;
@@ -732,18 +751,22 @@ void Library::startScan(bool includeServers)
     }
     const int unavailable = enabledFolders.size() - available.size();
     m_progress.clear();
-    auto *worker = new ScanThread(available, m_folders, m_sources, servers, cacheFilePath(), m_localScan, m_disabledFolders, m_localCacheValid);
+    m_scanningSources.clear();
+    for (const SftpSource &s : servers) m_scanningSources.insert(s.id);
+    auto *worker = new ScanThread(available, m_folders, m_sources, servers, cacheFilePath(), m_localScan, m_disabledFolders, m_localCacheValid, readLocal);
     m_worker = worker;
     connect(worker, &ScanThread::sourceProgress, this, [this](const QString &id, const QString &text) {
         m_progress.insert(id, text);
         emit sourceProgressChanged();
     });
-    connect(worker, &QThread::finished, this, [this, worker, unavailable, available] {
+    connect(worker, &QThread::finished, this, [this, worker, unavailable, available, readLocal] {
         m_localScan = std::move(worker->local);
-        m_localScan.unavailableFolders += unavailable;
-        if (!available.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
-        m_settings.setValue(localCacheVersionKey, localCacheVersion);
-        m_localCacheValid = true;
+        if (readLocal) {
+            m_localScan.unavailableFolders += unavailable;
+            if (!available.isEmpty()) m_settings.setValue(QStringLiteral("localScanTime"), QDateTime::currentDateTime().toTime_t());
+            m_settings.setValue(localCacheVersionKey, localCacheVersion);
+            m_localCacheValid = true;
+        }
         for (const ScanThread::SourceStatus &statusResult : worker->remote) {
             AppSettings status;
             status.beginGroup(QStringLiteral("sourceStatus/") + statusResult.id);
@@ -1454,7 +1477,7 @@ QVariantMap Library::sourceStatus(const SftpSource &source) const
     map.insert(QStringLiteral("lastScan"), time ? QDateTime::fromTime_t(time).toString(QStringLiteral("yyyy-MM-dd HH:mm")) : QString());
     map.insert(QStringLiteral("error"), status.value(QStringLiteral("error")).toString());
     map.insert(QStringLiteral("warning"), SourceConnect::AddressPreference::shared().warning(source));
-    map.insert(QStringLiteral("scanning"), scanning());
+    map.insert(QStringLiteral("scanning"), scanning() && m_scanningSources.contains(source.id));
     map.insert(QStringLiteral("progress"), m_progress.value(source.id));
     return map;
 }
@@ -1547,6 +1570,7 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     if (!error.isEmpty()) return error;
     if (source.useKey && !SourceStore::hasKey(source.id)) return tr("Import a private key file");
     bool replaced = false;
+    bool enabled = true;
     SftpSource previous;
     for (SftpSource &existing : m_sources) {
         if (existing.id != source.id) continue;
@@ -1554,6 +1578,7 @@ QString Library::saveSftpSource(const QVariantMap &fields)
         const bool wasEnabled = existing.enabled; // editing does not switch a source on or off
         existing = source;
         existing.enabled = wasEnabled;
+        enabled = wasEnabled;
         replaced = true;
     }
     if (!replaced) m_sources.append(source);
@@ -1574,10 +1599,15 @@ QString Library::saveSftpSource(const QVariantMap &fields)
     m_originalAllowed.remove(source.id);
     // The address that worked last may not exist any more; the pin of an alternative address nobody uses goes away.
     SourceConnect::AddressPreference::shared().forget(source.id);
+    // Every connection reads the saved login again; the cover session and its "could not connect" memory do not.
+    CoverProvider::forgetSource(source.id);
     if (replaced && (previous.host != source.host || previous.port != source.port)) forgetUnusedPin(previous.host, previous.port);
     if (replaced && previous.hasAlternative()) forgetUnusedPin(previous.altHost, previous.alternativePort());
     emit sourcesChanged();
-    rescan();
+    // Only this source is read again, and only when the edit changes what is found or how it is read; a new login or a
+    // new name does not. A source with nothing in the library yet is read in any case.
+    if (enabled && (!replaced || SourceStore::sourceChangeNeedsRescan(previous, source) || !sourceIndexed(source.id)))
+        startScan(false, true, source.id);
     return {};
 }
 

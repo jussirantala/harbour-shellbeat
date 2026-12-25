@@ -148,8 +148,27 @@ constexpr qint64 connectRetryMs = 60 * 1000;
 qint64 remoteClientLastUse = 0; // ms since epoch; under remoteMutex
 constexpr qint64 sessionIdleMs = 30 * 1000;
 
+// Sources whose login or address changed; applied by the next remoteSession() call. Own mutex: remoteMutex is held
+// while a cover is fetched.
+QMutex forgottenMutex;
+QSet<QString> forgottenSources;
+
+void applyForgottenSources() // under remoteMutex
+{
+    QSet<QString> forgotten;
+    {
+        QMutexLocker lock(&forgottenMutex);
+        forgotten.swap(forgottenSources);
+    }
+    for (const QString &id : forgotten) {
+        if (remoteClientSource == id) remoteClient.reset();
+        connectFailures.remove(id);
+    }
+}
+
 bool remoteSession(const QString &sourceId, SshClient **client)
 {
+    applyForgottenSources();
     if (remoteClient && QDateTime::currentMSecsSinceEpoch() - remoteClientLastUse > sessionIdleMs) remoteClient.reset();
     if (!remoteClient || remoteClientSource != sourceId) {
         remoteClient.reset();
@@ -272,6 +291,16 @@ QString CoverProvider::makeAlbumId(const QString &cacheKey, const QVector<QPair<
 void CoverProvider::retryMissingCovers()
 {
     ++coverRevision;
+}
+
+void CoverProvider::forgetSource(const QString &sourceId)
+{
+    // remoteMutex is held across network calls; the UI thread only leaves a note that the cover thread picks up.
+    {
+        QMutexLocker lock(&forgottenMutex);
+        forgottenSources.insert(sourceId);
+    }
+    retryMissingCovers();
 }
 
 namespace {
