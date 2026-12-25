@@ -5,7 +5,7 @@ from local folders and the SD card.
 
 Shellbeat scans the tags of your files and builds one library of artists and albums that you can
 browse, filter and search. No server software is needed: just music files on a machine you can reach
-over SSH. The current release is **0.5.9**. It is built for the Jolla Store (Harbour rules,
+over SSH. The current release is **0.5.10**. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
 There is also a desktop version for macOS and Windows:
@@ -184,9 +184,9 @@ Download the latest release RPM for your architecture from the
 `harbour-shellbeat-<version>.SHA256SUMS` (`sha256sum -c`). The first launch asks you to approve the permissions.
 
 Supported architectures: **aarch64**, **armv7hl** (32-bit ARM) and **i486** (32-bit x86). The packages are built
-against the Sailfish SDK 4.6.0.13, so they depend only on libraries that Sailfish OS 4.6 and later provide, and all
-three pass the Harbour validator. Shellbeat has been tested on a device with Sailfish OS 5.2 (aarch64) only; it is
-not tested on older releases, and the armv7hl and i486 packages are not tested on a device.
+against the Sailfish OS SDK 5.1.0.11 (OpenSSL 3), so the minimum Sailfish OS is 5.1, and all three pass the
+Harbour validator. Shellbeat has been tested on a device with Sailfish OS 5.2 (aarch64) only; the armv7hl and i486
+packages are not tested on a device.
 
 How to set up a server: see [docs/server-setup.md](docs/server-setup.md).
 
@@ -200,7 +200,7 @@ The app's data (settings, library cache, imported keys) stays in
 ## Build
 
 Build on a Sailfish OS device or in the Sailfish SDK with qmake (Qt 5.6, Silica; requires `lrelease`,
-OpenSSL 1.1 or 3 and zlib development files):
+OpenSSL 3 and zlib development files):
 
 ```sh
 tools/install-hooks.sh          # once after cloning
@@ -212,7 +212,7 @@ libssh2 1.11.1 is downloaded, checked against a pinned SHA-256 and linked static
 `3rdparty/build-libssh2.sh`. RPM (the flags work around BusyBox tools on the phone):
 
 ```sh
-git archive --prefix=harbour-shellbeat-0.5.9/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.9.tar.gz HEAD
+git archive --prefix=harbour-shellbeat-0.5.10/ -o ~/rpmbuild/SOURCES/harbour-shellbeat-0.5.10.tar.gz HEAD
 rpmbuild -bb --define '__os_install_post /usr/lib/rpm/brp-compress; /usr/lib/rpm/brp-strip /usr/bin/strip' \
   --define 'debug_package %{nil}' rpm/harbour-shellbeat.spec
 ```
@@ -233,8 +233,8 @@ never logged. See [docs](https://jussirantala.github.io/harbour-shellbeat/securi
 ## Known limitations
 
 - Servers scanned with `ffprobe` keep multi-artist credits whole (`ffprobe` joins repeated values with ";").
-- aarch64, armv7hl and i486 are built against the Sailfish SDK 4.6.0.13. Only aarch64 on Sailfish OS 5.2 is tested on a
-  device; other releases and architectures are untested.
+- aarch64, armv7hl and i486 are built against the Sailfish OS SDK 5.1.0.11 (OpenSSL 3; minimum Sailfish OS 5.1). Only aarch64 on
+  Sailfish OS 5.2 is tested on a device; other releases and architectures are untested.
 - Not yet verified on a device in this release: the playlist UI, persistence of settings changed in the
   UI, and the Data saver “play original?” fallback dialog.
 - M4A files need a `moov` box (see above). WAV is scanned, but formats beyond those listed are untested.
