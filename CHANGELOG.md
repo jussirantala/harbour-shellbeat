@@ -2,7 +2,7 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
-## Unreleased
+## 0.5.9 - 2026-12-25
 
 - Saving a server no longer scans everything. A new server, or a changed address, port, alternative address, user name, music folder or scan mode, scans only that server; the local folders and the other servers are left as they are. Changing only the name, password, passphrase or key does not scan at all: the next connection (playback, covers, downloads) uses the new login. A server with no tracks in the library yet is still scanned after any save. A status error from the old login stays until the next scan.
 - Switching on a server that was never indexed also scans only that server. After a login change the cover session and its "could not connect" memory are dropped, so covers are fetched with the new login at once.

@@ -13,7 +13,7 @@ artists and albums that you can browse, filter and search.
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
-**Current version: 0.5.8**, built for **aarch64**, **armv7hl** (32-bit ARM) and **i486** against the Sailfish SDK 4.6.0.13.
+**Current version: 0.5.9**, built for **aarch64**, **armv7hl** (32-bit ARM) and **i486** against the Sailfish SDK 4.6.0.13.
 All packages are checked by the Harbour validator. Only aarch64 on Sailfish OS 5.2 has been tested on a device; older
 releases, armv7hl and i486 are untested.
 Download the RPM for your architecture and the SHA256SUMS file from the
