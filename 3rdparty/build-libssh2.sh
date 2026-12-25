@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fetches, verifies and builds libssh2 as a static library against system OpenSSL (1.1 or 3) and zlib.
+# Fetches, verifies and builds libssh2 as a static library against system OpenSSL 3 and zlib.
 # Output: 3rdparty/prefix/{include,lib}. Usage: sh 3rdparty/build-libssh2.sh
 set -eu
 VERSION=1.11.1
