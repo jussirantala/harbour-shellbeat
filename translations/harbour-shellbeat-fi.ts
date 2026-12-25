@@ -1192,19 +1192,19 @@
     </message>
     <message>
         <source>Tests with the password typed above</source>
-        <translation type="unfinished"></translation>
+        <translation>Testataan yllä kirjoitetulla salasanalla</translation>
     </message>
     <message>
         <source>Tests with the saved password</source>
-        <translation type="unfinished"></translation>
+        <translation>Testataan tallennetulla salasanalla</translation>
     </message>
     <message>
         <source>Tests with the passphrase typed above</source>
-        <translation type="unfinished"></translation>
+        <translation>Testataan yllä kirjoitetulla tunnuslauseella</translation>
     </message>
     <message>
         <source>Tests with the saved passphrase</source>
-        <translation type="unfinished"></translation>
+        <translation>Testataan tallennetulla tunnuslauseella</translation>
     </message>
 </context>
 <context>
