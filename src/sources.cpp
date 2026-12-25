@@ -269,6 +269,16 @@ SshTarget targetFor(const SftpSource &source)
     return target;
 }
 
+bool sourceChangeNeedsRescan(const SftpSource &previous, const SftpSource &next)
+{
+    const auto sameHost = [](const QString &a, const QString &b) { return a.compare(b, Qt::CaseInsensitive) == 0; };
+    if (!sameHost(previous.host, next.host) || previous.port != next.port || previous.user != next.user
+        || previous.root != next.root || previous.scanMode != next.scanMode)
+        return true;
+    if (previous.hasAlternative() != next.hasAlternative()) return true;
+    return next.hasAlternative() && (!sameHost(previous.altHost, next.altHost) || previous.alternativePort() != next.alternativePort());
+}
+
 QString trustedFingerprint(const QString &host, int port)
 {
     return AppSettings().value(QStringLiteral("knownHosts/") + hostKey(host, port)).toString();
