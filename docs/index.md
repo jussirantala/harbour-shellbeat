@@ -20,6 +20,9 @@ Download the RPM for your architecture and the SHA256SUMS file from the
 [Releases page](https://github.com/jussirantala/harbour-shellbeat/releases/latest), or build it from source as
 described in [Development](development/).
 
+There is also a desktop version for macOS and Windows:
+[Shellbeat for desktop](https://jussirantala.github.io/shellbeat-desktop/).
+
 ## Screenshots
 
 <div class="gallery" role="region" aria-label="Screenshots" tabindex="0">

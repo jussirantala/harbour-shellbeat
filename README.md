@@ -8,6 +8,10 @@ browse, filter and search. No server software is needed: just music files on a m
 over SSH. The current release is **0.5.9**. It is built for the Jolla Store (Harbour rules,
 Sailjail sandbox) but is not in the store yet.
 
+There is also a desktop version for macOS and Windows:
+[Shellbeat for desktop](https://jussirantala.github.io/shellbeat-desktop/)
+([source](https://github.com/jussirantala/shellbeat-desktop)).
+
 <p align="center"><img src="docs/screenshots/now-playing.png" width="270" alt="Now playing"></p>
 
 ## Features
