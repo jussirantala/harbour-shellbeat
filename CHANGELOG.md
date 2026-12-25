@@ -2,6 +2,10 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.5.10 - 2026-12-25
+
+- Built with the Sailfish OS 5.1 SDK so the packages use OpenSSL 3; OpenSSL 1.1, which 0.5.9 linked, is deprecated in Sailfish OS 5.1 and no longer maintained upstream. Requires Sailfish OS 5.1 or newer. No functional changes.
+
 ## 0.5.9 - 2026-12-25
 
 - Saving a server no longer scans everything. A new server, or a changed address, port, alternative address, user name, music folder or scan mode, scans only that server; the local folders and the other servers are left as they are. Changing only the name, password, passphrase or key does not scan at all: the next connection (playback, covers, downloads) uses the new login. A server with no tracks in the library yet is still scanned after any save. A status error from the old login stays until the next scan.
