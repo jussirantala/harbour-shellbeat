@@ -6,7 +6,7 @@ QT += quick multimedia sql network
 SOURCES += src/main.cpp
 include(src/library.pri)
 
-APP_VERSION_NUMBER = 0.5.9
+APP_VERSION_NUMBER = 0.5.10
 DEFINES += APP_VERSION_STRING=\\\"$$APP_VERSION_NUMBER\\\"
 RESOURCES += qml/shellbeat.qrc
 DISTFILES += qml/*.qml harbour-shellbeat.desktop rpm/harbour-shellbeat.spec
