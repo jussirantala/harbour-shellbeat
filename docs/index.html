@@ -1,0 +1,81 @@
+---
+title: Shellbeat
+layout: default
+---
+<section class="hero">
+  <div>
+    <h1>Your music stays on your server. Play it from your phone.</h1>
+    <p class="lead">Shellbeat is a music player for Sailfish OS. It plays your collection straight from any machine you can reach over SSH, and from local folders and the SD card. The server needs nothing but SSH and your files.</p>
+    <p class="actions">
+      <a class="button" href="https://github.com/jussirantala/harbour-shellbeat/releases/latest">Download</a>
+      <span>Sailfish OS on aarch64, armv7hl or i486. Free for noncommercial use.</span>
+    </p>
+  </div>
+  <div class="phones">
+    <img src="{{ '/screenshots/library-albums.png' | relative_url }}" width="540" height="1189" alt="The library: a list of albums with their covers, artists and years">
+    <img src="{{ '/screenshots/now-playing.png' | relative_url }}" width="540" height="1189" alt="Now playing: cover, title, progress and playback controls">
+  </div>
+</section>
+
+<section class="row">
+  <div>
+    <h2>One library from many places</h2>
+    <p>Servers and local folders become one list of artists and albums that you can search. When the same track exists twice, you see one: the copy on your phone, or else the one with the better quality.</p>
+    <p>Switch a source off and its music disappears. Switch it on and it is back at once, without a new scan.</p>
+  </div>
+  <div class="phones">
+    <img src="{{ '/screenshots/album.png' | relative_url }}" width="540" height="1189" loading="lazy" alt="An album with its tracks">
+    <img src="{{ '/screenshots/queue.png' | relative_url }}" width="540" height="1189" loading="lazy" alt="The queue, with the mini player at the bottom">
+  </div>
+</section>
+
+<section class="row flip">
+  <div>
+    <h2>Lyrics that follow the song</h2>
+    <p>Shellbeat reads lyrics from the tags of MP3, FLAC and M4A files, or from a <code>.lrc</code> or <code>.txt</code> file next to the track. Timed lyrics are highlighted as the song plays.</p>
+    <p>Covers come from those tags or from a picture in the album’s folder. Looking either up online is off until you turn it on.</p>
+  </div>
+  <div class="phones one">
+    <img src="{{ '/screenshots/now-playing-lyrics.png' | relative_url }}" width="540" height="1189" loading="lazy" alt="Now playing with timed lyrics, the current line highlighted">
+  </div>
+</section>
+
+<section class="row">
+  <div>
+    <h2>Made for mobile connections</h2>
+    <p>Tracks download ahead of the music, so a weak connection causes fewer gaps.</p>
+    <p>On a metered link, Data saver streams a smaller Opus version. You can also save a track to the phone, as the original file or as MP3. Data saver and MP3 need <code>ffmpeg</code> on the server.</p>
+  </div>
+  <div class="phones">
+    <img src="{{ '/screenshots/settings.png' | relative_url }}" width="540" height="1189" loading="lazy" alt="Playback preferences with Data saver and its sound quality">
+    <img src="{{ '/screenshots/download-menu.png' | relative_url }}" width="540" height="1189" loading="lazy" alt="The menu of a track: play, play next, add to queue, add to playlist, download">
+  </div>
+</section>
+
+<section class="facts" aria-labelledby="details">
+  <h2 id="details">The details</h2>
+  <dl>
+    <div><dt>Formats</dt><dd>FLAC, MP3, AAC/M4A, Ogg Vorbis and Opus. WAV files are scanned too.</dd></div>
+    <div><dt>Sign-in</dt><dd>Private key, with or without a passphrase, or user name and password</dd></div>
+    <div><dt>Server identity</dt><dd>You approve the key fingerprint before the first login. If the key changes, Shellbeat stops.</dd></div>
+    <div><dt>Two addresses</dt><dd>A server can have a second address, such as its VPN address, for when the main one can’t be reached.</dd></div>
+    <div><dt>Your files</dt><dd>Shellbeat never writes to the server.</dd></div>
+    <div><dt>Passwords</dt><dd>Kept in the app’s private storage inside the Sailjail sandbox. <a href="security-privacy/">Security and privacy</a></dd></div>
+    <div><dt>Playback</dt><dd>Queue, shuffle, repeat, playlists with M3U8 export, and lock screen, headset and Bluetooth controls</dd></div>
+    <div><dt>Languages</dt><dd>English and Finnish</dd></div>
+    <div><dt>Limitations</dt><dd>Tested only on an aarch64 phone with Sailfish OS 5.2. Older releases, armv7hl and i486 are untested. Read-ahead does not reconnect yet if the SSH connection drops.</dd></div>
+  </dl>
+  <p><a href="https://github.com/jussirantala/harbour-shellbeat#features">All features</a></p>
+</section>
+
+<section id="install" class="install">
+  <h2>Install</h2>
+  <ol>
+    <li>Download the <code>.rpm</code> for your phone’s architecture.</li>
+    <li>Allow untrusted software in the phone’s Settings.</li>
+    <li>Open the file in a file manager. In developer mode you can also run <code>devel-su pkcon install-local &lt;file&gt;.rpm</code>.</li>
+    <li>Start Shellbeat and approve the permissions.</li>
+    <li>Add a server or a folder. <a href="server-setup/">Server setup</a> shows how to log in with a key.</li>
+  </ol>
+  <p class="actions"><a class="button" href="https://github.com/jussirantala/harbour-shellbeat/releases/latest">Download</a></p>
+</section>
