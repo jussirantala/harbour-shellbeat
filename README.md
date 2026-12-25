@@ -29,6 +29,13 @@ Sailjail sandbox) but is not in the store yet.
   back to SFTP and reads tags from parts of each file. Unchanged files are skipped on rescans. The previous
   library stays available while scan results are indexed. Startup refreshes local metadata only;
   older server tags are reread during the next normal server scan.
+- **Saving a server scans only that server:** a new server, or a changed address, port, alternative address,
+  user name, music folder or scan mode, reads just that server again; other servers and the local folders
+  are not touched. Changing only the name, password, passphrase or key does not scan at all: the next
+  connection uses the new login. (A server that has no tracks in the library yet is read after any save.)
+  The status line of a server that failed with the old login keeps showing the error until the next scan,
+  e.g. **Scan all sources** in the Sources menu. **Test connection** uses the password or passphrase typed in
+  the field, or the saved one when the field is empty, and says which.
 - **Per-source switch:** every folder and server on the Sources page has an on/off switch (on by
   default, kept across restarts and upgrades). A source that is off disappears from the library, search,
   counts and the app cover, and is never scanned or connected to (no ffprobe, cover or lyrics lookups).

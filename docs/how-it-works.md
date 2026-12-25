@@ -54,7 +54,11 @@ The Scanner walks the source tree and turns files into library entries.
 - Files are **skipped when unchanged**, decided from size and modification time, for local files and for
   servers alike, so rescans are cheap and the library stays correct between launches. The app starts from the
   cached index at once and scans only the local folders in the background; a server is listed again when you
-  rescan.
+  rescan. Saving a server scans only that server (a new one, or one whose address, port, alternative address,
+  user, music folder or scan mode changed); the local folders and other servers keep their cached rows, which
+  stay in the library. Saving only a new name or login (password, passphrase, key) does not scan: connections
+  read the saved login each time, and the cover session and the remembered address are dropped so the next
+  connection uses the new one.
 - **Server-side scan:** if `ffprobe` is found on the server (in `PATH`, `~/.local/bin` or `~/bin`),
   it runs over SSH and only metadata records come back. Finished records are kept if a scan breaks.
 - **SFTP fallback:** without `ffprobe`, Shellbeat reads the head and tail of each file with partial
