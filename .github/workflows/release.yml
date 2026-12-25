@@ -5,7 +5,8 @@
 #   2. Tag the commit as vX.Y.Z  (git tag -a v0.1.0 -m "Shellbeat 0.1.0").
 #   3. Push the tag               (git push origin v0.1.0).
 #
-# Only aarch64 is built for now. If a release for the tag already exists (for
+# Only aarch64 is built here (against the Sailfish SDK 4.6.0.13 image; armv7hl and i486 are
+# built by hand with tools/build-docker.sh). If a release for the tag already exists (for
 # example one published by hand with extra assets), the release job leaves it alone.
 #
 # The tag (without the leading "v") must equal the Version in the spec; the
@@ -28,7 +29,7 @@ jobs:
     # Build one RPM per Sailfish OS architecture.
     runs-on: ubuntu-latest
     env:
-      SFOS_RELEASE: 5.2.0.15
+      SFOS_RELEASE: 4.6.0.13
     strategy:
       fail-fast: false
       matrix:

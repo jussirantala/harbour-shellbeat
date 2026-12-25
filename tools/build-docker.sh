@@ -1,10 +1,10 @@
 #!/bin/sh
 # Builds the RPM for one architecture with the Sailfish SDK Docker image on an x86_64 host.
-# Usage: tools/build-docker.sh [armv7hl|aarch64] [version]   (default: armv7hl, 5.2.0.15)
+# Usage: tools/build-docker.sh [armv7hl|aarch64|i486] [version]   (default: armv7hl, 4.6.0.13)
 # Output: build/docker-<arch>/RPMS/*.rpm. Needs Docker; the committed HEAD is built (git archive).
 set -eu
 arch=${1:-armv7hl}
-version=${2:-5.2.0.15}
+version=${2:-4.6.0.13}
 image=coderus/sailfishos-platform-sdk-$arch:$version
 target=SailfishOS-$version-$arch
 root=$(cd "$(dirname "$0")/.." && pwd)
