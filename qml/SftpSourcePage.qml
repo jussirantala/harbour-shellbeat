@@ -232,6 +232,21 @@ Page {
                 }
             }
             Label {
+                // The test uses what is typed above; an empty field falls back to the saved secret.
+                visible: text !== ""
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: authBox.currentIndex === 0
+                      ? (passwordField.text !== "" ? qsTr("Tests with the password typed above")
+                         : library.hasSecret(draft.id, "password") ? qsTr("Tests with the saved password") : "")
+                      : (passphraseField.text !== "" ? qsTr("Tests with the passphrase typed above")
+                         : library.hasSecret(draft.id, "passphrase") ? qsTr("Tests with the saved passphrase") : "")
+            }
+            Label {
                 visible: text !== ""
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x

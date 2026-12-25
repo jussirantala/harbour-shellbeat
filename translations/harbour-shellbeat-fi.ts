@@ -1190,6 +1190,22 @@
         <source>Key imported into private storage.</source>
         <translation>Avain tuotiin yksityiseen tallennustilaan.</translation>
     </message>
+    <message>
+        <source>Tests with the password typed above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests with the saved password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests with the passphrase typed above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests with the saved passphrase</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SourcesPage</name>
