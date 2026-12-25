@@ -116,6 +116,57 @@ int main(int argc, char **argv)
     CHECK(!SourceStore::isValidId("0123abcd_0123-abcd-0123-0123456789ab"));
     CHECK(!SourceStore::isValidId("../../0123-abcd-0123-0123456789ab"));
 
+    // What a saved edit makes a source scan again: the address, user, folder and scan mode; not the name or the login.
+    {
+        SftpSource before;
+        before.id = SourceStore::newId();
+        before.name = "Home";
+        before.host = "Server.example";
+        before.port = 22;
+        before.user = "me";
+        before.root = "/music";
+        const auto needsRescan = [&](const SftpSource &after) { return SourceStore::sourceChangeNeedsRescan(before, after); };
+        CHECK(!needsRescan(before));
+        SftpSource after = before;
+        after.name = "Renamed";
+        CHECK(!needsRescan(after)); // name
+        after = before;
+        after.useKey = true;
+        CHECK(!needsRescan(after)); // password <-> key login
+        after = before;
+        after.enabled = false;
+        CHECK(!needsRescan(after)); // editing never switches a source on or off
+        after = before;
+        after.host = "SERVER.example";
+        CHECK(!needsRescan(after)); // host names do not depend on case
+        after.host = "other.example";
+        CHECK(needsRescan(after));
+        after = before; after.port = 2222;
+        CHECK(needsRescan(after));
+        after = before; after.user = "you";
+        CHECK(needsRescan(after));
+        after = before; after.root = "/music/rock";
+        CHECK(needsRescan(after));
+        after = before; after.scanMode = 1;
+        CHECK(needsRescan(after));
+        // The alternative address: added, removed, changed; "the main port" is the same as that port spelled out.
+        after = before; after.altHost = "vpn.example";
+        CHECK(needsRescan(after));
+        SftpSource withAlternative = after;
+        before = withAlternative;
+        CHECK(!needsRescan(withAlternative));
+        after = withAlternative; after.altPort = 22;
+        CHECK(!needsRescan(after));
+        after = withAlternative; after.altPort = 2200;
+        CHECK(needsRescan(after));
+        after = withAlternative; after.altHost = "other-vpn.example";
+        CHECK(needsRescan(after));
+        after = withAlternative; after.altHost.clear();
+        CHECK(needsRescan(after));
+        after = withAlternative; after.altPort = 22; after.name = "Renamed";
+        CHECK(!needsRescan(after));
+    }
+
     // Scan, stream, download, lyrics and cover threads validate ids at the same time.
     std::atomic<int> wrong(0);
     std::vector<std::thread> threads;

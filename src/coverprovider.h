@@ -12,6 +12,9 @@ class CoverProvider : public QQuickImageProvider
 public:
     CoverProvider();
     static void retryMissingCovers();
+    // The login or address of a source changed: drop the reused session and the memory of a failed connection, so the
+    // next cover is fetched with the new settings.
+    static void forgetSource(const QString &sourceId);
     QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override;
     // id for an album whose representative track is sourceId/path (sourceId empty for local files)
     // Path of the cached JPEG for a cover URL ("image://cover/..."), empty until the cover has been loaded once.

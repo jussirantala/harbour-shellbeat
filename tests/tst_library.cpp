@@ -705,6 +705,88 @@ int main(int argc, char **argv)
         second.removeSftpSource(other.id);
         CHECK(second.trustedHostKey("vpn.invalid", 2200).isEmpty());
     }
+    // Saving a source reads only that source. A new login or name reads nothing; an edit that changes what is found
+    // (here the host) reads that one source, not the local folders and not the other servers. The tracks of everything
+    // that was not read stay in the library.
+    {
+        SftpSource a, b, empty;
+        a.id = SourceStore::newId(); a.name = "scan-a"; a.host = "scan-a.invalid"; a.port = 22; a.user = "u"; a.root = "/m";
+        b.id = SourceStore::newId(); b.name = "scan-b"; b.host = "scan-b.invalid"; b.port = 22; b.user = "u"; b.root = "/m";
+        empty.id = SourceStore::newId(); empty.name = "scan-empty"; empty.host = "scan-empty.invalid"; empty.port = 22; empty.user = "u"; empty.root = "/m";
+        const LocalTrack songA = track("/m/a.mp3", "Song A", "Artist A", "Album A", "", 1);
+        const LocalTrack songB = track("/m/b.mp3", "Song B", "Artist B", "Album B", "", 1);
+        {
+            TrackCache cache(SourceStore::dataDirectory() + "/library.sqlite");
+            CHECK(cache.store(a.id, {songA}));
+            CHECK(cache.store(b.id, {songB}));
+        }
+        SourceStore::saveSources(SourceStore::loadSources() + QVector<SftpSource>{a, b, empty});
+        QFile localFile(music + "/Single source scan.wav");
+        CHECK(localFile.open(QIODevice::WriteOnly));
+        localFile.close();
+        Library one;
+        const auto settle = [&] {
+            for (int i = 0; i < 1200 && one.scanning(); ++i) {
+                QEventLoop wait;
+                QTimer::singleShot(50, &wait, &QEventLoop::quit);
+                wait.exec();
+            }
+            CHECK(!one.scanning());
+            return 0;
+        };
+        const auto status = [&](const QString &id) {
+            for (const QVariant &entry : one.sftpSources()) {
+                if (entry.toMap().value("id").toString() == id) return entry.toMap();
+            }
+            return QVariantMap();
+        };
+        settle();
+        CHECK(one.isAvailable(QString(), localFile.fileName()));
+        QVariantMap fields{{"id", a.id}, {"name", "scan-a"}, {"host", "scan-a.invalid"}, {"port", 22}, {"user", "u"}, {"root", "/m"},
+                           {"useKey", false}, {"scanMode", 0}, {"password", ""}, {"passphrase", ""}};
+        // The local file is gone from the disk: only a scan of the local folders would notice.
+        CHECK(QFile::remove(localFile.fileName()));
+        const int tracksBefore = one.trackCount();
+        // A new password and a new name: no scan at all.
+        fields["password"] = "new password";
+        fields["name"] = "scan-a renamed";
+        CHECK(one.saveSftpSource(fields).isEmpty());
+        CHECK(!one.scanning());
+        CHECK(status(a.id).value("name").toString() == "scan-a renamed" && SourceStore::readSecret(a.id, "password") == "new password");
+        CHECK(status(a.id).value("error").toString().isEmpty() && status(b.id).value("error").toString().isEmpty());
+        // The scan mode changes how tags are read: this source is scanned, the other one and the local folders are not.
+        fields["scanMode"] = 1;
+        CHECK(one.saveSftpSource(fields).isEmpty());
+        CHECK(one.scanning());
+        CHECK(status(a.id).value("scanning").toBool() && !status(b.id).value("scanning").toBool());
+        settle();
+        CHECK(!status(a.id).value("error").toString().isEmpty()); // scan-a.invalid cannot be reached
+        CHECK(status(b.id).value("error").toString().isEmpty() && !status(b.id).value("scanning").toBool());
+        CHECK(one.isAvailable(QString(), localFile.fileName())); // not read again
+        CHECK(one.isAvailable(a.id, songA.path) && one.isAvailable(b.id, songB.path) && one.trackCount() == tracksBefore);
+        // A source that is switched off is not contacted, whatever is edited.
+        one.setSourceEnabled(b.id, false);
+        settle();
+        fields["id"] = b.id; fields["name"] = "scan-b"; fields["host"] = "scan-b-moved.invalid";
+        CHECK(one.saveSftpSource(fields).isEmpty());
+        CHECK(!one.scanning() && status(b.id).value("error").toString().isEmpty());
+        // A source with nothing in the library yet is read even for a new password, so the fixed login shows its tracks.
+        fields["id"] = empty.id; fields["name"] = "scan-empty"; fields["host"] = "scan-empty.invalid"; fields["scanMode"] = 0;
+        fields["password"] = "typo fixed";
+        CHECK(one.saveSftpSource(fields).isEmpty());
+        CHECK(one.scanning() && status(empty.id).value("scanning").toBool() && !status(a.id).value("scanning").toBool());
+        settle();
+        CHECK(!status(empty.id).value("error").toString().isEmpty());
+        // A new source is scanned alone.
+        SftpSource added;
+        added.id = SourceStore::newId();
+        fields["id"] = added.id; fields["name"] = "scan-new"; fields["host"] = "scan-new.invalid";
+        CHECK(one.saveSftpSource(fields).isEmpty());
+        CHECK(one.scanning() && status(added.id).value("scanning").toBool() && !status(empty.id).value("scanning").toBool());
+        settle();
+        CHECK(!status(added.id).value("error").toString().isEmpty());
+        CHECK(one.isAvailable(QString(), localFile.fileName()) && one.isAvailable(a.id, songA.path));
+    }
     std::puts("tst_library: all checks passed");
     return 0;
 }

@@ -13,9 +13,10 @@ artists and albums that you can browse, filter and search.
 No server software has to be installed on the other machine: it only needs to
 serve your music files over SSH.
 
-**Current version: 0.5.8**, built for **aarch64** and **armv7hl** (32-bit ARM). The armv7hl package is built
-with the Sailfish SDK and checked by the Harbour validator, but has not been tested on a 32-bit device yet.
-Download the aarch64 or armv7hl RPM and the SHA256SUMS file from the
+**Current version: 0.5.9**, built for **aarch64**, **armv7hl** (32-bit ARM) and **i486** against the Sailfish SDK 4.6.0.13.
+All packages are checked by the Harbour validator. Only aarch64 on Sailfish OS 5.2 has been tested on a device; older
+releases, armv7hl and i486 are untested.
+Download the RPM for your architecture and the SHA256SUMS file from the
 [Releases page](https://github.com/jussirantala/harbour-shellbeat/releases/latest), or build it from source as
 described in [Development](development/).
 
@@ -87,7 +88,7 @@ Screenshots show music stored on the phone and in the cache; server details are 
 
 ## Limitations
 
-The armv7hl build is untested on a device (i486 is not built). The read-ahead does not reconnect yet when the SSH
+The armv7hl and i486 builds, and Sailfish OS releases older than 5.2, are untested on a device. The read-ahead does not reconnect yet when the SSH
 connection drops. Seeking in a Data saver stream restarts the stream at the new position, so it can
 take a moment.
 

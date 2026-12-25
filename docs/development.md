@@ -26,12 +26,12 @@ libssh2 1.11.1 is fetched, verified against a pinned SHA-256 and linked statical
 ## Building on an x86_64 host with the Sailfish SDK Docker image
 
 RPMs for both architectures can be built on a Linux x86_64 machine with Docker, using the community
-Sailfish OS SDK images (`coderus/sailfishos-platform-sdk-armv7hl` and `-aarch64`, tag = Sailfish OS
-version, for example `5.2.0.15`; about 3 GB each to pull). The image contains `mb2`, the build
+Sailfish OS SDK images (`coderus/sailfishos-platform-sdk-armv7hl`, `-aarch64` and `-i486`, tag = Sailfish OS
+version; releases are built with `4.6.0.13`; about 3 GB each to pull). The image contains `mb2`, the build
 targets and the Harbour validator (`rpmvalidation`).
 
 ```sh
-tools/build-docker.sh armv7hl     # or aarch64; builds the committed HEAD
+tools/build-docker.sh armv7hl     # or aarch64 or i486; builds the committed HEAD
 # result: build/docker-armv7hl/RPMS/harbour-shellbeat-<version>.armv7hl.rpm
 ```
 
@@ -43,12 +43,15 @@ compiled for the target architecture and linked statically. Validate the result 
 
 ```sh
 docker run --rm -v "$PWD/build/docker-armv7hl:/home/mersdk/out" \
-  coderus/sailfishos-platform-sdk-armv7hl:5.2.0.15 \
-  rpmvalidation -t SailfishOS-5.2.0.15-armv7hl /home/mersdk/out/RPMS/harbour-shellbeat-<version>.armv7hl.rpm
+  coderus/sailfishos-platform-sdk-armv7hl:4.6.0.13 \
+  rpmvalidation -t SailfishOS-4.6.0.13-armv7hl /home/mersdk/out/RPMS/harbour-shellbeat-<version>.armv7hl.rpm
 ```
 
 `rpmlint` messages about the changelog, the description length and the license name come from the SDK and
-are not validator failures. The armv7hl package has been validator-checked but not yet run on a 32-bit device.
+are not validator failures. The armv7hl and i486 packages have been validator-checked but not yet run on a device.
+
+The SDK version decides which system libraries the package links to: with 4.6.0.13 these are Qt 5.6,
+glibc 2.30 and OpenSSL 1.1 (`libcrypto.so.1.1`), which later Sailfish OS releases still ship (5.2 keeps `openssl1.1`).
 
 ## Checks and releases
 

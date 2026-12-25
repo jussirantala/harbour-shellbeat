@@ -65,6 +65,12 @@ QString formatAddress(const QString &host, int port); // the inverse; port 0 giv
 
 SshTarget targetFor(const SftpSource &source);
 
+// Whether saving an edited source changes which files are found or how they are read (so the source has to be scanned
+// again): the server address (host, port, alternative address; host names compare without case), the user, the music folder and the scan mode.
+// The name and the login method (password, key, passphrase) do not; those only matter to the next connection.
+// enabled is not compared: editing a source never switches it on or off.
+bool sourceChangeNeedsRescan(const SftpSource &previous, const SftpSource &next);
+
 QString trustedFingerprint(const QString &host, int port);
 void trustFingerprint(const QString &host, int port, const QString &fingerprint);
 void forgetFingerprint(const QString &host, int port); // drops the pinned key of host:port

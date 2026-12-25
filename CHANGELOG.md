@@ -2,6 +2,14 @@
 
 All notable changes to Shellbeat. Versions follow the RPM `Version` in `rpm/harbour-shellbeat.spec`.
 
+## 0.5.9 - 2026-12-25
+
+- Saving a server no longer scans everything. A new server, or a changed address, port, alternative address, user name, music folder or scan mode, scans only that server; the local folders and the other servers are left as they are. Changing only the name, password, passphrase or key does not scan at all: the next connection (playback, covers, downloads) uses the new login. A server with no tracks in the library yet is still scanned after any save. A status error from the old login stays until the next scan.
+- Switching on a server that was never indexed also scans only that server. After a login change the cover session and its "could not connect" memory are dropped, so covers are fetched with the new login at once.
+- **Test connection** says whether it uses the password (or passphrase) typed in the field or the saved one.
+- Only the servers that are being scanned show "Waiting to scan…" on the Sources page; the others no longer do during a local or single-server scan.
+- Wider Sailfish OS compatibility: the RPMs are built against the Sailfish SDK 4.6.0.13 instead of 5.2.0.15, so they link to OpenSSL 1.1 (`libcrypto.so.1.1`) and glibc 2.30 symbols that Sailfish OS 4.6 and later provide; every requirement resolves in the 4.6.0.13 and 5.2 repositories. The minimum Sailfish OS is no longer stated as 5.2.0.*: Shellbeat is device-tested on 5.2 (aarch64) only, older releases are untested. An **i486** (32-bit x86) package is now built too; like armv7hl it passes the Harbour validator but is not device-tested.
+
 ## 0.5.8 - 2026-12-25
 
 - **Download as MP3** for SFTP tracks: when the server has `ffmpeg` with the `libmp3lame` encoder (checked once per session when you open the download page), the download page has a **Format** selector with the original (for example "Original (FLAC, 1,411 kbps)") and "MP3 (320 kbps)". The server converts the track to constant-bitrate MP3 at the smallest standard rate that is at least the original's bitrate, at most 320 kbps (320 kbps when the bitrate is unknown), keeps tags (ID3v2.3) and an embedded cover where ffmpeg can, and streams it over the SSH channel; nothing is written on the server. The file is named like the original with `.mp3`, never replaces an existing file, and a cancelled or failed conversion leaves no partial file. MP3 originals and local tracks only offer the original; so do servers without the encoder. Tags (also those of Opus and Vorbis files) and the cover are readable in the saved file: Shellbeat writes the ID3 tag size that ffmpeg cannot write on a pipe.

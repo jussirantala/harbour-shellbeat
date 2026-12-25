@@ -103,6 +103,14 @@ server, tap **Test connection**, compare the trusted and the new fingerprint, an
 that uses a host and port also forgets its pinned key. Changing a server's main address or port
 also forgets the old address's pinned key when no other server uses it.
 
+## Editing a server
+
+Saving a server reads only that server again, and only when the change affects what is found there: the address,
+port, alternative address, user name, music folder or scan mode. Changing just the name, password, passphrase or
+key does not scan anything; the next connection uses the new login. If the Sources page still shows an error from
+the old login, scan again from the Sources menu. **Test connection** tries the password or passphrase typed in the
+field, or the saved one when the field is empty, and the page says which.
+
 ## Alternative address
 
 A server you reach at one address at home and another one away from home (for example over a VPN) can have a second

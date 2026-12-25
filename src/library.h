@@ -27,12 +27,13 @@ class ScanThread : public QThread
 public:
     // folders: the local folders to read now; configuredFolders: all local folders of the library (the cache keeps the
     // rows of folders that are off or unavailable). useLocalCache: reuse cached tags of unchanged local files.
+    // readLocal false: the local folders are not read and local keeps previousLocal (a scan of servers only).
     ScanThread(const QStringList &folders, const QStringList &configuredFolders, const QVector<SftpSource> &sources,
                const QVector<SftpSource> &servers, const QString &cachePath,
-               const LocalScan &previousLocal, const QStringList &disabledFolders, bool useLocalCache)
+               const LocalScan &previousLocal, const QStringList &disabledFolders, bool useLocalCache, bool readLocal = true)
         : m_folders(folders), m_configuredFolders(configuredFolders), m_sources(sources), m_servers(servers),
           m_cachePath(cachePath), m_previousLocal(previousLocal), m_disabledFolders(disabledFolders),
-          m_useLocalCache(useLocalCache) {}
+          m_useLocalCache(useLocalCache), m_readLocal(readLocal) {}
     void cancel() { m_cancel = true; }
     LocalScan local;
     QVector<LocalTrack> cachedRemote;
@@ -61,6 +62,8 @@ private:
     const LocalScan m_previousLocal;
     const QStringList m_disabledFolders;
     const bool m_useLocalCache;
+    const bool m_readLocal;
+    void readLocalFolders(TrackCache &cache);
     std::atomic_bool m_cancel{false};
 };
 
@@ -330,7 +333,10 @@ private:
     void mergeScan();
     void startIndex();
     void updateIndex();
-    void startScan(bool includeServers);
+    // Reads the local folders (readLocal) and/or the servers that are switched on (readServers); onlyServer, when not
+    // empty, limits the servers to that one. What is not read keeps its cached rows.
+    void startScan(bool readLocal, bool readServers, const QString &onlyServer = QString());
+    bool sourceIndexed(const QString &id) const; // the library holds rows of the source
     bool folderEnabled(const QString &path) const { return !m_disabledFolders.contains(path); }
     void loadCachedRemoteTracks();
     void loadCachedLocalTracks();
@@ -362,6 +368,7 @@ private:
     bool m_downloadAsMp3 = false;
     ConnectionTestThread *m_test = nullptr;
     QHash<QString, QString> m_progress; // source id -> progress text while scanning
+    QSet<QString> m_scanningSources; // servers the current scan reads (or waits to read)
     StreamServer m_stream;
     QHash<QString, int> m_rowByRef; // source + '\x1f' + path -> row in m_scan
     mutable std::unique_ptr<PlaylistStore> m_playlists;
